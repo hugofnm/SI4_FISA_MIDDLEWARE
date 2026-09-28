@@ -1,0 +1,169 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="d" name="Delivery Service">
+    <mxGraphModel dx="1443" dy="717" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="Quote" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;i&gt;«ServiceContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;QuoteService&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="262" x="74" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Quote_s" parent="Quote" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="262" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Quote_m" parent="Quote" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+RequestQuote(request) : Quote&lt;br&gt;+AcceptQuote(quoteId) : DeliveryJob" vertex="1">
+          <mxGeometry height="38" width="262" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Job" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;i&gt;«ServiceContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;JobService&lt;/b&gt;" vertex="1">
+          <mxGeometry height="105" width="282" x="504" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Job_s" parent="Job" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="282" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Job_m" parent="Job" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+CreateJob(quote) : DeliveryJob&lt;br&gt;+GetJobDetails(jobId) : Route&lt;br&gt;+AcceptJob(jobId, driverId) : FollowId" vertex="1">
+          <mxGeometry height="53" width="282" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Tracking" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;i&gt;«ServiceContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;TrackingService&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="262" x="954" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Tracking_s" parent="Tracking" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="262" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Tracking_m" parent="Tracking" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+UpdatePosition(followId, position)&lt;br&gt;+CompleteDelivery(followId)" vertex="1">
+          <mxGeometry height="38" width="262" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Driver" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;i&gt;«ServiceContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;DriverService&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="330" x="40" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="Driver_s" parent="Driver" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="330" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Driver_m" parent="Driver" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+GetAvailableDrivers(position) : List&amp;lt;Driver&amp;gt;&lt;br&gt;+SetStatus(driverId, status)" vertex="1">
+          <mxGeometry height="38" width="330" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Routing" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;i&gt;«ServiceContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;RoutingService - itinéraire&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="302" x="494" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="Routing_s" parent="Routing" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="302" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Routing_m" parent="Routing" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+ComputeFastestRoute(from, to) : Route&lt;br&gt;+ComputeGroupedRoute(start, jobs) : Route" vertex="1">
+          <mxGeometry height="38" width="302" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Proxy" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;i&gt;«ServiceContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;JCDecauxProxyService&lt;/b&gt;" vertex="1">
+          <mxGeometry height="90" width="350" x="910" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="Proxy_s" parent="Proxy" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="350" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Proxy_m" parent="Proxy" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+GetStations(city) : List&amp;lt;Station&amp;gt;&lt;br&gt;+GetClosestStation(position, needBike) : Station" vertex="1">
+          <mxGeometry height="38" width="350" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="Cache" parent="1" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;i&gt;«utilitaire»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Cache&amp;lt;T&amp;gt;&lt;/b&gt;" vertex="1">
+          <mxGeometry height="75" width="200" x="780" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="Cache_s" parent="Cache" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;" value="" vertex="1">
+          <mxGeometry height="8" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="Cache_m" parent="Cache" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Get(key, ttl) : T" vertex="1">
+          <mxGeometry height="23" width="200" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="pkgData" parent="1" style="swimlane;html=1;startSize=30;fontSize=13;align=left;spacingLeft=10;fillColor=#f5f5f5;strokeColor=#666666;swimlaneFillColor=#FAFAFA;container=1;collapsible=0;" value="&lt;b&gt;Contrats de données (bibliothèque partagée)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="340" width="1234" x="40" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="d_DeliveryRequest" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;DeliveryRequest&lt;/b&gt;" vertex="1">
+          <mxGeometry height="97" width="207" x="30" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d_DeliveryRequest_a" parent="d_DeliveryRequest" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Pickup, Dropoff : Position&lt;br&gt;+ItemCount : int&lt;br&gt;+Urgency : Urgency" vertex="1">
+          <mxGeometry height="53" width="207" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="d_Quote" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Quote&lt;/b&gt;" vertex="1">
+          <mxGeometry height="112" width="200" x="277" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d_Quote_a" parent="d_Quote" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Id : Guid&lt;br&gt;+Request : DeliveryRequest&lt;br&gt;+Price : decimal&lt;br&gt;+EstimatedTime : TimeSpan" vertex="1">
+          <mxGeometry height="68" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="d_DeliveryJob" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;DeliveryJob&lt;/b&gt;" vertex="1">
+          <mxGeometry height="127" width="207" x="517" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d_DeliveryJob_a" parent="d_DeliveryJob" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Id : Guid&lt;br&gt;+QuoteId : Guid&lt;br&gt;+Price : decimal&lt;br&gt;+Status : JobStatus&lt;br&gt;+DriverId, FollowId : Guid?" vertex="1">
+          <mxGeometry height="83" width="207" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="d_Driver" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Driver&lt;/b&gt;" vertex="1">
+          <mxGeometry height="97" width="200" x="764" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d_Driver_a" parent="d_Driver" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Id : Guid&lt;br&gt;+Status : DriverStatus&lt;br&gt;+Position : Position" vertex="1">
+          <mxGeometry height="53" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="d_Route" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Route&lt;/b&gt;" vertex="1">
+          <mxGeometry height="97" width="200" x="1004" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d_Route_a" parent="d_Route" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Steps : List&amp;lt;Step&amp;gt;&lt;br&gt;+Distance : double&lt;br&gt;+Duration : TimeSpan" vertex="1">
+          <mxGeometry height="53" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-1" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Position&lt;/b&gt;" vertex="1">
+          <mxGeometry height="97" width="200" x="764" y="157" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-2" parent="uRXTp9IK2kIBxJxzrOMw-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Id : Guid&lt;br&gt;+Lat : String&lt;br&gt;+Long : String" vertex="1">
+          <mxGeometry height="53" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-4" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#FFB570;strokeColor=#FFB570;" value="&lt;i&gt;Enum&lt;/i&gt;&lt;div&gt;&lt;b&gt;Urgency&lt;/b&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="97" width="207" x="30" y="157" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-5" parent="uRXTp9IK2kIBxJxzrOMw-4" style="text;strokeColor=#FFB570;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="LOW&lt;div&gt;NORMAL&lt;/div&gt;&lt;div&gt;HIGH&lt;/div&gt;" vertex="1">
+          <mxGeometry height="53" width="207" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-6" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;i&gt;«DataContract»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Step&lt;/b&gt;" vertex="1">
+          <mxGeometry height="82" width="200" x="1004" y="157" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-7" parent="uRXTp9IK2kIBxJxzrOMw-6" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="+Id : Guid&lt;br&gt;+Position : Position" vertex="1">
+          <mxGeometry height="38" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-8" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#FFB570;strokeColor=#FFB570;" value="&lt;i&gt;Enum&lt;/i&gt;&lt;div&gt;&lt;b&gt;DriverStatus&lt;/b&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="97" width="200" x="277" y="172" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-9" parent="uRXTp9IK2kIBxJxzrOMw-8" style="text;strokeColor=#FFB570;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="AVAILABLE&lt;div&gt;DELIVERING&lt;/div&gt;&lt;div&gt;OFFLINE&lt;/div&gt;" vertex="1">
+          <mxGeometry height="53" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-12" parent="pkgData" style="swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=0;fillColor=#FFB570;strokeColor=#FFB570;" value="&lt;i&gt;Enum&lt;/i&gt;&lt;div&gt;&lt;b&gt;JobStatus&lt;/b&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="127" width="200" x="517" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="uRXTp9IK2kIBxJxzrOMw-13" parent="uRXTp9IK2kIBxJxzrOMw-12" style="text;strokeColor=#FFB570;fillColor=none;align=left;verticalAlign=top;spacingLeft=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontSize=11;" value="PENDING&lt;div&gt;ACCEPTED&lt;/div&gt;&lt;div&gt;PICKED_UP&lt;/div&gt;&lt;div&gt;DELIVERED&lt;/div&gt;&lt;div&gt;CANCELLED&lt;/div&gt;" vertex="1">
+          <mxGeometry height="83" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" edge="1" parent="1" source="Quote" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Job" value="crée le job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="Quote" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Driver" value="dispo livreurs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="Quote" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Routing" value="distance / durée">
+          <mxGeometry relative="1" x="0.5" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="Job" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Routing" value="chemin + regroupement">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="Job" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Driver" value="statut livreur">
+          <mxGeometry relative="1" x="0.5" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="Tracking" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Job" value="fin de livraison">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="Routing" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Proxy" value="stations">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="Proxy" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Cache" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="Routing" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;dashed=1;" target="Cache" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="d_Quote" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endFill=0;" target="d_DeliveryRequest" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="d_DeliveryJob" style="html=1;rounded=0;fontSize=11;labelBackgroundColor=#ffffff;endArrow=open;endFill=0;" target="d_Quote" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
