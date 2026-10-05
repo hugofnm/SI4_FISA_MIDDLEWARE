@@ -16,3 +16,6 @@ Gère les interactions avec les services externes comme la livraison, le paiemen
 
 **Raphaël GOURE - SA** \
 Définit l’architecture globale du système, les composants, les flux de données et les choix techniques pour garantir évolutivité et maintenabilité.
+
+## Développement
+Plus d'informations sur [CONTRIBUTING.md](CONTRIBUTING.md)
