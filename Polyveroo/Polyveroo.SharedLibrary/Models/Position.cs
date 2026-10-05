@@ -9,7 +9,7 @@ public class Position
 
     public Position(string name, string latitude, string longitude)
     {
-        id = Guid.NewGuid();
+        this.id = Guid.NewGuid();
         this.name = name;
         this.latitude = latitude;
         this.longitude = longitude;

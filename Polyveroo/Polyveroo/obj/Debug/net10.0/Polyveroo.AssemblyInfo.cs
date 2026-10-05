@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Polyveroo")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a2024dc03802b226c5cc5442388f0f980ca561b6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4d6e25d07fb7b0726f19ace631f1c2784b1d5bd0")]
 [assembly: System.Reflection.AssemblyProductAttribute("Polyveroo")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Polyveroo")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
