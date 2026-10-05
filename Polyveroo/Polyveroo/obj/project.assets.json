@@ -8,19 +8,19 @@
     "net10.0": []
   },
   "packageFolders": {
-    "/Users/swannwilliame/.nuget/packages/": {}
+    "/Users/hugofnm/.nuget/packages/": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/swannwilliame/Desktop/Travail/Polytech/S7/PS7/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj",
+      "projectUniqueName": "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj",
       "projectName": "Polyveroo",
-      "projectPath": "/Users/swannwilliame/Desktop/Travail/Polytech/S7/PS7/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj",
-      "packagesPath": "/Users/swannwilliame/.nuget/packages/",
-      "outputPath": "/Users/swannwilliame/Desktop/Travail/Polytech/S7/PS7/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/obj/",
+      "projectPath": "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj",
+      "packagesPath": "/Users/hugofnm/.nuget/packages/",
+      "outputPath": "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/Users/swannwilliame/.nuget/NuGet/NuGet.Config"
+        "/Users/hugofnm/.nuget/NuGet/NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net10.0"
@@ -70,7 +70,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/10.0.400/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "/Users/hugofnm/.dotnet/sdk/10.0.401/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.AspNetCore": "(,10.0.32767]",
           "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",
@@ -487,5 +487,13 @@
         }
       }
     }
-  }
+  },
+  "logs": [
+    {
+      "code": "Undefined",
+      "level": "Warning",
+      "warningLevel": 1,
+      "message": "Problem reading the cache file /Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/obj/project.nuget.cache : '<' is an invalid start of a property name. Expected a '\"'. Path: $ | LineNumber: 2 | BytePositionInLine: 0."
+    }
+  ]
 }
