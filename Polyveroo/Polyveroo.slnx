@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="Polyveroo.SharedLibrary\Polyveroo.SharedLibrary.csproj" />
   <Project Path="Polyveroo/Polyveroo.csproj" />
 </Solution>
