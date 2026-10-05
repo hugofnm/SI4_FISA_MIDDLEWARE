@@ -1,31 +1,25 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\tomab\\Documents\\SI4_FISA_MIDDLEWARE\\Polyveroo\\Polyveroo\\Polyveroo.csproj": {}
+    "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj": {}
   },
   "projects": {
-    "C:\\Users\\tomab\\Documents\\SI4_FISA_MIDDLEWARE\\Polyveroo\\Polyveroo\\Polyveroo.csproj": {
+    "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\tomab\\Documents\\SI4_FISA_MIDDLEWARE\\Polyveroo\\Polyveroo\\Polyveroo.csproj",
+        "projectUniqueName": "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj",
         "projectName": "Polyveroo",
-        "projectPath": "C:\\Users\\tomab\\Documents\\SI4_FISA_MIDDLEWARE\\Polyveroo\\Polyveroo\\Polyveroo.csproj",
-        "packagesPath": "C:\\Users\\tomab\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\tomab\\Documents\\SI4_FISA_MIDDLEWARE\\Polyveroo\\Polyveroo\\obj\\",
+        "projectPath": "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/Polyveroo.csproj",
+        "packagesPath": "/Users/hugofnm/.nuget/packages/",
+        "outputPath": "/Users/hugofnm/Documents/GitHub/SI4_FISA_MIDDLEWARE/Polyveroo/Polyveroo/obj/",
         "projectStyle": "PackageReference",
-        "fallbackFolders": [
-          "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
-        ],
         "configFilePaths": [
-          "C:\\Users\\tomab\\AppData\\Roaming\\NuGet\\NuGet.Config",
-          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
-          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
+          "/Users/hugofnm/.nuget/NuGet/NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
         ],
         "sources": {
-          "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -51,16 +45,6 @@
         "net10.0": {
           "framework": "net10.0",
           "targetAlias": "net10.0",
-          "dependencies": {
-            "CoreWCF.Http": {
-              "target": "Package",
-              "version": "[1.9.1, )"
-            },
-            "CoreWCF.Primitives": {
-              "target": "Package",
-              "version": "[1.9.1, )"
-            }
-          },
           "imports": [
             "net461",
             "net462",
@@ -80,7 +64,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.401/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "/Users/hugofnm/.dotnet/sdk/10.0.401/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",
