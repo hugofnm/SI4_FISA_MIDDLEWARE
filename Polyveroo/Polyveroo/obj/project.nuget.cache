@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "dgSpecHash": "3OPIGWxV8Ms=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\tomab\\Documents\\SI4_FISA_MIDDLEWARE\\Polyveroo\\Polyveroo\\Polyveroo.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\tomab\\.nuget\\packages\\corewcf.http\\1.9.1\\corewcf.http.1.9.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\corewcf.primitives\\1.9.1\\corewcf.primitives.1.9.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.bcl.asyncinterfaces\\8.0.0\\microsoft.bcl.asyncinterfaces.8.0.0.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.bcl.cryptography\\10.0.2\\microsoft.bcl.cryptography.10.0.2.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.bcl.hashcode\\6.0.0\\microsoft.bcl.hashcode.6.0.0.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.identitymodel.abstractions\\8.19.1\\microsoft.identitymodel.abstractions.8.19.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.identitymodel.logging\\8.19.1\\microsoft.identitymodel.logging.8.19.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.identitymodel.tokens\\8.19.1\\microsoft.identitymodel.tokens.8.19.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.identitymodel.tokens.saml\\8.19.1\\microsoft.identitymodel.tokens.saml.8.19.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\microsoft.identitymodel.xml\\8.19.1\\microsoft.identitymodel.xml.8.19.1.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\system.directoryservices\\8.0.0\\system.directoryservices.8.0.0.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\system.directoryservices.protocols\\8.0.2\\system.directoryservices.protocols.8.0.2.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\system.security.cryptography.protecteddata\\8.0.0\\system.security.cryptography.protecteddata.8.0.0.nupkg.sha512",
+    "C:\\Users\\tomab\\.nuget\\packages\\system.web.services.description\\8.1.2\\system.web.services.description.8.1.2.nupkg.sha512"
+  ],
+  "logs": []
+}
