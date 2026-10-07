@@ -1,6 +1,6 @@
 namespace Polyveroo.SharedLibrary.Events;
 
-public class NewDeliveryJob
+public record NewDeliveryJob
 {
-    
+    public Guid JobId { get; init; }
 }

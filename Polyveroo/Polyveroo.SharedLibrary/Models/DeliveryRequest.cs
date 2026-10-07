@@ -1,0 +1,38 @@
+using Polyveroo.SharedLibrary.Models.Enums;
+
+namespace Polyveroo.SharedLibrary.Models;
+
+public class DeliveryRequest
+{
+    public Position Pickup { get; set; } = new();
+    public Position Dropoff { get; set; } = new();
+    public int ItemCount { get; set; } = 1;
+    public Urgency Urgency { get; set; } = Urgency.NORMAL;
+
+    public List<string> Validate()
+    {
+        var errors = new List<string>();
+
+        if (Pickup is null)
+            errors.Add("Pickup est obligatoire.");
+        else
+            errors.AddRange(Pickup.Validate(nameof(Pickup)));
+
+        if (Dropoff is null)
+            errors.Add("Dropoff est obligatoire.");
+        else
+            errors.AddRange(Dropoff.Validate(nameof(Dropoff)));
+
+        if (Pickup is not null && Dropoff is not null && errors.Count == 0
+            && Pickup.Latitude == Dropoff.Latitude && Pickup.Longitude == Dropoff.Longitude)
+            errors.Add("Pickup et Dropoff doivent être différents.");
+
+        if (ItemCount < 1)
+            errors.Add("ItemCount doit être supérieur ou égal à 1.");
+
+        if (!Enum.IsDefined(Urgency))
+            errors.Add("Urgency est invalide.");
+
+        return errors;
+    }
+}
