@@ -17,14 +17,12 @@ builder.Services.AddHttpClient<JCDecauxClient>((sp, http) =>
     http.Timeout = TimeSpan.FromSeconds(10);
 });
 
-// caches en singleton pour survivre entre les requêtes, le service lui est recréé à chaque appel
 builder.Services.AddSingleton<Cache<List<JCDecauxContract>>>();
 builder.Services.AddSingleton<Cache<List<Station>>>();
 builder.Services.AddTransient<JCDecauxProxyService>();
 
 builder.Services.AddServiceModelServices();
 builder.Services.AddServiceModelMetadata();
-// le WSDL utilise l'hôte de la requête (localhost, IP...) plutôt que le nom de la machine
 builder.Services.AddSingleton<IServiceBehavior, UseRequestHeadersForMetadataAddressBehavior>();
 
 var app = builder.Build();
@@ -36,7 +34,7 @@ app.UseServiceModel(serviceBuilder =>
         new BasicHttpBinding(), "/JCDecauxProxyService.svc");
 
     var metadata = app.Services.GetRequiredService<ServiceMetadataBehavior>();
-    metadata.HttpGetEnabled = true; // WSDL sur /JCDecauxProxyService.svc?wsdl
+    metadata.HttpGetEnabled = true;
 });
 
 app.Run();

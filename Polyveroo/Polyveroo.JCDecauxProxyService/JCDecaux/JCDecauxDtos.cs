@@ -2,9 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace Polyveroo.JCDecauxProxyService.JCDecaux;
 
-// format brut renvoyé par l'API JCDecaux, converti en Station (SharedLibrary) avant de sortir du service
-
-// GET v1/contracts
 public class JCDecauxContract
 {
     [JsonPropertyName("name")] public string Name { get; set; } = "";
@@ -13,7 +10,6 @@ public class JCDecauxContract
     [JsonPropertyName("cities")] public List<string>? Cities { get; set; }
 }
 
-// GET v3/stations
 public class JCDecauxStation
 {
     [JsonPropertyName("number")] public int Number { get; set; }

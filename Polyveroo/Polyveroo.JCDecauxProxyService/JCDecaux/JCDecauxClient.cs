@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 
 namespace Polyveroo.JCDecauxProxyService.JCDecaux;
 
-// appels HTTP bruts vers l'API JCDecaux, sans cache (le cache est géré par le service)
 public class JCDecauxClient
 {
     private readonly HttpClient _http;
@@ -17,11 +16,8 @@ public class JCDecauxClient
 
     public List<JCDecauxContract> GetContracts() => Get<List<JCDecauxContract>>("v1/contracts");
 
-    // sans paramètre contract l'API renvoie les stations de toutes les villes
     public List<JCDecauxStation> GetAllStations() => Get<List<JCDecauxStation>>("v3/stations");
 
-    // le contrat de service est synchrone donc on utilise les versions synchrones de HttpClient
-    // (plutôt que .Result sur la version async)
     private T Get<T>(string path)
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))

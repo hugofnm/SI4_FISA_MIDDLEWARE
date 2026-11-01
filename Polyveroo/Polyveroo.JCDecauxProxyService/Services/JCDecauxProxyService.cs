@@ -8,8 +8,6 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.JCDecauxProxyService.Services;
 
-// proxy JCDecaux : met en cache les données de l'API et répond aux autres services (RoutingService)
-// le calcul d'itinéraire n'est pas fait ici (OpenRouteService, côté RoutingService)
 public class JCDecauxProxyService : IJCDecauxProxyService
 {
     private const string ContractsKey = "contracts";
@@ -69,11 +67,9 @@ public class JCDecauxProxyService : IJCDecauxProxyService
     private List<JCDecauxContract> GetContracts() =>
         _contractsCache.Get(ContractsKey, _options.ContractsTtl, () => CallJCDecaux(_client.GetContracts));
 
-    // toutes les stations en une requête : un seul appel JCDecaux par minute quel que soit le nombre de villes demandées
     private List<Station> GetAllStations() =>
         _stationsCache.Get(StationsKey, _options.StationsTtl, () => CallJCDecaux(_client.GetAllStations).Select(ToStation).ToList());
 
-    // une erreur JCDecaux remonte au client sous forme de fault lisible plutôt qu'une erreur interne générique
     private T CallJCDecaux<T>(Func<T> call)
     {
         try
@@ -94,18 +90,15 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         Name = s.Name,
         Address = s.Address ?? "",
         Position = new Position(s.Position.Latitude, s.Position.Longitude, s.Name),
-        // une station déconnectée a des disponibilités qui ne sont plus à jour
         IsOpen = s.Status == "OPEN" && s.Connected,
         AvailableBikes = s.TotalStands?.Availabilities.Bikes ?? 0,
         AvailableBikeStands = s.TotalStands?.Availabilities.Stands ?? 0
     };
 
-    // "lyon", "Lyon" et "LYON" pareil, "Creteil" et "Créteil" aussi
     private static bool SameName(string a, string b) =>
         string.Compare(a.Trim(), b.Trim(), CultureInfo.InvariantCulture,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;
 
-    // distance à vol d'oiseau (haversine), suffisant pour choisir la station la plus proche
     private static double DistanceMeters(Position a, Position b)
     {
         var dLat = ToRadians(b.Latitude - a.Latitude);

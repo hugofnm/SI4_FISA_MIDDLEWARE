@@ -18,7 +18,4 @@ Gère les interactions avec les services externes comme la livraison, le paiemen
 Définit l’architecture globale du système, les composants, les flux de données et les choix techniques pour garantir évolutivité et maintenabilité.
 
 ## Développement
-
-Compiler, lancer et configurer les services : [Polyveroo/README.md](Polyveroo/README.md)
-
 Plus d'informations sur [CONTRIBUTING.md](CONTRIBUTING.md)
