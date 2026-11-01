@@ -28,7 +28,7 @@ public class JCDecauxClient
             throw new InvalidOperationException("JCDecaux:ApiKey n'est pas configurée (dotnet user-secrets set \"JCDecaux:ApiKey\" <clé>).");
 
         var url = $"{path}?apiKey={Uri.EscapeDataString(_options.ApiKey)}";
-        using var response = _http.Send(new HttpRequestMessage(HttpMethod.Get, url));
+        using HttpResponseMessage response = _http.Send(new HttpRequestMessage(HttpMethod.Get, url));
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException($"JCDecaux a répondu {(int)response.StatusCode} sur {path}.", null, response.StatusCode);
 

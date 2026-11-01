@@ -4,8 +4,10 @@ Contrats partagés par tous les services Polyveroo
 
 ## Utilisation
 
+À lancer une seule fois par service, depuis la racine du dépôt :
+
 ```bash
-dotnet add reference ../Polyveroo.SharedLibrary/Polyveroo.SharedLibrary.csproj
+dotnet add Polyveroo/Polyveroo.MonService/Polyveroo.MonService.csproj reference Polyveroo/Polyveroo.SharedLibrary/Polyveroo.SharedLibrary.csproj
 ```
 
 | Dossier | Namespace | Contenu |
