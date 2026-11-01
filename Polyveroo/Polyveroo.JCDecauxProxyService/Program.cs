@@ -17,6 +17,7 @@ builder.Services.AddHttpClient<JCDecauxClient>((sp, http) =>
     http.Timeout = TimeSpan.FromSeconds(10);
 });
 
+// singleton pour que le cache survive entre les requêtes
 builder.Services.AddSingleton<Cache<List<JCDecauxContract>>>();
 builder.Services.AddSingleton<Cache<List<Station>>>();
 builder.Services.AddTransient<JCDecauxProxyService>();

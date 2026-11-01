@@ -67,6 +67,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
     private List<JCDecauxContract> GetContracts() =>
         _contractsCache.Get(ContractsKey, _options.ContractsTtl, () => CallJCDecaux(_client.GetContracts));
 
+    // un seul appel JCDecaux pour toutes les villes, puis filtrage en mémoire
     private List<Station> GetAllStations() =>
         _stationsCache.Get(StationsKey, _options.StationsTtl, () => CallJCDecaux(_client.GetAllStations).Select(ToStation).ToList());
 
@@ -99,6 +100,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         string.Compare(a.Trim(), b.Trim(), CultureInfo.InvariantCulture,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;
 
+    // distance à vol d'oiseau (haversine)
     private static double DistanceMeters(Position a, Position b)
     {
         var dLat = ToRadians(b.Latitude - a.Latitude);

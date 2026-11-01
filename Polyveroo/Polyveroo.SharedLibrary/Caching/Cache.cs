@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Polyveroo.SharedLibrary.Caching;
 
+// cache mémoire avec durée de validité (ttl), une erreur de factory n'est pas mise en cache
 public class Cache<T>
 {
     private readonly ConcurrentDictionary<string, Entry> _entries = new();

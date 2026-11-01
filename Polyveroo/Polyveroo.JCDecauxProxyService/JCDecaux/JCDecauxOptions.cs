@@ -6,6 +6,7 @@ public class JCDecauxOptions
 
     public string BaseUrl { get; set; } = "https://api.jcdecaux.com/vls/";
 
+    // via dotnet user-secrets, jamais commitée
     public string ApiKey { get; set; } = "";
 
     public TimeSpan ContractsTtl { get; set; } = TimeSpan.FromHours(24);
