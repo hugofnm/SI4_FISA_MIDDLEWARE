@@ -31,5 +31,18 @@ public class Position
         return errors;
     }
 
+    public double DistanceTo(Position other)
+    {
+        const double earthRadiusMeters = 6_371_000;
+        static double ToRadians(double degrees) => degrees * Math.PI / 180;
+
+        var dLat = ToRadians(other.Latitude - Latitude);
+        var dLon = ToRadians(other.Longitude - Longitude);
+        var h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
+                + Math.Cos(ToRadians(Latitude)) * Math.Cos(ToRadians(other.Latitude))
+                * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        return 2 * earthRadiusMeters * Math.Asin(Math.Sqrt(h));
+    }
+
     public override string ToString() => FormattableString.Invariant($"({Latitude}, {Longitude})");
 }
