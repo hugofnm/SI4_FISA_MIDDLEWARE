@@ -32,11 +32,11 @@ public sealed class QuoteService : IQuoteService
 
         // Les services aval sont interrogés à chaque devis : la disponibilité peut changer.
         var snapshot = Copy(request);
-        var route = _dependencies.ComputeRoute(snapshot.Pickup, snapshot.Dropoff);
+        var route = CallService("RoutingService", () => _dependencies.ComputeRoute(snapshot.Pickup, snapshot.Dropoff));
         if (route is null || !double.IsFinite(route.Distance) || route.Distance <= 0 || route.Duration <= TimeSpan.Zero)
             throw new FaultException("L'itinéraire calculé est invalide.");
 
-        var available = _dependencies.GetAvailableDrivers(snapshot.Pickup)?.Count
+        var available = CallService("DriverService", () => _dependencies.GetAvailableDrivers(snapshot.Pickup))?.Count
             ?? throw new FaultException("La disponibilité des livreurs est indisponible.");
         var scarcityFactor = available switch { 0 => 1.30m, <= 2 => 1.15m, _ => 1m };
         var urgencyFactor = snapshot.Urgency switch
@@ -60,7 +60,8 @@ public sealed class QuoteService : IQuoteService
 
         lock (_gate)
         {
-            foreach (var expired in _quotes.Where(pair => pair.Value.ExpiresAt <= DateTimeOffset.UtcNow)
+            foreach (var expired in _quotes.Where(pair => !pair.Value.IsBeingAccepted
+                                                       && pair.Value.ExpiresAt <= DateTimeOffset.UtcNow)
                          .Select(pair => pair.Key).ToList())
                 _quotes.Remove(expired);
             _quotes.Add(quote.Id, new StoredQuote(quote, DateTimeOffset.UtcNow + _options.Validity));
@@ -73,21 +74,62 @@ public sealed class QuoteService : IQuoteService
         if (quoteId == Guid.Empty)
             throw new FaultException("L'identifiant du devis est obligatoire.");
 
+        StoredQuote stored;
         lock (_gate)
         {
-            if (!_quotes.TryGetValue(quoteId, out var stored))
+            if (!_quotes.TryGetValue(quoteId, out stored!))
                 throw new FaultException("Devis introuvable ou déjà accepté.");
             if (stored.ExpiresAt <= DateTimeOffset.UtcNow)
             {
                 _quotes.Remove(quoteId);
                 throw new FaultException("Ce devis a expiré.");
             }
+            if (stored.IsBeingAccepted)
+                throw new FaultException("L'acceptation de ce devis est déjà en cours.");
 
-            var job = _dependencies.CreateJob(Copy(stored.Quote));
+            stored.IsBeingAccepted = true;
+        }
+
+        try
+        {
+            var job = CallService("JobService", () => _dependencies.CreateJob(Copy(stored.Quote)));
             if (job is null)
                 throw new FaultException("La création de la mission a échoué.");
-            _quotes.Remove(quoteId);
+
+            lock (_gate)
+                _quotes.Remove(quoteId);
             return job;
+        }
+        catch
+        {
+            lock (_gate)
+                stored.IsBeingAccepted = false;
+            throw;
+        }
+    }
+
+    private static T CallService<T>(string service, Func<T> call)
+    {
+        try
+        {
+            return call();
+        }
+        catch (System.ServiceModel.FaultException exception)
+        {
+            var reason = exception.Reason?.ToString();
+            if (string.IsNullOrWhiteSpace(reason)
+                || reason.Contains("internal", StringComparison.OrdinalIgnoreCase)
+                || reason.Contains("interne", StringComparison.OrdinalIgnoreCase))
+                throw new FaultException($"Le service {service} a échoué.");
+            throw new FaultException($"Le service {service} a rejeté la requête : {reason}");
+        }
+        catch (TimeoutException)
+        {
+            throw new FaultException($"Le service {service} n'a pas répondu à temps.");
+        }
+        catch (System.ServiceModel.CommunicationException)
+        {
+            throw new FaultException($"Le service {service} est indisponible.");
         }
     }
 
@@ -109,5 +151,10 @@ public sealed class QuoteService : IQuoteService
         EstimatedTime = quote.EstimatedTime
     };
 
-    private sealed record StoredQuote(Quote Quote, DateTimeOffset ExpiresAt);
+    private sealed class StoredQuote(Quote quote, DateTimeOffset expiresAt)
+    {
+        public Quote Quote { get; } = quote;
+        public DateTimeOffset ExpiresAt { get; } = expiresAt;
+        public bool IsBeingAccepted { get; set; }
+    }
 }

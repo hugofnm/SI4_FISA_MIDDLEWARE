@@ -19,11 +19,7 @@ ou déjà accepté ne peut pas créer une autre mission. Un redémarrage efface 
 Le cache des itinéraires est géré par RoutingService ; la disponibilité est relue
 pour chaque demande afin d'éviter une information périmée.
 
-DriverService doit exposer `IDriverService` à l'adresse configurée pour que la
-création des devis fonctionne. Son implémentation n'est pas encore dans ce dépôt.
-
-Les tests de calcul, validation, expiration, acceptation et concurrence se lancent avec :
-
-```sh
-dotnet run --project Polyveroo/Polyveroo.QuoteService.Tests/Polyveroo.QuoteService.Tests.csproj
-```
+DriverService est présent dans le dépôt et doit être lancé à l'adresse configurée.
+Les erreurs de communication avec les services appelés sont retournées au client
+sous forme de fautes SOAP lisibles. Une acceptation en cours empêche une seconde
+acceptation du même devis, sans bloquer les autres devis pendant l'appel à JobService.
