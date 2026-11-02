@@ -1,0 +1,106 @@
+using CoreWCF;
+using Polyveroo.RoutingService.OpenRouteService;
+using Polyveroo.SharedLibrary.Contracts;
+using Polyveroo.SharedLibrary.Models;
+
+namespace Polyveroo.RoutingService.Services;
+
+public class RoutingService : IRoutingService
+{
+    private readonly OrsClient _ors;
+    private readonly ILogger<RoutingService> _logger;
+
+    public RoutingService(OrsClient ors, ILogger<RoutingService> logger)
+    {
+        _ors = ors;
+        _logger = logger;
+    }
+
+    public Route ComputeFastestRoute(Position from, Position to)
+    {
+        var errors = new List<string>();
+        errors.AddRange(CheckPosition(from, nameof(from)));
+        errors.AddRange(CheckPosition(to, nameof(to)));
+        if (errors.Count > 0)
+            throw new FaultException(string.Join(" ", errors));
+
+        var summary = CallOrs(() => _ors.GetDirections(from, to));
+
+        var route = new Route();
+        route.Steps.Add(NewStep("Départ", from));
+        route.Steps.Add(NewStep("Arrivée", to));
+        route.Distance = summary.Distance;
+        route.Duration = TimeSpan.FromSeconds(summary.Duration);
+        return route;
+    }
+
+    public Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs)
+    {
+        if (jobs == null)
+            jobs = new List<DeliveryJob>();
+
+        var errors = new List<string>();
+        errors.AddRange(CheckPosition(start, nameof(start)));
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            if (jobs[i] == null || jobs[i].Request == null)
+            {
+                errors.Add($"jobs[{i}].Request est obligatoire.");
+                continue;
+            }
+            errors.AddRange(CheckPosition(jobs[i].Request.Pickup, $"jobs[{i}].Pickup"));
+            errors.AddRange(CheckPosition(jobs[i].Request.Dropoff, $"jobs[{i}].Dropoff"));
+        }
+        if (errors.Count > 0)
+            throw new FaultException(string.Join(" ", errors));
+
+        var route = new Route();
+        route.Steps.Add(NewStep("Départ", start));
+        if (jobs.Count == 0)
+            return route;
+
+        // TODO l'urgence et les échéances sont pas prises en compte, DeliveryJob a pas de champ échéance (à voir en équipe)
+        var tour = CallOrs(() => _ors.Optimize(start, jobs));
+        foreach (var step in tour.Steps)
+        {
+            if (step.Type == "pickup")
+            {
+                var job = jobs[step.Id];
+                route.Steps.Add(NewStep($"Pickup job {job.Id}", job.Request.Pickup));
+            }
+            else if (step.Type == "delivery")
+            {
+                var job = jobs[step.Id];
+                route.Steps.Add(NewStep($"Dropoff job {job.Id}", job.Request.Dropoff));
+            }
+        }
+        route.Distance = tour.Distance;
+        route.Duration = TimeSpan.FromSeconds(tour.Duration);
+        return route;
+    }
+
+    private T CallOrs<T>(Func<T> call)
+    {
+        try
+        {
+            return call();
+        }
+        catch (OrsException e)
+        {
+            _logger.LogError(e, "Appel ORS en échec");
+            throw new FaultException($"OpenRouteService : {e.Message}");
+        }
+    }
+
+    private static List<string> CheckPosition(Position? position, string field)
+    {
+        if (position == null)
+            return new List<string> { $"{field} est obligatoire." };
+        return position.Validate(field);
+    }
+
+    private static Step NewStep(string name, Position position)
+    {
+        return new Step { Name = name, Position = position };
+    }
+}
