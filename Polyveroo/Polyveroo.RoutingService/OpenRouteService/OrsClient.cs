@@ -8,6 +8,8 @@ namespace Polyveroo.RoutingService.OpenRouteService;
 
 public class OrsClient
 {
+    private static DateTime _pausedUntil = DateTime.MinValue;
+
     private readonly HttpClient _http;
     private readonly Cache<OrsSummary> _directionsCache;
     private readonly OrsOptions _options;
@@ -83,6 +85,9 @@ public class OrsClient
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
             throw new OrsException("OpenRouteService:ApiKey n'est pas configurée (dotnet user-secrets set \"OpenRouteService:ApiKey\" <clé>).");
 
+        if (DateTime.UtcNow < _pausedUntil)
+            throw new OrsException("ORS en pause après une erreur", unavailable: true);
+
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, path);
@@ -94,14 +99,25 @@ public class OrsClient
             var json = reader.ReadToEnd();
 
             if (!response.IsSuccessStatusCode)
-                throw new OrsException($"HTTP {(int)response.StatusCode} {ReadError(json)}");
+            {
+                var status = (int)response.StatusCode;
+                var unavailable = status == 403 || status == 429 || status >= 500;
+                if (unavailable)
+                    _pausedUntil = DateTime.UtcNow + _options.PauseAfterError;
+                throw new OrsException($"HTTP {status} {ReadError(json)}", null, unavailable);
+            }
 
             return JsonSerializer.Deserialize<T>(json)
                    ?? throw new OrsException($"Réponse vide de ORS sur {path}.");
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            throw new OrsException($"appel impossible ({e.Message})", e);
+            _pausedUntil = DateTime.UtcNow + _options.PauseAfterError;
+            throw new OrsException($"ORS ne répond pas ({e.Message})", e, unavailable: true);
+        }
+        catch (JsonException e)
+        {
+            throw new OrsException($"réponse illisible ({e.Message})", e);
         }
     }
 

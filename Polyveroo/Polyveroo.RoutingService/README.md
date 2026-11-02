@@ -10,6 +10,11 @@ Service SOAP (CoreWCF) qui implémente `IRoutingService` de la SharedLibrary.
 |---|---|---|
 | `ComputeFastestRoute(from, to)` | `POST v2/directions/foot-walking` avec `preference = fastest`, puis la variante vélo (voir plus bas) | le plus rapide entre la marche seule (Départ, Arrivée) et marche → vélo → marche (Départ, Prise vélo, Dépôt vélo, Arrivée), distance (m) et durée |
 | `ComputeGroupedRoute(start, jobs)` | `POST optimization` (VROOM), chaque job = un pickup puis un dropoff | Départ puis les pickups / dropoffs dans l'ordre optimisé |
+| `EstimateRoute(from, to)` | aucun (version simple, voir plus bas) | Départ et Arrivée, distance et durée estimées à pied à vol d'oiseau |
+
+Pour juste comparer des distances (trier des livreurs, des stations...), pas besoin d'appeler ce service :
+`Position.DistanceTo` de la SharedLibrary donne la distance à vol d'oiseau en local, sans appel réseau.
+`EstimateRoute` sert quand on veut une durée de trajet cohérente avec le reste du routing sans consommer de quota ORS.
 
 ### Variante vélo JCDecaux
 
@@ -21,7 +26,23 @@ On s'arrête dès que le cumul dépasse la marche seule, donc souvent moins de 3
 Pas de vélo (on garde la marche) si : pas de station, stations de 2 contrats différents, même station au départ et à l'arrivée,
 ou proxy / ORS en erreur sur cette partie (juste un warning dans les logs).
 
-Une position invalide ou une erreur ORS (point introuvable, clé invalide, timeout de 10 s) renvoie une `FaultException`.
+## Deux versions : ORS et vol d'oiseau
+
+- **avancée** (par défaut) : les vrais trajets par les rues, calculés par ORS.
+- **simple** (`HaversineEstimator`, sans API) : distance à vol d'oiseau (`Position.DistanceTo`, haversine) × 1,3 pour les
+  détours des rues, à 5 km/h à pied (la vitesse d'ORS) et 15 km/h à vélo. La tournée groupée passe toujours au point le
+  plus proche (pickup pas encore fait ou dropoff d'un colis déjà récupéré). Le ×1,3 vient de nos tests : le trajet ORS
+  fait 1,3 à 1,5 fois le vol d'oiseau à Lyon et à Sophia.
+
+La version simple est utilisée :
+- partout si `OpenRouteService:Enabled` vaut `false` (dev sans clé, ou pour ne pas griller le quota) ;
+- en secours quand ORS est indisponible : timeout (10 s), ORS injoignable, HTTP 429 (trop de requêtes dans la minute),
+  HTTP 403 (quota du jour dépassé, mais aussi clé refusée, ORS renvoie le même code) ou HTTP 5xx. Après une de ces
+  erreurs on n'appelle plus ORS pendant 1 min (`PauseAfterError`), sinon chaque requête attendrait encore le timeout.
+  Les trajets déjà en cache restent servis pendant la pause.
+
+Les autres erreurs restent des `FaultException` : position invalide, point introuvable par ORS (ex. en mer),
+clé ORS absente de la configuration.
 
 ## Lancer
 
