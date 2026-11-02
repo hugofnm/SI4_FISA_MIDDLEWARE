@@ -106,6 +106,7 @@ public class RoutingService : IRoutingService
         if (jobs.Count == 0)
             return route;
 
+        // pas de cache ici : le départ c'est la position du livreur, elle change à chaque appel
         // TODO l'urgence et les échéances sont pas prises en compte, DeliveryJob a pas de champ échéance (à voir en équipe)
         var tour = CallOrs(() => _ors.Optimize(start, jobs));
         foreach (var step in tour.Steps)
