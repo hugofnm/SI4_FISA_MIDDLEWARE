@@ -2,6 +2,7 @@ using CoreWCF;
 using CoreWCF.Configuration;
 using CoreWCF.Description;
 using Polyveroo.JobService;
+using Polyveroo.SharedLibrary.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +15,7 @@ var app = builder.Build();
 app.UseServiceModel(serviceBuilder =>
 {
     serviceBuilder.AddService<Polyveroo.JobService.JobService>();
-    serviceBuilder.AddServiceEndpoint<Polyveroo.JobService.JobService, IJobServiceContract>(
+    serviceBuilder.AddServiceEndpoint<Polyveroo.JobService.JobService, IJobService>(
         new BasicHttpBinding(), "/JobService.svc");
 
     // expose le WSDL sur /JobService.svc?wsdl
