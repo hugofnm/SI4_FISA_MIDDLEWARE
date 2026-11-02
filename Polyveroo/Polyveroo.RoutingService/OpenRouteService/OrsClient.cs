@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -6,57 +5,80 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.RoutingService.OpenRouteService;
 
-public class OrsClient(HttpClient http, IOptions<OrsOptions> options)
+public class OrsClient
 {
-    private readonly string _profile = options.Value.Profile;
+    private readonly HttpClient _http;
+    private readonly OrsOptions _options;
 
-    public async Task<DirectionsSummary> GetDirectionsAsync(IEnumerable<Position> points)
+    public OrsClient(HttpClient http, IOptions<OrsOptions> options)
+    {
+        _http = http;
+        _options = options.Value;
+    }
+
+    public OrsSummary GetDirections(Position from, Position to)
     {
         var body = new
         {
-            coordinates = points.Select(ToLonLat),
+            coordinates = new[] { ToLonLat(from), ToLonLat(to) },
             preference = "fastest",
             instructions = false,
             geometry = false
         };
-        var response = await PostAsync<DirectionsResponse>($"v2/directions/{_profile}", body);
+        var response = Post<OrsDirectionsResponse>($"v2/directions/{_options.Profile}", body);
 
-        // si départ == arrivée ORS renvoie un summary vide -> 0 m et 0 s
-        return response.Routes.FirstOrDefault()?.Summary ?? new DirectionsSummary();
+        // si départ == arrivée ORS renvoie un summary vide {}, du coup Distance et Duration restent à 0
+        if (response.Routes.Count == 0)
+            return new OrsSummary();
+        return response.Routes[0].Summary;
     }
 
-    public async Task<OptimizationRoute> OptimizeAsync(Position start, List<DeliveryJob> jobs)
+    public OrsTour Optimize(Position start, List<DeliveryJob> jobs)
     {
+        // chaque job = un shipment (pickup puis delivery), l'index du job sert d'id
+        var shipments = new List<object>();
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            shipments.Add(new
+            {
+                pickup = new { id = i, location = ToLonLat(jobs[i].Request.Pickup) },
+                delivery = new { id = i, location = ToLonLat(jobs[i].Request.Dropoff) }
+            });
+        }
+
         var body = new
         {
-            vehicles = new[] { new { id = 0, profile = _profile, start = ToLonLat(start) } },
-            shipments = jobs.Select((job, i) => new
-            {
-                pickup = new { id = i, location = ToLonLat(job.Request.Pickup) },
-                delivery = new { id = i, location = ToLonLat(job.Request.Dropoff) }
-            }),
-            // g = true sinon vroom renvoie pas la distance
-            options = new { g = true }
+            vehicles = new[] { new { id = 0, profile = _options.Profile, start = ToLonLat(start) } },
+            shipments = shipments,
+            options = new { g = true } // sinon vroom renvoie pas la distance
         };
-        var response = await PostAsync<OptimizationResponse>("optimization", body);
+        var response = Post<OrsOptimizationResponse>("optimization", body);
 
-        if (response.Code != 0)
-            throw new OrsException(response.Error ?? $"code {response.Code}");
         if (response.Unassigned.Count > 0 || response.Routes.Count == 0)
-            throw new OrsException("tous les jobs n'ont pas pu être placés dans la tournée");
+            throw new OrsException("ORS n'a pas réussi à placer tous les jobs dans la tournée.");
         return response.Routes[0];
     }
 
-    private async Task<T> PostAsync<T>(string path, object body)
+    private T Post<T>(string path, object body)
     {
+        if (string.IsNullOrWhiteSpace(_options.ApiKey))
+            throw new OrsException("OpenRouteService:ApiKey n'est pas configurée (dotnet user-secrets set \"OpenRouteService:ApiKey\" <clé>).");
+
         try
         {
-            // StringContent plutôt que PostAsJsonAsync pour avoir un Content-Length (sinon envoyé en chunked)
-            using var content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-            using var response = await http.PostAsync(path, content);
+            using var request = new HttpRequestMessage(HttpMethod.Post, path);
+            request.Headers.TryAddWithoutValidation("Authorization", _options.ApiKey);
+            request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+
+            using HttpResponseMessage response = _http.Send(request);
+            using var reader = new StreamReader(response.Content.ReadAsStream());
+            var json = reader.ReadToEnd();
+
             if (!response.IsSuccessStatusCode)
-                throw new OrsException(await ReadErrorAsync(response));
-            return await response.Content.ReadFromJsonAsync<T>() ?? throw new OrsException("réponse vide");
+                throw new OrsException($"HTTP {(int)response.StatusCode} {ReadError(json)}");
+
+            return JsonSerializer.Deserialize<T>(json)
+                   ?? throw new OrsException($"Réponse vide de ORS sur {path}.");
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -64,23 +86,26 @@ public class OrsClient(HttpClient http, IOptions<OrsOptions> options)
         }
     }
 
-    private static async Task<string> ReadErrorAsync(HttpResponseMessage response)
+    // ORS renvoie soit {"error": {"code": 2010, "message": "..."}} soit {"error": "..."} (clé invalide, optimization)
+    private static string ReadError(string json)
     {
-        var raw = await response.Content.ReadAsStringAsync();
-        var message = raw;
         try
         {
-            using var json = JsonDocument.Parse(raw);
-            if (json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("error", out var error))
-                message = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m)
-                    ? m.ToString()
-                    : error.ToString();
+            using var doc = JsonDocument.Parse(json);
+            var error = doc.RootElement.GetProperty("error");
+            if (error.ValueKind == JsonValueKind.Object)
+                return error.GetProperty("message").GetString() ?? json;
+            return error.GetString() ?? json;
         }
-        catch (JsonException)
+        catch (Exception)
         {
+            return json; // pas le format attendu, on renvoie la réponse brute
         }
-        return $"HTTP {(int)response.StatusCode} {message}";
     }
 
-    private static double[] ToLonLat(Position position) => [position.Longitude, position.Latitude];
+    // attention ORS veut [longitude, latitude], pas l'inverse
+    private static double[] ToLonLat(Position position)
+    {
+        return new[] { position.Longitude, position.Latitude };
+    }
 }

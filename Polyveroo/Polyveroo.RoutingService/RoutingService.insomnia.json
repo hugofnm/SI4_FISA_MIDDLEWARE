@@ -61,7 +61,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeFastestRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeFastestRoute\""
         }
       ],
       "parameters": [],
@@ -87,7 +87,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeFastestRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeFastestRoute\""
         }
       ],
       "parameters": [],
@@ -113,7 +113,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeFastestRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeFastestRoute\""
         }
       ],
       "parameters": [],
@@ -139,7 +139,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeFastestRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeFastestRoute\""
         }
       ],
       "parameters": [],
@@ -172,7 +172,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeGroupedRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeGroupedRoute\""
         }
       ],
       "parameters": [],
@@ -198,7 +198,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeGroupedRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeGroupedRoute\""
         }
       ],
       "parameters": [],
@@ -224,7 +224,7 @@
         },
         {
           "name": "SOAPAction",
-          "value": "\"http://tempuri.org/IRoutingSoapService/ComputeGroupedRoute\""
+          "value": "\"http://tempuri.org/IRoutingService/ComputeGroupedRoute\""
         }
       ],
       "parameters": [],
