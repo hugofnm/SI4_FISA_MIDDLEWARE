@@ -4,4 +4,5 @@
   <Project Path="Polyveroo.SharedLibrary\Polyveroo.SharedLibrary.csproj" />
   <Project Path="Polyveroo/Polyveroo.csproj" />
   <Project Path="Polyveroo.RoutingService\Polyveroo.RoutingService.csproj" />
+  <Project Path="Polyveroo.DriverService/Polyveroo.DriverService.csproj" />
 </Solution>
