@@ -1,4 +1,6 @@
 using CoreWCF;
+using Microsoft.Extensions.Options;
+using Polyveroo.RoutingService.Haversine;
 using Polyveroo.RoutingService.JCDecauxProxy;
 using Polyveroo.RoutingService.OpenRouteService;
 using Polyveroo.SharedLibrary.Contracts;
@@ -9,34 +11,36 @@ namespace Polyveroo.RoutingService.Services;
 public class RoutingService : IRoutingService
 {
     private readonly OrsClient _ors;
+    private readonly HaversineEstimator _haversine;
     private readonly JCDecauxProxyClient _jcdecaux;
+    private readonly OrsOptions _options;
     private readonly ILogger<RoutingService> _logger;
 
-    public RoutingService(OrsClient ors, JCDecauxProxyClient jcdecaux, ILogger<RoutingService> logger)
+    public RoutingService(OrsClient ors, HaversineEstimator haversine, JCDecauxProxyClient jcdecaux,
+        IOptions<OrsOptions> options, ILogger<RoutingService> logger)
     {
         _ors = ors;
+        _haversine = haversine;
         _jcdecaux = jcdecaux;
+        _options = options.Value;
         _logger = logger;
     }
 
     public Route ComputeFastestRoute(Position from, Position to)
     {
-        var errors = new List<string>();
-        errors.AddRange(CheckPosition(from, nameof(from)));
-        errors.AddRange(CheckPosition(to, nameof(to)));
-        if (errors.Count > 0)
-            throw new FaultException(string.Join(" ", errors));
+        CheckFromTo(from, to);
 
-        var walk = CallOrs(() => _ors.GetDirections(from, to));
-
-        var route = new Route();
-        route.Steps.Add(NewStep("Départ", from));
-        route.Steps.Add(NewStep("Arrivée", to));
-        route.Distance = walk.Distance;
-        route.Duration = TimeSpan.FromSeconds(walk.Duration);
+        var route = NewWalkRoute(from, to, CallOrs(() => Walk(from, to)));
 
         // on garde la marche seule si le vélo est impossible ou pas plus rapide
         return ComputeBikeRoute(from, to, route.Duration) ?? route;
+    }
+
+    // la version simple pour les autres services : à pied, à vol d'oiseau, jamais d'appel ORS
+    public Route EstimateRoute(Position from, Position to)
+    {
+        CheckFromTo(from, to);
+        return NewWalkRoute(from, to, _haversine.Walk(from, to));
     }
 
     // marche -> vélo JCDecaux -> marche, null si pas de station ou si ça bat pas maxDuration
@@ -59,9 +63,9 @@ public class RoutingService : IRoutingService
 
             var legs = new List<Func<OrsSummary>>
             {
-                () => _ors.GetDirections(from, pickup.Position),
-                () => _ors.GetBikeDirections(pickup.Position, dropoff.Position),
-                () => _ors.GetDirections(dropoff.Position, to)
+                () => Walk(from, pickup.Position),
+                () => Bike(pickup.Position, dropoff.Position),
+                () => Walk(dropoff.Position, to)
             };
             foreach (var leg in legs)
             {
@@ -108,7 +112,7 @@ public class RoutingService : IRoutingService
 
         // pas de cache ici : le départ c'est la position du livreur, elle change à chaque appel
         // TODO l'urgence et les échéances sont pas prises en compte, DeliveryJob a pas de champ échéance (à voir en équipe)
-        var tour = CallOrs(() => _ors.Optimize(start, jobs));
+        var tour = CallOrs(() => WithFallback(() => _ors.Optimize(start, jobs), () => _haversine.Tour(start, jobs)));
         foreach (var step in tour.Steps)
         {
             if (step.Type == "pickup")
@@ -127,6 +131,33 @@ public class RoutingService : IRoutingService
         return route;
     }
 
+    private OrsSummary Walk(Position from, Position to)
+    {
+        return WithFallback(() => _ors.GetDirections(from, to), () => _haversine.Walk(from, to));
+    }
+
+    private OrsSummary Bike(Position from, Position to)
+    {
+        return WithFallback(() => _ors.GetBikeDirections(from, to), () => _haversine.Bike(from, to));
+    }
+
+    private T WithFallback<T>(Func<T> ors, Func<T> haversine)
+    {
+        if (!_options.Enabled)
+            return haversine();
+
+        try
+        {
+            return ors();
+        }
+        catch (OrsException e) when (e.Unavailable)
+        {
+            // timeout, quota dépassé ou panne : mieux vaut une estimation qu'une erreur pour le devis
+            _logger.LogWarning("ORS indisponible ({Message}), estimation à vol d'oiseau", e.Message);
+            return haversine();
+        }
+    }
+
     private T CallOrs<T>(Func<T> call)
     {
         try
@@ -138,6 +169,25 @@ public class RoutingService : IRoutingService
             _logger.LogError(e, "Appel ORS en échec");
             throw new FaultException($"OpenRouteService : {e.Message}");
         }
+    }
+
+    private static void CheckFromTo(Position from, Position to)
+    {
+        var errors = new List<string>();
+        errors.AddRange(CheckPosition(from, nameof(from)));
+        errors.AddRange(CheckPosition(to, nameof(to)));
+        if (errors.Count > 0)
+            throw new FaultException(string.Join(" ", errors));
+    }
+
+    private static Route NewWalkRoute(Position from, Position to, OrsSummary walk)
+    {
+        var route = new Route();
+        route.Steps.Add(NewStep("Départ", from));
+        route.Steps.Add(NewStep("Arrivée", to));
+        route.Distance = walk.Distance;
+        route.Duration = TimeSpan.FromSeconds(walk.Duration);
+        return route;
     }
 
     private static List<string> CheckPosition(Position? position, string field)

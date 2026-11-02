@@ -2,6 +2,7 @@ using CoreWCF;
 using CoreWCF.Configuration;
 using CoreWCF.Description;
 using Microsoft.Extensions.Options;
+using Polyveroo.RoutingService.Haversine;
 using Polyveroo.RoutingService.JCDecauxProxy;
 using Polyveroo.RoutingService.OpenRouteService;
 using Polyveroo.RoutingService.Services;
@@ -17,6 +18,7 @@ builder.Services.AddHttpClient<OrsClient>((sp, http) =>
     http.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddSingleton<Cache<OrsSummary>>();
+builder.Services.AddSingleton<HaversineEstimator>();
 
 builder.Services.Configure<JCDecauxProxyOptions>(builder.Configuration.GetSection(JCDecauxProxyOptions.Section));
 // singleton pour garder la ChannelFactory, elle coûte cher à créer

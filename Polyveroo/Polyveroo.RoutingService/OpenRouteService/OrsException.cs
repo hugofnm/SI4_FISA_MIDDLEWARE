@@ -1,3 +1,7 @@
 namespace Polyveroo.RoutingService.OpenRouteService;
 
-public class OrsException(string message, Exception? inner = null) : Exception(message, inner);
+// unavailable = ORS a pas pu répondre (timeout, quota, panne), on peut retomber sur le vol d'oiseau
+public class OrsException(string message, Exception? inner = null, bool unavailable = false) : Exception(message, inner)
+{
+    public bool Unavailable { get; } = unavailable;
+}

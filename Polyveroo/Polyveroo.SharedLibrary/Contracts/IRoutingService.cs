@@ -11,4 +11,7 @@ public interface IRoutingService
 
     [OperationContract]
     Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs);
+
+    [OperationContract]
+    Route EstimateRoute(Position from, Position to);
 }
