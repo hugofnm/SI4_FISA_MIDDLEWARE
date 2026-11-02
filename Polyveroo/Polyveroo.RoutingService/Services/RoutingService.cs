@@ -1,4 +1,5 @@
 using CoreWCF;
+using Polyveroo.RoutingService.JCDecauxProxy;
 using Polyveroo.RoutingService.OpenRouteService;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Models;
@@ -8,11 +9,13 @@ namespace Polyveroo.RoutingService.Services;
 public class RoutingService : IRoutingService
 {
     private readonly OrsClient _ors;
+    private readonly JCDecauxProxyClient _jcdecaux;
     private readonly ILogger<RoutingService> _logger;
 
-    public RoutingService(OrsClient ors, ILogger<RoutingService> logger)
+    public RoutingService(OrsClient ors, JCDecauxProxyClient jcdecaux, ILogger<RoutingService> logger)
     {
         _ors = ors;
+        _jcdecaux = jcdecaux;
         _logger = logger;
     }
 
@@ -24,14 +27,58 @@ public class RoutingService : IRoutingService
         if (errors.Count > 0)
             throw new FaultException(string.Join(" ", errors));
 
-        var summary = CallOrs(() => _ors.GetDirections(from, to));
+        var walk = CallOrs(() => _ors.GetDirections(from, to));
 
         var route = new Route();
         route.Steps.Add(NewStep("Départ", from));
         route.Steps.Add(NewStep("Arrivée", to));
-        route.Distance = summary.Distance;
-        route.Duration = TimeSpan.FromSeconds(summary.Duration);
-        return route;
+        route.Distance = walk.Distance;
+        route.Duration = TimeSpan.FromSeconds(walk.Duration);
+
+        // on garde la marche seule si le vélo est impossible ou pas plus rapide
+        return ComputeBikeRoute(from, to, route.Duration) ?? route;
+    }
+
+    // marche -> vélo JCDecaux -> marche, null si pas de station ou si ça bat pas maxDuration
+    private Route? ComputeBikeRoute(Position from, Position to, TimeSpan maxDuration)
+    {
+        try
+        {
+            // le proxy choisit les stations à vol d'oiseau sur son cache, sans appel ORS
+            var pickup = _jcdecaux.GetClosestStation(from, needBike: true);
+            var dropoff = _jcdecaux.GetClosestStation(to, needBike: false);
+            // un vélo se rend dans le même contrat, et prendre puis rendre à la même station sert à rien
+            if (pickup == null || dropoff == null || pickup.City != dropoff.City || pickup.Number == dropoff.Number)
+                return null;
+
+            var route = new Route();
+            route.Steps.Add(NewStep("Départ", from));
+            route.Steps.Add(NewStep($"Prise vélo station {pickup.Name}", pickup.Position));
+            route.Steps.Add(NewStep($"Dépôt vélo station {dropoff.Name}", dropoff.Position));
+            route.Steps.Add(NewStep("Arrivée", to));
+
+            var legs = new List<Func<OrsSummary>>
+            {
+                () => _ors.GetDirections(from, pickup.Position),
+                () => _ors.GetBikeDirections(pickup.Position, dropoff.Position),
+                () => _ors.GetDirections(dropoff.Position, to)
+            };
+            foreach (var leg in legs)
+            {
+                var summary = leg();
+                route.Distance += summary.Distance;
+                route.Duration += TimeSpan.FromSeconds(summary.Duration);
+                // déjà plus lent qu'à pied, pas la peine de faire les appels ORS suivants
+                if (route.Duration >= maxDuration)
+                    return null;
+            }
+            return route;
+        }
+        catch (Exception e) when (e is OrsException or JCDecauxProxyException)
+        {
+            _logger.LogWarning(e, "Itinéraire vélo impossible, on reste à pied");
+            return null;
+        }
     }
 
     public Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs)

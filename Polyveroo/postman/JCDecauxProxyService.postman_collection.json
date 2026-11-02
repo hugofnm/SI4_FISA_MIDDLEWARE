@@ -1,0 +1,390 @@
+{
+  "info": {
+    "_postman_id": "ae1056db-cba4-420e-a676-48a0237b9b39",
+    "name": "Polyveroo - JCDecauxProxyService",
+    "description": "Appels SOAP au proxy JCDecaux. Lancer le service avant : dotnet run --project Polyveroo/Polyveroo.JCDecauxProxyService (clé JCDecaux dans user-secrets, voir Polyveroo/README.md).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5034"
+    }
+  ],
+  "item": [
+    {
+      "name": "WSDL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"décrit GetClosestStation\", () => pm.expect(pm.response.text()).to.include(\"GetClosestStation\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/JCDecauxProxyService.svc?wsdl"
+      }
+    },
+    {
+      "name": "GetStations",
+      "item": [
+        {
+          "name": "Lyon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"renvoie des stations\", () => pm.expect(pm.response.text()).to.include(\"<a:Station>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetStations"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city>Lyon</city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Villeurbanne (ville du contrat lyon)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"stations du contrat lyon\", () => pm.expect(pm.response.text()).to.include(\"<a:City>lyon</a:City>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetStations"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city>Villeurbanne</city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Creteil sans accent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"renvoie des stations\", () => pm.expect(pm.response.text()).to.include(\"<a:Station>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetStations"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city>Creteil</city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Ville inconnue -> liste vide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"aucune station\", () => pm.expect(pm.response.text()).to.not.include(\"<a:Station>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetStations"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city>Atlantide</city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Ville vide -> fault",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"fault SOAP (500)\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"message explicite\", () => pm.expect(pm.response.text()).to.include(\"city est obligatoire\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetStations"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city></city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetClosestStation",
+      "item": [
+        {
+          "name": "Lyon Bellecour - besoin d'un vélo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"station ouverte\", () => pm.expect(pm.response.text()).to.include(\"<a:IsOpen>true</a:IsOpen>\"));",
+                  "pm.test(\"au moins un vélo\", () => pm.expect(pm.response.text()).to.not.include(\"<a:AvailableBikes>0</a:AvailableBikes>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetClosestStation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetClosestStation xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <position>\n        <m:Latitude>45.7578</m:Latitude>\n        <m:Longitude>4.832</m:Longitude>\n      </position>\n      <needBike>true</needBike>\n    </GetClosestStation>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Lyon Bellecour - besoin d'une place",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"station ouverte\", () => pm.expect(pm.response.text()).to.include(\"<a:IsOpen>true</a:IsOpen>\"));",
+                  "pm.test(\"au moins une place\", () => pm.expect(pm.response.text()).to.not.include(\"<a:AvailableBikeStands>0</a:AvailableBikeStands>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetClosestStation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetClosestStation xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <position>\n        <m:Latitude>45.7578</m:Latitude>\n        <m:Longitude>4.832</m:Longitude>\n      </position>\n      <needBike>false</needBike>\n    </GetClosestStation>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Position non renseignée -> fault",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"fault SOAP (500)\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"message explicite\", () => pm.expect(pm.response.text()).to.include(\"pas renseignée\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetClosestStation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetClosestStation xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <position>\n        <m:Latitude>0</m:Latitude>\n        <m:Longitude>0</m:Longitude>\n      </position>\n      <needBike>true</needBike>\n    </GetClosestStation>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        },
+        {
+          "name": "Latitude invalide -> fault",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"fault SOAP (500)\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"message explicite\", () => pm.expect(pm.response.text()).to.include(\"Latitude\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJCDecauxProxyService/GetClosestStation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetClosestStation xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <position>\n        <m:Latitude>200</m:Latitude>\n        <m:Longitude>4.832</m:Longitude>\n      </position>\n      <needBike>true</needBike>\n    </GetClosestStation>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/JCDecauxProxyService.svc"
+          }
+        }
+      ]
+    }
+  ]
+}

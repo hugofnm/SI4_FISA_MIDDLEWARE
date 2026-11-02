@@ -6,6 +6,7 @@ public class OrsOptions
 
     public string BaseUrl { get; set; } = "https://api.openrouteservice.org/";
     public string ApiKey { get; set; } = "";
-    // que la marche pour l'instant, les vélos JCDecaux viendront après
     public string Profile { get; set; } = "foot-walking";
+    // pour le trajet entre les 2 stations JCDecaux
+    public string BikeProfile { get; set; } = "cycling-regular";
 }

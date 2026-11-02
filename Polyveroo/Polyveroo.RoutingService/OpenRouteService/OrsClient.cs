@@ -18,6 +18,16 @@ public class OrsClient
 
     public OrsSummary GetDirections(Position from, Position to)
     {
+        return GetDirections(from, to, _options.Profile);
+    }
+
+    public OrsSummary GetBikeDirections(Position from, Position to)
+    {
+        return GetDirections(from, to, _options.BikeProfile);
+    }
+
+    private OrsSummary GetDirections(Position from, Position to, string profile)
+    {
         var body = new
         {
             coordinates = new[] { ToLonLat(from), ToLonLat(to) },
@@ -25,7 +35,7 @@ public class OrsClient
             instructions = false,
             geometry = false
         };
-        var response = Post<OrsDirectionsResponse>($"v2/directions/{_options.Profile}", body);
+        var response = Post<OrsDirectionsResponse>($"v2/directions/{profile}", body);
 
         // si départ == arrivée ORS renvoie un summary vide {}, du coup Distance et Duration restent à 0
         if (response.Routes.Count == 0)

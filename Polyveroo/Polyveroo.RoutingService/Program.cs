@@ -2,6 +2,7 @@ using CoreWCF;
 using CoreWCF.Configuration;
 using CoreWCF.Description;
 using Microsoft.Extensions.Options;
+using Polyveroo.RoutingService.JCDecauxProxy;
 using Polyveroo.RoutingService.OpenRouteService;
 using Polyveroo.RoutingService.Services;
 using Polyveroo.SharedLibrary.Contracts;
@@ -14,6 +15,10 @@ builder.Services.AddHttpClient<OrsClient>((sp, http) =>
     http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<OrsOptions>>().Value.BaseUrl);
     http.Timeout = TimeSpan.FromSeconds(10);
 });
+
+builder.Services.Configure<JCDecauxProxyOptions>(builder.Configuration.GetSection(JCDecauxProxyOptions.Section));
+// singleton pour garder la ChannelFactory, elle coûte cher à créer
+builder.Services.AddSingleton<JCDecauxProxyClient>();
 
 builder.Services.AddTransient<RoutingService>();
 
