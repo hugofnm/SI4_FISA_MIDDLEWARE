@@ -6,6 +6,6 @@ public class Driver
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
-    public DriverStatus Status { get; set; } = DriverStatus.AVAILABLE; // est ce que le driver à sa création est available?
+    public DriverStatus Status { get; set; } = DriverStatus.OFFLINE;
     public Position Position { get; set; } = new();
 }
