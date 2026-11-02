@@ -10,6 +10,8 @@
     <ItemGroup>
         <PackageReference Include="CoreWCF.Http" Version="1.9.1" />
         <PackageReference Include="CoreWCF.Primitives" Version="1.9.1" />
+        <!-- client SOAP vers JCDecauxProxyService -->
+        <PackageReference Include="System.ServiceModel.Http" Version="10.0.652802" />
     </ItemGroup>
 
     <ItemGroup>
