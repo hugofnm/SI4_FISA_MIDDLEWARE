@@ -9,4 +9,6 @@ public class OrsOptions
     public string Profile { get; set; } = "foot-walking";
     // pour le trajet entre les 2 stations JCDecaux
     public string BikeProfile { get; set; } = "cycling-regular";
+
+    public TimeSpan DirectionsTtl { get; set; } = TimeSpan.FromHours(24);
 }

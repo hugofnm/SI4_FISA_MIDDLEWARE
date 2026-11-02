@@ -38,9 +38,26 @@ Pour tester le vélo il faut une ville JCDecaux (Lyon, Toulouse, Nantes...), Nic
 
 Les requêtes de test sont dans `RoutingService.insomnia.json` (Insomnia > Import > From File).
 
+## Cache
+
+Les itinéraires ORS (`v2/directions`, à pied et à vélo) sont gardés dans un `Cache<OrsSummary>` (SharedLibrary),
+clé `profil|from|to`, TTL de 24 h (`OpenRouteService:DirectionsTtl`) :
+
+- à pied et à vélo il n'y a pas de trafic, un trajet entre deux points ne change pas d'une heure à l'autre.
+  On le rafraîchit quand même une fois par jour pour suivre les mises à jour de la carte.
+- les mêmes trajets reviennent souvent : au devis (QuoteService) puis pour le job (JobService), à chaque devis entre
+  les mêmes adresses, et surtout le trajet à vélo entre deux stations, qui sert pour toutes les livraisons du même coin.
+- l'offre gratuite d'ORS limite le nombre d'appels par jour, il ne faut pas tomber à court avant l'oral.
+
+Une erreur ORS n'est pas mise en cache, la requête suivante refait l'appel.
+
+Pas de cache pour :
+- `ComputeGroupedRoute` (`optimization`) : le départ est la position actuelle du livreur, qui change à chaque appel,
+  donc la même clé ne reviendrait quasiment jamais.
+- les stations JCDecaux : le nombre de vélos change tout le temps, et `JCDecauxProxyService` les garde déjà 60 s.
+
 ## Limites
 
 - une seule combinaison de stations testée (la plus proche du départ et de l'arrivée), pas forcément la meilleure.
   V2 prévue : `GetClosestStations(position, needBike, count)` côté proxy + 2 appels ORS `/v2/matrix` pour comparer 3 × 3 combinaisons
-- pas encore de cache sur les appels ORS
 - l'urgence et les échéances ne sont pas prises en compte dans l'ordre de la tournée, `DeliveryJob` n'a pas de champ échéance

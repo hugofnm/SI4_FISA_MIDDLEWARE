@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Polyveroo.SharedLibrary.Caching;
 using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.RoutingService.OpenRouteService;
@@ -8,11 +9,13 @@ namespace Polyveroo.RoutingService.OpenRouteService;
 public class OrsClient
 {
     private readonly HttpClient _http;
+    private readonly Cache<OrsSummary> _directionsCache;
     private readonly OrsOptions _options;
 
-    public OrsClient(HttpClient http, IOptions<OrsOptions> options)
+    public OrsClient(HttpClient http, Cache<OrsSummary> directionsCache, IOptions<OrsOptions> options)
     {
         _http = http;
+        _directionsCache = directionsCache;
         _options = options.Value;
     }
 
@@ -27,6 +30,12 @@ public class OrsClient
     }
 
     private OrsSummary GetDirections(Position from, Position to, string profile)
+    {
+        var key = $"{profile}|{from}|{to}";
+        return _directionsCache.Get(key, _options.DirectionsTtl, () => RequestDirections(from, to, profile));
+    }
+
+    private OrsSummary RequestDirections(Position from, Position to, string profile)
     {
         var body = new
         {
