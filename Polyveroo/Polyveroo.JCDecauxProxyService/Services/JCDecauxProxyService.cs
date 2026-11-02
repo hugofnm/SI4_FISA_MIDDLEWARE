@@ -12,7 +12,6 @@ public class JCDecauxProxyService : IJCDecauxProxyService
 {
     private const string ContractsKey = "contracts";
     private const string StationsKey = "stations";
-    private const double EarthRadiusMeters = 6_371_000;
 
     private readonly JCDecauxClient _client;
     private readonly Cache<List<JCDecauxContract>> _contractsCache;
@@ -61,7 +60,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
 
         return GetAllStations()
             .Where(s => s.IsOpen && (needBike ? s.AvailableBikes > 0 : s.AvailableBikeStands > 0))
-            .MinBy(s => DistanceMeters(position!, s.Position));
+            .MinBy(s => position!.DistanceTo(s.Position));
     }
 
     private List<JCDecauxContract> GetContracts() =>
@@ -99,17 +98,4 @@ public class JCDecauxProxyService : IJCDecauxProxyService
     private static bool SameName(string a, string b) =>
         string.Compare(a.Trim(), b.Trim(), CultureInfo.InvariantCulture,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;
-
-    // distance à vol d'oiseau (haversine)
-    private static double DistanceMeters(Position a, Position b)
-    {
-        var dLat = ToRadians(b.Latitude - a.Latitude);
-        var dLon = ToRadians(b.Longitude - a.Longitude);
-        var h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
-                + Math.Cos(ToRadians(a.Latitude)) * Math.Cos(ToRadians(b.Latitude))
-                * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        return 2 * EarthRadiusMeters * Math.Asin(Math.Sqrt(h));
-    }
-
-    private static double ToRadians(double degrees) => degrees * Math.PI / 180;
 }
