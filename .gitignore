@@ -43,6 +43,7 @@ x64/
 *.log
 *.svclog
 *.scc
+*.bkp
 
 # Visual C++ cache files
 ipch/
@@ -152,3 +153,10 @@ _NCrunch*
 **/.idea/**/*.iml
 **/.idea/**/contentModel.xml
 **/.idea/**/modules.xml
+
+# Visual Studio local state
+.vs/
+
+# Rider local state (Polyveroo/.idea/.idea.Polyveroo)
+**/.idea/**/.name
+**/.idea/**/encodings.xml

@@ -1,0 +1,23 @@
+using System.Collections.Concurrent;
+
+namespace Polyveroo.SharedLibrary.Caching;
+
+// cache mémoire avec durée de validité (ttl), une erreur de factory n'est pas mise en cache
+public class Cache<T>
+{
+    private readonly ConcurrentDictionary<string, Entry> _entries = new();
+
+    public T Get(string key, TimeSpan ttl, Func<T> factory)
+    {
+        if (_entries.TryGetValue(key, out var entry) && entry.ExpiresAt > DateTimeOffset.UtcNow)
+            return entry.Value;
+
+        var value = factory();
+        _entries[key] = new Entry(value, DateTimeOffset.UtcNow + ttl);
+        return value;
+    }
+
+    public void Invalidate(string key) => _entries.TryRemove(key, out _);
+
+    private record Entry(T Value, DateTimeOffset ExpiresAt);
+}

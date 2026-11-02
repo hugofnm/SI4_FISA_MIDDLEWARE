@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <UserSecretsId>dotnet-Polyveroo.RoutingService-3b387160-2519-4a12-bb50-0860a3f7e430</UserSecretsId>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="CoreWCF.Http" Version="1.9.1" />
+        <PackageReference Include="CoreWCF.Primitives" Version="1.9.1" />
+        <!-- client SOAP vers JCDecauxProxyService -->
+        <PackageReference Include="System.ServiceModel.Http" Version="10.0.652802" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Polyveroo.SharedLibrary\Polyveroo.SharedLibrary.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- cf Route.cs, sinon conflit avec Microsoft.AspNetCore.Routing.Route -->
+        <Using Include="Polyveroo.SharedLibrary.Models.Route" Alias="Route" />
+    </ItemGroup>
+</Project>

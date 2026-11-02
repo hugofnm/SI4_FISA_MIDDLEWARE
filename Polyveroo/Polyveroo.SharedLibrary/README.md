@@ -4,8 +4,10 @@ Contrats partagés par tous les services Polyveroo
 
 ## Utilisation
 
+À lancer une seule fois par service, depuis la racine du dépôt :
+
 ```bash
-dotnet add reference ../Polyveroo.SharedLibrary/Polyveroo.SharedLibrary.csproj
+dotnet add Polyveroo/Polyveroo.MonService/Polyveroo.MonService.csproj reference Polyveroo/Polyveroo.SharedLibrary/Polyveroo.SharedLibrary.csproj
 ```
 
 | Dossier | Namespace | Contenu |
@@ -15,6 +17,7 @@ dotnet add reference ../Polyveroo.SharedLibrary/Polyveroo.SharedLibrary.csproj
 | `Models/Enums/` | `Polyveroo.SharedLibrary.Models.Enums` | `Urgency`, `DriverStatus`, `JobStatus` |
 | `Events/` | `Polyveroo.SharedLibrary.Events` | Événements du broker («EventContract») : records immuables |
 | `Messaging/` | `Polyveroo.SharedLibrary.Messaging` | `IEventPublisher` et noms des destinations ActiveMQ |
+| `Caching/` | `Polyveroo.SharedLibrary.Caching` | `Cache<T>` : cache mémoire avec durée de validité (TTL) |
 
 Les objets se créent avec un initialiseur. Une propriété non renseignée garde sa valeur par défaut,
 jamais `null` (`Id` généré, positions vides, listes vides, `Status = PENDING`, `ItemCount = 1`, `Urgency = NORMAL`).
