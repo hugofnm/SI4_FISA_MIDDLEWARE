@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Polyveroo.SharedLibrary\Polyveroo.SharedLibrary.csproj" />
   <Project Path="Polyveroo/Polyveroo.csproj" />
+  <Project Path="Polyveroo.RoutingService\Polyveroo.RoutingService.csproj" />
 </Solution>
