@@ -11,6 +11,24 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
     // Sérialise les opérations afin qu'une position ne soit pas publiée après la fin.
     private readonly object _sync = new();
 
+    public DeliveryStatus GetDeliveryStatus(Guid followId)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        lock (_sync)
+        {
+            DeliveryStatus? result = null;
+            Execute(() =>
+            {
+                var job = dependencies.GetJob(followId);
+                if (job.DriverId is null || job.DriverId == Guid.Empty)
+                    throw new FaultException("Aucun livreur n'est associé à cette mission.");
+                var driver = dependencies.GetDriver(job.DriverId.Value);
+                result = new DeliveryStatus { FollowId = followId, Status = job.Status, Position = driver.Position };
+            });
+            return result!;
+        }
+    }
+
     public void UpdatePosition(Guid followId, Position position)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -61,7 +79,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         catch (Exception e)
         {
             logger.LogError(e, "Échec du suivi de livraison");
-            throw new FaultException("Impossible de mettre à jour le suivi : un service ou la messagerie est indisponible.");
+            throw new FaultException("Impossible d'accéder au suivi : un service ou la messagerie est indisponible.");
         }
     }
 }

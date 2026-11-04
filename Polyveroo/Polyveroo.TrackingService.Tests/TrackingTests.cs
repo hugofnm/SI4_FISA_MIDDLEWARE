@@ -16,6 +16,38 @@ public class TrackingTests
     private TrackingService CreateService() => new(_dependencies, _publisher, NullLogger<TrackingService>.Instance);
 
     [Fact]
+    public void GetDeliveryStatus_ReturnsCurrentStateWithoutBroker()
+    {
+        _publisher.Fail = true;
+        _dependencies.Job.Status = JobStatus.DELIVERED;
+        _dependencies.Driver.Position = new Position(43.7, 7.2);
+
+        var status = CreateService().GetDeliveryStatus(_followId);
+
+        Assert.Equal(_followId, status.FollowId);
+        Assert.Equal(JobStatus.DELIVERED, status.Status);
+        Assert.Equal(43.7, status.Position.Latitude);
+        Assert.Equal(7.2, status.Position.Longitude);
+        Assert.Equal(_dependencies.Job.DriverId, _dependencies.RequestedDriver);
+        Assert.Empty(_publisher.Events);
+    }
+
+    [Fact]
+    public void GetDeliveryStatus_ReportsInvalidOrMissingData()
+    {
+        var service = CreateService();
+        Assert.Throws<FaultException>(() => service.GetDeliveryStatus(Guid.Empty));
+        _dependencies.MissingJob = true;
+        Assert.Throws<FaultException>(() => service.GetDeliveryStatus(_followId));
+        _dependencies.MissingJob = false;
+        _dependencies.Job.DriverId = null;
+        Assert.Throws<FaultException>(() => service.GetDeliveryStatus(_followId));
+        _dependencies.Job.DriverId = Guid.NewGuid();
+        _dependencies.MissingDriver = true;
+        Assert.Throws<FaultException>(() => service.GetDeliveryStatus(_followId));
+    }
+
+    [Fact]
     public void UpdatePosition_UpdatesDriverAndPublishesEvent()
     {
         var position = new Position(43.7, 7.2);
@@ -79,8 +111,17 @@ public class TrackingTests
     private sealed class FakeDependencies : ITrackingDependencies
     {
         public DeliveryJob Job { get; } = new() { Status = JobStatus.ACCEPTED, DriverId = Guid.NewGuid() };
+        public Driver Driver { get; } = new();
+        public bool MissingJob { get; set; }
+        public bool MissingDriver { get; set; }
+        public Guid? RequestedDriver { get; private set; }
         public Guid? UpdatedDriver { get; private set; }
-        public DeliveryJob GetJob(Guid followId) => Job;
+        public DeliveryJob GetJob(Guid followId) => MissingJob ? throw new FaultException("Suivi introuvable.") : Job;
+        public Driver GetDriver(Guid driverId)
+        {
+            RequestedDriver = driverId;
+            return MissingDriver ? throw new FaultException("Livreur introuvable.") : Driver;
+        }
         public void UpdateDriverPosition(Guid driverId, Position position) => UpdatedDriver = driverId;
         public void CompleteJob(Guid followId) => Job.Status = JobStatus.DELIVERED;
     }

@@ -7,6 +7,9 @@ namespace Polyveroo.SharedLibrary.Contracts;
 public interface ITrackingService
 {
     [OperationContract]
+    DeliveryStatus GetDeliveryStatus(Guid followId);
+
+    [OperationContract]
     void UpdatePosition(Guid followId, Position position);
     [OperationContract]
     void CompleteDelivery(Guid followId);
