@@ -40,3 +40,8 @@ dotnet user-secrets set "JCDecaux:ApiKey" "VOTRE_CLE_JCDECAUX" --project Polyver
 ```
 
 Redémarrer les services après modification. La clé JCDecaux est nécessaire pour interroger les stations ; sans elle, le proxy démarre mais ses appels aux stations échouent. Les secrets restent locaux et ne doivent pas être ajoutés au dépôt. Pour revenir à l'estimation locale : `dotnet user-secrets remove "OpenRouteService:Enabled" --project Polyveroo/Polyveroo.RoutingService`.
+
+#### Service de messagerie:
+
+Console accessible a : localhost:8161/
+mdp / users `A demander a l'équipe`
