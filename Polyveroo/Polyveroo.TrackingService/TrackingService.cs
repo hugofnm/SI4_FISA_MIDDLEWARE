@@ -1,0 +1,85 @@
+using CoreWCF;
+using Polyveroo.SharedLibrary.Contracts;
+using Polyveroo.SharedLibrary.Events;
+using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
+
+namespace Polyveroo.TrackingService;
+
+public sealed class TrackingService(ITrackingDependencies dependencies, ITrackingEventPublisher publisher, ILogger<TrackingService> logger) : ITrackingService
+{
+    // Sérialise les opérations afin qu'une position ne soit pas publiée après la fin.
+    private readonly object _sync = new();
+
+    public DeliveryStatus GetDeliveryStatus(Guid followId)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        lock (_sync)
+        {
+            DeliveryStatus? result = null;
+            Execute(() =>
+            {
+                var job = dependencies.GetJob(followId);
+                if (job.DriverId is null || job.DriverId == Guid.Empty)
+                    throw new FaultException("Aucun livreur n'est associé à cette mission.");
+                var driver = dependencies.GetDriver(job.DriverId.Value);
+                result = new DeliveryStatus { FollowId = followId, Status = job.Status, Position = driver.Position };
+            });
+            return result!;
+        }
+    }
+
+    public void UpdatePosition(Guid followId, Position position)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        var errors = position?.Validate("position") ?? ["La position est obligatoire."];
+        if (errors.Count > 0) throw new FaultException(string.Join(" ", errors));
+        lock (_sync)
+        {
+            Execute(() =>
+            {
+                var job = dependencies.GetJob(followId);
+                EnsureActive(job);
+                if (job.DriverId is null || job.DriverId == Guid.Empty) throw new FaultException("Aucun livreur n'est associé à cette mission.");
+                var copy = new Position(position!.Latitude, position.Longitude, position.Name);
+                dependencies.UpdateDriverPosition(job.DriverId.Value, copy);
+                publisher.Publish(followId, new PositionUpdated { FollowId = followId, Position = copy });
+            });
+        }
+    }
+
+    public void CompleteDelivery(Guid followId)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        lock (_sync)
+        {
+            Execute(() =>
+            {
+                var job = dependencies.GetJob(followId);
+                if (job.Status == JobStatus.DELIVERED) return;
+                EnsureActive(job);
+                // La publication précède la transition pour permettre une nouvelle tentative en cas d'échec.
+                publisher.Publish(followId, new DeliveryCompleted { FollowId = followId });
+                dependencies.CompleteJob(followId);
+            });
+        }
+    }
+
+    private static void EnsureActive(DeliveryJob job)
+    {
+        if (job.Status is not (JobStatus.ACCEPTED or JobStatus.PICKED_UP))
+            throw new FaultException("Cette livraison n'est pas en cours.");
+    }
+
+    private void Execute(Action action)
+    {
+        try { action(); }
+        catch (FaultException) { throw; }
+        catch (System.ServiceModel.FaultException e) { throw new FaultException(e.Message); }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Échec du suivi de livraison");
+            throw new FaultException("Impossible d'accéder au suivi : un service ou la messagerie est indisponible.");
+        }
+    }
+}

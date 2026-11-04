@@ -19,3 +19,24 @@ Définit l’architecture globale du système, les composants, les flux de donn�
 
 ## Développement
 Plus d'informations sur [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Démarrer dans Visual Studio
+
+Prérequis : Visual Studio 2026 avec la charge de travail **Développement ASP.NET et web**, et le SDK .NET 10. Une connexion Internet est nécessaire à la première restauration des packages NuGet.
+
+1. Ouvrir `Polyveroo/Polyveroo.slnx` dans Visual Studio.
+2. Pour utiliser le suivi, démarrer Docker Desktop puis exécuter `docker compose up -d` depuis le dossier `Polyveroo` pour lancer ActiveMQ.
+3. Sélectionner le profil de démarrage **Polyveroo - tous les services** dans la barre d'outils, puis appuyer sur **F5**. Visual Studio restaure et compile les projets et démarre les six services SOAP.
+4. Pour vérifier un service, ouvrir par exemple http://localhost:5001/QuoteService.svc?wsdl ou http://localhost:5004/TrackingService.svc?wsdl. Les autres services sont accessibles sur les ports 5002 (Job), 5003 (Driver), 5034 (JCDecaux) et 5081 (Routing). Voir [TrackingService](Polyveroo/Polyveroo.TrackingService/README.md) pour le suivi et ses limites.
+
+Le projet `Polyveroo` est une page d'exemple « Hello World », pas une interface utilisateur complète. Les services s'utilisent via SOAP ; des exemples sont fournis dans `Polyveroo/postman` et `Polyveroo/Polyveroo.RoutingService/RoutingService.insomnia.json`.
+
+En développement, le calcul d'itinéraire utilise par défaut une estimation locale sans clé API. Pour utiliser les trajets réels et les vélos, configurer les clés personnelles dans le terminal, depuis la racine du dépôt :
+
+```powershell
+dotnet user-secrets set "OpenRouteService:Enabled" "true" --project Polyveroo/Polyveroo.RoutingService
+dotnet user-secrets set "OpenRouteService:ApiKey" "VOTRE_CLE_ORS" --project Polyveroo/Polyveroo.RoutingService
+dotnet user-secrets set "JCDecaux:ApiKey" "VOTRE_CLE_JCDECAUX" --project Polyveroo/Polyveroo.JCDecauxProxyService
+```
+
+Redémarrer les services après modification. La clé JCDecaux est nécessaire pour interroger les stations ; sans elle, le proxy démarre mais ses appels aux stations échouent. Les secrets restent locaux et ne doivent pas être ajoutés au dépôt. Pour revenir à l'estimation locale : `dotnet user-secrets remove "OpenRouteService:Enabled" --project Polyveroo/Polyveroo.RoutingService`.

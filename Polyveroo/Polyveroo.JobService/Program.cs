@@ -8,7 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddServiceModelServices();
 builder.Services.AddServiceModelMetadata();
+builder.Services.AddSingleton<IJobStore>(_ => new FileJobStore(Path.GetFullPath(
+    builder.Configuration["Job:StoragePath"] ?? "data/jobs.json", builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton<IJobEventPublisher, ActiveMqJobEventPublisher>();
 builder.Services.AddSingleton<Polyveroo.JobService.JobService>();
+builder.Services.AddHostedService<JobEventRetryService>();
 
 var app = builder.Build();
 

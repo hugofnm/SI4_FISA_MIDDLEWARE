@@ -14,4 +14,10 @@ public interface IJobService
 
     [OperationContract]
     Guid AcceptJob(Guid jobId, Guid driverId); // renvoie le followId
+
+    [OperationContract]
+    DeliveryJob GetJobByFollowId(Guid followId);
+
+    [OperationContract]
+    void CompleteJob(Guid followId);
 }
