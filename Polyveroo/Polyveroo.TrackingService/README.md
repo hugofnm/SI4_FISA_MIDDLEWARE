@@ -10,6 +10,8 @@ Depuis le dossier `Polyveroo`, démarrer Docker Desktop puis le broker ActiveMQ 
 docker compose up -d
 ```
 
+Après une modification du fichier `activemq/Dockerfile`, reconstruire l'image avec `docker compose up -d --build`.
+
 Dans Visual Studio, lancer le profil **Polyveroo - tous les services**. JobService et DriverService doivent aussi être lancés. Arrêter le broker avec `docker compose stop` ; les données du broker restent dans le volume Docker. Le broker de développement écoute uniquement sur la machine locale. Les réglages des adresses sont dans `appsettings.json` ; en cas d'authentification, configurer `Tracking:BrokerUsername` et `Tracking:BrokerPassword` hors du dépôt, par exemple avec les variables d'environnement `Tracking__BrokerUsername` et `Tracking__BrokerPassword`.
 
 ## Fonctionnement
@@ -31,7 +33,9 @@ L'identifiant d'abonné optionnel permet à plusieurs clients de suivre la même
 {"FollowId":"11111111-1111-1111-1111-111111111111","Position":{"Latitude":43.7,"Longitude":7.2,"Name":null}}
 ```
 
-Les connexions et producteurs sont fermés après chaque publication. Le topic n'est pas supprimé automatiquement : le supprimer immédiatement pourrait empêcher les abonnés de recevoir l'événement de fin. Sa suppression et celle des abonnements durables doivent être coordonnées avec les consommateurs.
+Les connexions et producteurs sont fermés après chaque publication. Après réception de `DeliveryCompleted`, le client ferme son consommateur puis supprime son abonnement durable. S'il est interrompu avant la fin, l'abonnement reste disponible pour une reconnexion ; en cas d'échec de la désinscription, la fin non acquittée peut être reçue à nouveau.
+
+La configuration ActiveMQ supprime les topics de suivi inactifs après 24 heures, avec une vérification toutes les minutes. Un topic est inactif s'il n'a plus de consommateur ni de message en attente. La purge est limitée à `polyveroo.delivery.tracking.>` et ne supprime pas immédiatement les messages de fin destinés aux abonnés durables. Un abonnement durable abandonné sans recevoir la fin peut rester indéfiniment : il doit être supprimé par son client ou par un administrateur. Une suppression automatique après un délai de déconnexion pourrait faire perdre des messages à un client légitimement absent.
 
 ## Limites actuelles
 
@@ -39,7 +43,7 @@ Les connexions et producteurs sont fermés après chaque publication. Le topic n
 - Le broker et les appels SOAP ne forment pas une transaction commune. Si la publication de fin réussit mais que l'appel à JobService échoue, une nouvelle tentative peut publier deux événements de fin ; les consommateurs doivent être idempotents. Si la publication d'une position échoue, la position du livreur peut déjà avoir été modifiée ; l'appel retourne une erreur et peut être retenté.
 - La synchronisation des mises à jour s'applique à une seule instance de TrackingService. Le service n'authentifie pas les appelants ; il est destiné au développement local.
 - La position retournée est celle du livreur au moment de la lecture, et non un historique propre à la livraison : elle peut évoluer après la fin si le livreur effectue une autre mission. DriverService conserve actuellement ses livreurs en mémoire : un redémarrage ou une suppression peut rendre leur position indisponible. Le statut et la position proviennent de deux services distincts et ne constituent pas un instantané transactionnel.
-- Le client de suivi doit être démarré après obtention du `followId` et avant la première mise à jour ; un topic ne conserve pas les messages publiés avant la création de l'abonnement durable. Les abonnements durables ne sont pas supprimés automatiquement. Le statut du livreur n'est pas automatiquement changé en fin de mission, car les règles de regroupement de missions restent à définir.
+- Le client de suivi doit être démarré après obtention du `followId` et avant la première mise à jour ; un topic ne conserve pas les messages publiés avant la création de l'abonnement durable. Le statut courant peut être consulté avec `GetDeliveryStatus`. Le statut du livreur n'est pas automatiquement changé en fin de mission, car les règles de regroupement de missions restent à définir.
 
 ## Tests
 

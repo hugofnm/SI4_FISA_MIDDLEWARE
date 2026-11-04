@@ -26,16 +26,30 @@ connection.ClientId = subscriberId;
 connection.Start();
 using var session = connection.CreateSession(AcknowledgementMode.ClientAcknowledge);
 var topic = session.GetTopic(BrokerDestinations.DeliveryTrackingTopic(followId));
-using var consumer = session.CreateDurableConsumer(topic, "tracking", null, false);
 Console.WriteLine($"Abonné au suivi {followId:D}. Ctrl+C pour quitter.");
 using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancellation.Cancel(); };
-while (!cancellation.IsCancellationRequested)
+var completed = false;
+using (var consumer = session.CreateDurableConsumer(topic, "tracking", null, false))
 {
-    var message = consumer.Receive(TimeSpan.FromSeconds(1));
-    if (message is not ITextMessage text) continue;
-    Console.WriteLine($"{text.NMSType}: {text.Text}");
-    message.Acknowledge();
-    if (text.NMSType == "DeliveryCompleted") break;
+    while (!cancellation.IsCancellationRequested)
+    {
+        var message = consumer.Receive(TimeSpan.FromSeconds(1));
+        if (message is not ITextMessage text) continue;
+        Console.WriteLine($"{text.NMSType}: {text.Text}");
+        if (text.NMSType == "DeliveryCompleted")
+        {
+            // Garder le message non acquitté jusqu'à la suppression de l'abonnement :
+            // si la suppression échoue, un redémarrage pourra la retenter.
+            completed = true;
+            break;
+        }
+        message.Acknowledge();
+    }
+}
+if (completed)
+{
+    session.Unsubscribe("tracking");
+    Console.WriteLine("Abonnement de suivi supprimé.");
 }
 return 0;
