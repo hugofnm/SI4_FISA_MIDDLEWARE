@@ -1,6 +1,7 @@
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Models;
 using Polyveroo.SharedLibrary.Models.Enums;
+using CoreWCF;
 
 namespace Polyveroo.JobService;
 
@@ -61,5 +62,34 @@ public class JobService : IJobService
 
             return followId;
         }
+    }
+
+    public DeliveryJob GetJobByFollowId(Guid followId)
+    {
+        lock (_jobsLock)
+        {
+            var job = FindByFollowId(followId);
+            return new DeliveryJob { Id = job.Id, QuoteId = job.QuoteId, Request = job.Request,
+                Price = job.Price, Status = job.Status, DriverId = job.DriverId, FollowId = job.FollowId };
+        }
+    }
+
+    public void CompleteJob(Guid followId)
+    {
+        lock (_jobsLock)
+        {
+            var job = FindByFollowId(followId);
+            if (job.Status == JobStatus.DELIVERED) return;
+            if (job.Status is not (JobStatus.ACCEPTED or JobStatus.PICKED_UP))
+                throw new FaultException("Cette mission ne peut pas être terminée dans son état actuel.");
+            job.Status = JobStatus.DELIVERED;
+        }
+    }
+
+    private DeliveryJob FindByFollowId(Guid followId)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        return _jobs.Values.FirstOrDefault(j => j.FollowId == followId)
+            ?? throw new FaultException($"Suivi {followId} introuvable.");
     }
 }

@@ -1,0 +1,11 @@
+services:
+  activemq:
+    image: apache/activemq:latest
+    ports:
+      - "127.0.0.1:61616:61616"
+      - "127.0.0.1:8161:8161"
+    volumes:
+      - activemq-data:/opt/apache-activemq/data
+
+volumes:
+  activemq-data:
