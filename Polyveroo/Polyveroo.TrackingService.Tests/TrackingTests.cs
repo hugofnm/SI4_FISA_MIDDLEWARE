@@ -60,14 +60,20 @@ public class TrackingTests
     [Fact]
     public void JobService_ResolvesFollowIdAndMarksDelivered()
     {
-        var jobs = new JobService.JobService();
-        var created = jobs.CreateJob(new Quote());
-        var followId = jobs.AcceptJob(created.Id, Guid.NewGuid());
-        Assert.Equal(JobStatus.ACCEPTED, jobs.GetJobByFollowId(followId).Status);
-        jobs.CompleteJob(followId);
-        jobs.CompleteJob(followId);
-        Assert.Equal(JobStatus.DELIVERED, jobs.GetJobByFollowId(followId).Status);
-        Assert.Throws<FaultException>(() => jobs.GetJobByFollowId(Guid.NewGuid()));
+        var path = Path.Combine(Path.GetTempPath(), $"polyveroo-tests-{Guid.NewGuid():N}.json");
+        try
+        {
+            var jobs = new JobService.JobService(new JobService.FileJobStore(path),
+                new NoopJobPublisher(), NullLogger<JobService.JobService>.Instance);
+            var created = jobs.CreateJob(new Quote());
+            var followId = jobs.AcceptJob(created.Id, Guid.NewGuid());
+            Assert.Equal(JobStatus.ACCEPTED, jobs.GetJobByFollowId(followId).Status);
+            jobs.CompleteJob(followId);
+            jobs.CompleteJob(followId);
+            Assert.Equal(JobStatus.DELIVERED, jobs.GetJobByFollowId(followId).Status);
+            Assert.Throws<FaultException>(() => jobs.GetJobByFollowId(Guid.NewGuid()));
+        }
+        finally { File.Delete(path); }
     }
 
     private sealed class FakeDependencies : ITrackingDependencies
@@ -87,5 +93,10 @@ public class TrackingTests
             if (Fail) throw new InvalidOperationException("Broker unavailable");
             Events.Add(data!);
         }
+    }
+
+    private sealed class NoopJobPublisher : JobService.IJobEventPublisher
+    {
+        public void Publish(JobService.PendingJobEvent jobEvent) { }
     }
 }
