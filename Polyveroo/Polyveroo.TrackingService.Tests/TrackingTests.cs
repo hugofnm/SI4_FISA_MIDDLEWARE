@@ -95,8 +95,7 @@ public class TrackingTests
         var path = Path.Combine(Path.GetTempPath(), $"polyveroo-tests-{Guid.NewGuid():N}.json");
         try
         {
-            var jobs = new JobService.JobService(new JobService.FileJobStore(path),
-                new NoopJobPublisher(), NullLogger<JobService.JobService>.Instance);
+            var jobs = TestJobs.Create(path);
             var created = jobs.CreateJob(new Quote());
             var followId = jobs.AcceptJob(created.Id, Guid.NewGuid());
             Assert.Equal(JobStatus.ACCEPTED, jobs.GetJobByFollowId(followId).Status);
@@ -108,9 +107,47 @@ public class TrackingTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void UpdatePosition_PublishesToEveryActiveDeliveryOfTheDriver()
+    {
+        // livreur avec 2 livraisons regroupées : les 2 clients doivent recevoir la position
+        var otherFollowId = Guid.NewGuid();
+        _dependencies.DriverJobs.Add(new DeliveryJob { FollowId = _followId, Status = JobStatus.ACCEPTED });
+        _dependencies.DriverJobs.Add(new DeliveryJob { FollowId = otherFollowId, Status = JobStatus.PICKED_UP });
+
+        CreateService().UpdatePosition(_followId, new Position(43.7, 7.2));
+
+        var followIds = _publisher.Events.Cast<PositionUpdated>().Select(e => e.FollowId).ToList();
+        Assert.Equal(new[] { _followId, otherFollowId }, followIds);
+    }
+
+    [Fact]
+    public void ConfirmPickup_PublishesOnceAndMarksPickedUp()
+    {
+        var service = CreateService();
+        service.ConfirmPickup(_followId);
+        service.ConfirmPickup(_followId);
+        Assert.Equal(JobStatus.PICKED_UP, _dependencies.Job.Status);
+        Assert.Equal(_followId, Assert.IsType<DeliveryPickedUp>(Assert.Single(_publisher.Events)).FollowId);
+
+        // une fois récupéré on peut toujours envoyer sa position et terminer
+        service.UpdatePosition(_followId, new Position(43.7, 7.2));
+        service.CompleteDelivery(_followId);
+        Assert.Equal(JobStatus.DELIVERED, _dependencies.Job.Status);
+    }
+
+    [Fact]
+    public void ConfirmPickup_RefusedWhenDelivered()
+    {
+        _dependencies.Job.Status = JobStatus.DELIVERED;
+        Assert.Throws<FaultException>(() => CreateService().ConfirmPickup(_followId));
+        Assert.Empty(_publisher.Events);
+    }
+
     private sealed class FakeDependencies : ITrackingDependencies
     {
         public DeliveryJob Job { get; } = new() { Status = JobStatus.ACCEPTED, DriverId = Guid.NewGuid() };
+        public List<DeliveryJob> DriverJobs { get; } = new();
         public Driver Driver { get; } = new();
         public bool MissingJob { get; set; }
         public bool MissingDriver { get; set; }
@@ -122,7 +159,9 @@ public class TrackingTests
             RequestedDriver = driverId;
             return MissingDriver ? throw new FaultException("Livreur introuvable.") : Driver;
         }
+        public List<DeliveryJob> GetDriverJobs(Guid driverId) => DriverJobs;
         public void UpdateDriverPosition(Guid driverId, Position position) => UpdatedDriver = driverId;
+        public void PickUpJob(Guid followId) => Job.Status = JobStatus.PICKED_UP;
         public void CompleteJob(Guid followId) => Job.Status = JobStatus.DELIVERED;
     }
     private sealed class FakePublisher : ITrackingEventPublisher
@@ -134,10 +173,5 @@ public class TrackingTests
             if (Fail) throw new InvalidOperationException("Broker unavailable");
             Events.Add(data!);
         }
-    }
-
-    private sealed class NoopJobPublisher : JobService.IJobEventPublisher
-    {
-        public void Publish(JobService.PendingJobEvent jobEvent) { }
     }
 }

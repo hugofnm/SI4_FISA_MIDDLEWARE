@@ -13,6 +13,9 @@ Le délai ajoute au trajet ORS 20 minutes si aucun livreur n'est disponible,
 5 minutes s'il y en a 1 ou 2, ainsi que 3 minutes de préparation,
 1 minute par article et 2 minutes supplémentaires pour LOW ou NORMAL.
 
+Le devis renvoie aussi la distance de l'itinéraire (`Distance`, en mètres), reprise dans la mission avec le prix.
+À l'acceptation, JobService fixe l'heure promise de la mission : maintenant + `EstimatedTime`.
+
 Les paramètres et les adresses des trois services appelés sont dans `appsettings.json`.
 Les devis sont conservés en mémoire pendant 15 minutes par défaut. Un devis expiré
 ou déjà accepté ne peut pas créer une autre mission. Un redémarrage efface les devis.

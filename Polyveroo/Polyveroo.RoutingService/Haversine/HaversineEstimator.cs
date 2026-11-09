@@ -1,5 +1,6 @@
 using Polyveroo.RoutingService.OpenRouteService;
 using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.RoutingService.Haversine;
 
@@ -21,6 +22,7 @@ public class HaversineEstimator
     }
 
     // plus proche voisin : on va toujours au point le plus proche parmi les pickups pas encore faits
+    // et les dropoffs des colis qu'on a déjà
     public OrsTour Tour(Position start, List<DeliveryJob> jobs)
     {
         var tour = new OrsTour();
@@ -28,7 +30,15 @@ public class HaversineEstimator
         var delivered = new bool[jobs.Count];
         var current = start;
 
-        for (int n = 0; n < jobs.Count * 2; n++)
+        // un colis déjà récupéré (PICKED_UP) n'a plus que son dropoff
+        int stops = 0;
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            pickedUp[i] = jobs[i].Status == JobStatus.PICKED_UP;
+            stops += pickedUp[i] ? 1 : 2;
+        }
+
+        for (int n = 0; n < stops; n++)
         {
             int bestJob = -1;
             double bestDistance = double.MaxValue;

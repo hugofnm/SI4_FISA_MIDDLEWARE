@@ -16,16 +16,19 @@ Dans Visual Studio, lancer le profil **Polyveroo - tous les services**. JobServi
 
 ## Fonctionnement
 
-1. Créer une mission via JobService puis l'accepter avec un identifiant de livreur **existant**. `CreateJob` publie `NewDeliveryJob` sur `polyveroo.delivery.jobs.new`. `AcceptJob` renvoie le `followId` et publie `JobAccepted` sur `polyveroo.delivery.jobs.accepted`.
-2. `UpdatePosition(followId, position)` vérifie la position et l'état de la mission, met à jour le livreur dans DriverService et publie `PositionUpdated`.
-3. `CompleteDelivery(followId)` publie `DeliveryCompleted` puis marque la mission `DELIVERED`. Une nouvelle demande de fin réussit sans republier ; une mise à jour de position ultérieure est refusée.
-4. `GetDeliveryStatus(followId)` renvoie l'identifiant de suivi, le statut actuel de la mission et la position actuelle de son livreur. Cette lecture utilise JobService et DriverService, sans nécessiter le broker ni la réception préalable des événements. Un identifiant vide ou inconnu, ou un livreur manquant, produit une erreur SOAP.
+1. Créer une mission via JobService puis l'accepter avec un livreur existant et pas `OFFLINE` (JobService le vérifie auprès de DriverService). `CreateJob` publie `NewDeliveryJob` sur `polyveroo.delivery.jobs.new`. `AcceptJob` renvoie le `followId`, publie `JobAccepted` sur `polyveroo.delivery.jobs.accepted` et sur le topic de la livraison (ce qui le crée), puis passe le livreur `DELIVERING`.
+2. `UpdatePosition(followId, position)` vérifie la position et l'état de la mission, met à jour le livreur dans DriverService et publie `PositionUpdated`. Si le livreur a d'autres livraisons en cours (regroupement), la position est publiée sur le topic de chacune.
+3. `ConfirmPickup(followId)` publie `DeliveryPickedUp` puis passe la mission `PICKED_UP` (colis récupéré). Un second appel ne republie rien.
+4. `CompleteDelivery(followId)` publie `DeliveryCompleted` puis marque la mission `DELIVERED` ; JobService remet le livreur `AVAILABLE` s'il n'a plus de mission en cours. Une nouvelle demande de fin réussit sans republier ; une mise à jour de position ultérieure est refusée.
+5. `GetDeliveryStatus(followId)` renvoie l'identifiant de suivi, le statut actuel de la mission et la position actuelle de son livreur. Cette lecture utilise JobService et DriverService, sans nécessiter le broker ni la réception préalable des événements. Un identifiant vide ou inconnu, ou un livreur manquant, produit une erreur SOAP.
 
-Les messages sont des textes JSON persistants, avec la propriété NMS `NMSType` égale à `PositionUpdated` ou `DeliveryCompleted`. Le topic est `polyveroo.delivery.tracking.<followId>` (GUID au format standard). Un client console fourni dans `Polyveroo.TrackingClient` s'y abonne de manière durable. Après `AcceptJob`, le lancer avant la première position :
+Les messages sont des textes JSON persistants, avec la propriété NMS `NMSType` égale à `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp` ou `DeliveryCompleted`. Le topic est `polyveroo.delivery.tracking.<followId>` (GUID au format standard). Un client console fourni dans `Polyveroo.TrackingClient` s'y abonne de manière durable. Après `AcceptJob`, le lancer avant la première position :
 
 ```powershell
 dotnet run --project Polyveroo/Polyveroo.TrackingClient -- <followId>
 ```
+
+Si le client est lancé avant l'acceptation, `-- --job <jobId>` attend le `JobAccepted` de la mission sur `polyveroo.delivery.jobs.accepted` puis suit la livraison (scénario 2). `-- --drivers` affiche les `NewDeliveryJob`, comme le recevrait l'application des livreurs.
 
 L'identifiant d'abonné optionnel permet à plusieurs clients de suivre la même livraison : `-- <followId> <subscriberId>`. Réutiliser le même identifiant pour retrouver les messages reçus durant une déconnexion. Configurer `POLYVEROO_BROKER_URL`, `POLYVEROO_BROKER_USERNAME` et `POLYVEROO_BROKER_PASSWORD` si nécessaire. Exemple de corps :
 
@@ -39,11 +42,11 @@ La configuration ActiveMQ supprime les topics de suivi inactifs après 24 heures
 
 ## Limites actuelles
 
-- JobService conserve missions, statuts et événements en attente dans `Polyveroo.JobService/data/jobs.json` (chemin configurable par `Job:StoragePath`). Le fichier est remplacé atomiquement après chaque modification ; conserver ce répertoire lors d'un déploiement. Les événements sont réessayés toutes les cinq secondes et au redémarrage. Les consommateurs doivent ignorer les doublons grâce à la propriété NMS `EventId`, car une publication peut réussir avant que sa suppression de la file locale ne soit sauvegardée. JobService ne vérifie pas encore le livreur au moment de l'acceptation ; utiliser un livreur existant.
+- JobService conserve missions, statuts et événements en attente dans `Polyveroo.JobService/data/jobs.json` (chemin configurable par `Job:StoragePath`). Le fichier est remplacé atomiquement après chaque modification ; conserver ce répertoire lors d'un déploiement. Les événements sont réessayés toutes les cinq secondes et au redémarrage. Les consommateurs doivent ignorer les doublons grâce à la propriété NMS `EventId`, car une publication peut réussir avant que sa suppression de la file locale ne soit sauvegardée.
 - Le broker et les appels SOAP ne forment pas une transaction commune. Si la publication de fin réussit mais que l'appel à JobService échoue, une nouvelle tentative peut publier deux événements de fin ; les consommateurs doivent être idempotents. Si la publication d'une position échoue, la position du livreur peut déjà avoir été modifiée ; l'appel retourne une erreur et peut être retenté.
 - La synchronisation des mises à jour s'applique à une seule instance de TrackingService. Le service n'authentifie pas les appelants ; il est destiné au développement local.
 - La position retournée est celle du livreur au moment de la lecture, et non un historique propre à la livraison : elle peut évoluer après la fin si le livreur effectue une autre mission. DriverService conserve actuellement ses livreurs en mémoire : un redémarrage ou une suppression peut rendre leur position indisponible. Le statut et la position proviennent de deux services distincts et ne constituent pas un instantané transactionnel.
-- Le client de suivi doit être démarré après obtention du `followId` et avant la première mise à jour ; un topic ne conserve pas les messages publiés avant la création de l'abonnement durable. Le statut courant peut être consulté avec `GetDeliveryStatus`. Le statut du livreur n'est pas automatiquement changé en fin de mission, car les règles de regroupement de missions restent à définir.
+- Le client de suivi doit être démarré après obtention du `followId` et avant la première mise à jour ; un topic ne conserve pas les messages publiés avant la création de l'abonnement durable. Le statut courant peut être consulté avec `GetDeliveryStatus`.
 
 ## Tests
 

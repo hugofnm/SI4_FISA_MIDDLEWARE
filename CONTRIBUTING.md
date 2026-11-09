@@ -36,7 +36,7 @@ Cette branche est en lecture seule.
 Seul un pull request permet de modifier cette branche.
 
 Afin de valider un pull request vers cette branche,
-tous les tests doivent passer (mvn clean package)
+tous les tests doivent passer (`dotnet build` puis `dotnet test` sur `Polyveroo/Polyveroo.slnx`)
 grâce à GitHub Actions, puis deux reviewers doivent valider 
 les modifications.
 
@@ -52,7 +52,7 @@ Un pull request ou un force push permettent
 de modifier cette branche.
 
 Afin de valider un pull request vers cette branche,
-tous les tests doivent passer (mvn clean package)
+tous les tests doivent passer (`dotnet build` puis `dotnet test` sur `Polyveroo/Polyveroo.slnx`)
 grâce à GitHub Actions, puis un seul reviewer doit valider
 les modifications.
 

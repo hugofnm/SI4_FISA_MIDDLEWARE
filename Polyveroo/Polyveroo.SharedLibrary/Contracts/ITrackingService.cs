@@ -11,6 +11,10 @@ public interface ITrackingService
 
     [OperationContract]
     void UpdatePosition(Guid followId, Position position);
+
+    [OperationContract]
+    void ConfirmPickup(Guid followId);
+
     [OperationContract]
     void CompleteDelivery(Guid followId);
 }

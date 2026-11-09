@@ -9,7 +9,7 @@ Service SOAP (CoreWCF) qui implémente `IRoutingService` de la SharedLibrary.
 | Opération | Appel ORS | Résultat |
 |---|---|---|
 | `ComputeFastestRoute(from, to)` | `POST v2/directions/foot-walking` avec `preference = fastest`, puis la variante vélo (voir plus bas) | le plus rapide entre la marche seule (Départ, Arrivée) et marche → vélo → marche (Départ, Prise vélo, Dépôt vélo, Arrivée), distance (m) et durée |
-| `ComputeGroupedRoute(start, jobs)` | `POST optimization` (VROOM), chaque job = un pickup puis un dropoff | Départ puis les pickups / dropoffs dans l'ordre optimisé |
+| `ComputeGroupedRoute(start, jobs)` | `POST optimization` (VROOM), chaque job = un pickup puis un dropoff, sauf un colis déjà récupéré (`PICKED_UP`) qui n'a plus que son dropoff | Départ puis les pickups / dropoffs dans l'ordre optimisé |
 | `EstimateRoute(from, to)` | aucun (version simple, voir plus bas) | Départ et Arrivée, distance et durée estimées à pied à vol d'oiseau |
 
 Pour juste comparer des distances (trier des livreurs, des stations...), pas besoin d'appeler ce service :
@@ -57,7 +57,7 @@ Pour la variante vélo, lancer aussi `Polyveroo.JCDecauxProxyService` (URL dans 
 Sans lui, tout marche quand même, à pied uniquement.
 Pour tester le vélo il faut une ville JCDecaux (Lyon, Toulouse, Nantes...), Nice n'en est pas une.
 
-Les requêtes de test sont dans `RoutingService.insomnia.json` (Insomnia > Import > From File).
+Les requêtes de test sont dans `docs/test-endpoint/RoutingService.insomnia.json` (Insomnia > Import > From File).
 
 ## Cache
 
@@ -81,4 +81,4 @@ Pas de cache pour :
 
 - une seule combinaison de stations testée (la plus proche du départ et de l'arrivée), pas forcément la meilleure.
   V2 prévue : `GetClosestStations(position, needBike, count)` côté proxy + 2 appels ORS `/v2/matrix` pour comparer 3 × 3 combinaisons
-- l'urgence et les échéances ne sont pas prises en compte dans l'ordre de la tournée, `DeliveryJob` n'a pas de champ échéance
+- l'ordre de la tournée ne tient pas compte des heures promises (`DeliveryJob.Deadline`) : c'est JobService qui vérifie après coup que la tournée finit à temps, et qui refuse le regroupement sinon (voir `docs/architecture.md`)

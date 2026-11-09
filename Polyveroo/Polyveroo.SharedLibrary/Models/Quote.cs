@@ -6,4 +6,5 @@ public class Quote
     public DeliveryRequest Request { get; set; } = new();
     public decimal Price { get; set; }
     public TimeSpan EstimatedTime { get; set; }
+    public double Distance { get; set; } // en mètres, celle de l'itinéraire utilisé pour le prix
 }

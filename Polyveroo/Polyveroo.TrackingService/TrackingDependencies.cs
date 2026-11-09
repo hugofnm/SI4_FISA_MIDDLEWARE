@@ -9,7 +9,9 @@ public interface ITrackingDependencies
 {
     DeliveryJob GetJob(Guid followId);
     Driver GetDriver(Guid driverId);
+    List<DeliveryJob> GetDriverJobs(Guid driverId);
     void UpdateDriverPosition(Guid driverId, Position position);
+    void PickUpJob(Guid followId);
     void CompleteJob(Guid followId);
 }
 
@@ -24,7 +26,9 @@ public sealed class TrackingDependencies : ITrackingDependencies
     }
     public DeliveryJob GetJob(Guid id) => Call(_jobs, c => c.GetJobByFollowId(id));
     public Driver GetDriver(Guid id) => Call(_drivers, c => c.GetDriver(id));
+    public List<DeliveryJob> GetDriverJobs(Guid id) => Call(_jobs, c => c.GetDriverJobs(id));
     public void UpdateDriverPosition(Guid id, Position position) => Call(_drivers, c => { c.UpdatePosition(id, position); return true; });
+    public void PickUpJob(Guid id) => Call(_jobs, c => { c.PickUpJob(id); return true; });
     public void CompleteJob(Guid id) => Call(_jobs, c => { c.CompleteJob(id); return true; });
     private static ChannelFactory<T> CreateFactory<T>(string url) where T : class =>
         new(new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(10), OpenTimeout = TimeSpan.FromSeconds(10) }, new EndpointAddress(url));

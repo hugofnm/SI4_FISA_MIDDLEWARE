@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Polyveroo/Polyveroo.slnx
+
+      - name: Build
+        run: dotnet build Polyveroo/Polyveroo.slnx --no-restore --configuration Release
+
+      # pas besoin d'ActiveMQ ni de clés API : les tests utilisent des faux services
+      - name: Test
+        run: dotnet test Polyveroo/Polyveroo.slnx --no-build --configuration Release

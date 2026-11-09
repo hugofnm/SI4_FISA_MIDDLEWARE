@@ -13,6 +13,7 @@ public sealed class PendingJobEvent
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Type { get; set; } = "";
+    public string Topic { get; set; } = "";
     public string Payload { get; set; } = "";
 }
 

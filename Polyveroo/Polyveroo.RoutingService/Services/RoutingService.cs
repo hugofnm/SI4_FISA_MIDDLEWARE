@@ -5,6 +5,7 @@ using Polyveroo.RoutingService.JCDecauxProxy;
 using Polyveroo.RoutingService.OpenRouteService;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.RoutingService.Services;
 
@@ -99,7 +100,8 @@ public class RoutingService : IRoutingService
                 errors.Add($"jobs[{i}].Request est obligatoire.");
                 continue;
             }
-            errors.AddRange(CheckPosition(jobs[i].Request.Pickup, $"jobs[{i}].Pickup"));
+            if (jobs[i].Status != JobStatus.PICKED_UP)
+                errors.AddRange(CheckPosition(jobs[i].Request.Pickup, $"jobs[{i}].Pickup"));
             errors.AddRange(CheckPosition(jobs[i].Request.Dropoff, $"jobs[{i}].Dropoff"));
         }
         if (errors.Count > 0)
@@ -111,7 +113,7 @@ public class RoutingService : IRoutingService
             return route;
 
         // pas de cache ici : le départ c'est la position du livreur, elle change à chaque appel
-        // TODO l'urgence et les échéances sont pas prises en compte, DeliveryJob a pas de champ échéance (à voir en équipe)
+        // les échéances (DeliveryJob.Deadline) sont vérifiées par JobService sur la durée totale de la tournée
         var tour = CallOrs(() => WithFallback(() => _ors.Optimize(start, jobs), () => _haversine.Tour(start, jobs)));
         foreach (var step in tour.Steps)
         {
@@ -120,7 +122,8 @@ public class RoutingService : IRoutingService
                 var job = jobs[step.Id];
                 route.Steps.Add(NewStep($"Pickup job {job.Id}", job.Request.Pickup));
             }
-            else if (step.Type == "delivery")
+            // "job" = dropoff d'un colis déjà récupéré (cf OrsClient.Optimize)
+            else if (step.Type == "delivery" || step.Type == "job")
             {
                 var job = jobs[step.Id];
                 route.Steps.Add(NewStep($"Dropoff job {job.Id}", job.Request.Dropoff));

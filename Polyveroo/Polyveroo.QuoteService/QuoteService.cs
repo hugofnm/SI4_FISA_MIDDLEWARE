@@ -55,7 +55,8 @@ public sealed class QuoteService : IQuoteService
         {
             Request = snapshot,
             Price = decimal.Round(price, 2, MidpointRounding.AwayFromZero),
-            EstimatedTime = route.Duration + TimeSpan.FromMinutes(availabilityDelay + handlingMinutes)
+            EstimatedTime = route.Duration + TimeSpan.FromMinutes(availabilityDelay + handlingMinutes),
+            Distance = route.Distance
         };
 
         lock (_gate)
@@ -148,7 +149,8 @@ public sealed class QuoteService : IQuoteService
         Id = quote.Id,
         Request = Copy(quote.Request),
         Price = quote.Price,
-        EstimatedTime = quote.EstimatedTime
+        EstimatedTime = quote.EstimatedTime,
+        Distance = quote.Distance
     };
 
     private sealed class StoredQuote(Quote quote, DateTimeOffset expiresAt)

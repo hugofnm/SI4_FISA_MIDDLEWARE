@@ -1,16 +1,19 @@
 using CoreWCF;
 using CoreWCF.Configuration;
 using CoreWCF.Description;
+using Microsoft.Extensions.Options;
 using Polyveroo.JobService;
 using Polyveroo.SharedLibrary.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.Configure<JobOptions>(builder.Configuration.GetSection(JobOptions.Section));
 builder.Services.AddServiceModelServices();
 builder.Services.AddServiceModelMetadata();
-builder.Services.AddSingleton<IJobStore>(_ => new FileJobStore(Path.GetFullPath(
-    builder.Configuration["Job:StoragePath"] ?? "data/jobs.json", builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton<IJobStore>(sp => new FileJobStore(Path.GetFullPath(
+    sp.GetRequiredService<IOptions<JobOptions>>().Value.StoragePath, builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<IJobEventPublisher, ActiveMqJobEventPublisher>();
+builder.Services.AddSingleton<IJobDependencies, JobDependencies>();
 builder.Services.AddSingleton<Polyveroo.JobService.JobService>();
 builder.Services.AddHostedService<JobEventRetryService>();
 

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Caching;
 using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.RoutingService.OpenRouteService;
 
@@ -57,9 +58,16 @@ public class OrsClient
     public OrsTour Optimize(Position start, List<DeliveryJob> jobs)
     {
         // chaque job = un shipment (pickup puis delivery), l'index du job sert d'id
+        // sauf si le colis est déjà récupéré : il reste juste le dropoff, donc un "job" vroom simple
         var shipments = new List<object>();
+        var dropoffsOnly = new List<object>();
         for (int i = 0; i < jobs.Count; i++)
         {
+            if (jobs[i].Status == JobStatus.PICKED_UP)
+            {
+                dropoffsOnly.Add(new { id = i, location = ToLonLat(jobs[i].Request.Dropoff) });
+                continue;
+            }
             shipments.Add(new
             {
                 pickup = new { id = i, location = ToLonLat(jobs[i].Request.Pickup) },
@@ -67,12 +75,14 @@ public class OrsClient
             });
         }
 
-        var body = new
-        {
-            vehicles = new[] { new { id = 0, profile = _options.Profile, start = ToLonLat(start) } },
-            shipments = shipments,
-            options = new { g = true } // sinon vroom renvoie pas la distance
-        };
+        var body = new Dictionary<string, object>();
+        body["vehicles"] = new[] { new { id = 0, profile = _options.Profile, start = ToLonLat(start) } };
+        // on n'envoie pas de liste vide à vroom
+        if (shipments.Count > 0)
+            body["shipments"] = shipments;
+        if (dropoffsOnly.Count > 0)
+            body["jobs"] = dropoffsOnly;
+        body["options"] = new { g = true }; // sinon vroom renvoie pas la distance
         var response = Post<OrsOptimizationResponse>("optimization", body);
 
         if (response.Unassigned.Count > 0 || response.Routes.Count == 0)

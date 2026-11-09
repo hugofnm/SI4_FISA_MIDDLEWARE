@@ -12,5 +12,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" />
     <ProjectReference Include="..\Polyveroo.TrackingService\Polyveroo.TrackingService.csproj" />
     <ProjectReference Include="..\Polyveroo.JobService\Polyveroo.JobService.csproj" />
+    <ProjectReference Include="..\Polyveroo.QuoteService\Polyveroo.QuoteService.csproj" />
+    <ProjectReference Include="..\Polyveroo.RoutingService\Polyveroo.RoutingService.csproj" />
   </ItemGroup>
 </Project>

@@ -43,7 +43,35 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
                 if (job.DriverId is null || job.DriverId == Guid.Empty) throw new FaultException("Aucun livreur n'est associé à cette mission.");
                 var copy = new Position(position!.Latitude, position.Longitude, position.Name);
                 dependencies.UpdateDriverPosition(job.DriverId.Value, copy);
-                publisher.Publish(followId, new PositionUpdated { FollowId = followId, Position = copy });
+
+                // avec le regroupement un livreur peut avoir plusieurs livraisons en cours,
+                // tous les clients concernés doivent voir sa nouvelle position
+                var followIds = new List<Guid> { followId };
+                foreach (var other in dependencies.GetDriverJobs(job.DriverId.Value))
+                {
+                    if (other.FollowId is Guid id && id != Guid.Empty && !followIds.Contains(id))
+                        followIds.Add(id);
+                }
+                foreach (var id in followIds)
+                    publisher.Publish(id, new PositionUpdated { FollowId = id, Position = copy });
+            });
+        }
+    }
+
+    public void ConfirmPickup(Guid followId)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        lock (_sync)
+        {
+            Execute(() =>
+            {
+                var job = dependencies.GetJob(followId);
+                if (job.Status == JobStatus.PICKED_UP) return;
+                if (job.Status != JobStatus.ACCEPTED)
+                    throw new FaultException("Le colis ne peut être récupéré que pour une livraison acceptée.");
+                // même ordre que pour la fin : publication puis changement d'état, pour pouvoir retenter
+                publisher.Publish(followId, new DeliveryPickedUp { FollowId = followId });
+                dependencies.PickUpJob(followId);
             });
         }
     }

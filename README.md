@@ -20,6 +20,8 @@ Définit l’architecture globale du système, les composants, les flux de donn�
 ## Développement
 Plus d'informations sur [CONTRIBUTING.md](CONTRIBUTING.md)
 
+Les choix de conception (découpage des services, messagerie, prix, trajets et regroupement, cache, nettoyage) sont expliqués dans [docs/architecture.md](docs/architecture.md).
+
 ## Démarrer dans Visual Studio
 
 Prérequis : Visual Studio 2026 avec la charge de travail **Développement ASP.NET et web**, et le SDK .NET 10. Une connexion Internet est nécessaire à la première restauration des packages NuGet.
@@ -29,7 +31,38 @@ Prérequis : Visual Studio 2026 avec la charge de travail **Développement ASP.N
 3. Sélectionner le profil de démarrage **Polyveroo - tous les services** dans la barre d'outils, puis appuyer sur **F5**. Visual Studio restaure et compile les projets et démarre les six services SOAP.
 4. Pour vérifier un service, ouvrir par exemple http://localhost:5001/QuoteService.svc?wsdl ou http://localhost:5004/TrackingService.svc?wsdl. Les autres services sont accessibles sur les ports 5002 (Job), 5003 (Driver), 5034 (JCDecaux) et 5081 (Routing). Voir [TrackingService](Polyveroo/Polyveroo.TrackingService/README.md) pour le suivi et ses limites.
 
-Le projet `Polyveroo` est une page d'exemple « Hello World », pas une interface utilisateur complète. Les services s'utilisent via SOAP ; des exemples sont fournis dans `Polyveroo/postman` et `Polyveroo/Polyveroo.RoutingService/RoutingService.insomnia.json`.
+Il n'y a pas d'interface utilisateur : les services s'utilisent via SOAP. Les requêtes de test sont dans [`docs/test-endpoint`](docs/test-endpoint) :
+`Polyveroo-Scenario.postman_collection.json` déroule les 6 scénarios du sujet dans l'ordre (Postman > Import, puis **Run collection**),
+les identifiants (livreur, devis, mission, suivi) sont récupérés automatiquement d'une requête à l'autre.
+
+## Démarrer sans Visual Studio
+
+Depuis la racine du dépôt, avec le SDK .NET 10 :
+
+```bash
+cd Polyveroo/Polyveroo.Broker && docker compose up -d && cd ../..
+dotnet run --project Polyveroo/Polyveroo
+```
+
+Le projet `Polyveroo` est un launcher : il compile et démarre les six services dans le même terminal, avec le nom du service devant chaque ligne de log. Ctrl+C arrête tout.
+
+Pour voir les événements ActiveMQ pendant le scénario, dans un autre terminal :
+
+```bash
+dotnet run --project Polyveroo/Polyveroo.TrackingClient -- --drivers          # nouvelles missions, côté livreurs
+dotnet run --project Polyveroo/Polyveroo.TrackingClient -- --job <jobId>      # côté client : attend l'acceptation puis suit la livraison
+dotnet run --project Polyveroo/Polyveroo.TrackingClient -- <followId>         # suivi d'une livraison déjà acceptée
+```
+
+Les tests (aucun service ni broker à lancer) :
+
+```bash
+dotnet test Polyveroo/Polyveroo.slnx
+```
+
+Ils sont aussi lancés par GitHub Actions sur chaque push et pull request vers `develop` et `main`.
+
+## Clés API
 
 En développement, le calcul d'itinéraire utilise par défaut une estimation locale sans clé API. Pour utiliser les trajets réels et les vélos, configurer les clés personnelles dans le terminal, depuis la racine du dépôt :
 
