@@ -165,7 +165,7 @@ prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem)
 | `BasePrice` | 3,00 € | prise en charge, même pour une petite course |
 | `PricePerKilometer` | 1,20 € | la distance est celle de l'itinéraire réel (ORS), pas à vol d'oiseau |
 | `PricePerItem` | 0,75 € | voir le choix du critère plus bas |
-| disponibilité | ×1,30 si aucun livreur, ×1,15 pour 1 ou 2, ×1 sinon | quand il y a peu de livreurs dans un rayon de 10 km, la course est plus chère et plus longue |
+| disponibilité | ×1,30 si aucun livreur libre, ×1,15 pour 1 ou 2, ×1 sinon | quand il y a peu de livreurs `AVAILABLE` dans un rayon de 10 km, la course est plus chère et plus longue. Les livreurs `DELIVERING` ne comptent pas : ils pourront peut-être regrouper la mission, mais pas tout de suite |
 | urgence | ×0,90 LOW, ×1 NORMAL, ×1,30 HIGH | une livraison urgente ne peut pas attendre un regroupement |
 
 Délai annoncé = durée du trajet + attente d'un livreur (20 min si aucun, 5 min pour 1 ou 2) + 3 min de préparation + 1 min par article

@@ -54,7 +54,15 @@ internal sealed class FakeQuoteDependencies : Polyveroo.QuoteService.IQuoteDepen
     public Route ComputeRoute(Position from, Position to) =>
         new() { Distance = 2500, Duration = TimeSpan.FromMinutes(12) };
 
-    public List<Driver> GetAvailableDrivers(Position pickup) => new() { new Driver(), new Driver(), new Driver() };
+    // par défaut 3 livreurs libres, les tests peuvent changer la liste
+    public List<Driver> Drivers { get; } = new()
+    {
+        new Driver { Status = DriverStatus.AVAILABLE },
+        new Driver { Status = DriverStatus.AVAILABLE },
+        new Driver { Status = DriverStatus.AVAILABLE }
+    };
+
+    public List<Driver> GetAvailableDrivers(Position pickup) => Drivers;
 
     public DeliveryJob CreateJob(Quote quote)
     {

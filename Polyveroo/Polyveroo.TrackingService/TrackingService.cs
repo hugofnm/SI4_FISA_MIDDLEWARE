@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using CoreWCF;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Events;
@@ -8,25 +9,25 @@ namespace Polyveroo.TrackingService;
 
 public sealed class TrackingService(ITrackingDependencies dependencies, ITrackingEventPublisher publisher, ILogger<TrackingService> logger) : ITrackingService
 {
-    // Sérialise les opérations afin qu'une position ne soit pas publiée après la fin.
-    private readonly object _sync = new();
+    // un verrou par livreur : ses positions et la fin de ses livraisons restent dans l'ordre
+    // (pas de position publiée après la fin), mais deux livreurs différents ne s'attendent plus.
+    // un objet par livreur déjà vu, ça reste petit
+    private readonly ConcurrentDictionary<Guid, object> _driverLocks = new();
 
     public DeliveryStatus GetDeliveryStatus(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
-        lock (_sync)
+        // simple lecture, pas besoin de verrou
+        DeliveryStatus? result = null;
+        Execute(() =>
         {
-            DeliveryStatus? result = null;
-            Execute(() =>
-            {
-                var job = dependencies.GetJob(followId);
-                if (job.DriverId is null || job.DriverId == Guid.Empty)
-                    throw new FaultException("Aucun livreur n'est associé à cette mission.");
-                var driver = dependencies.GetDriver(job.DriverId.Value);
-                result = new DeliveryStatus { FollowId = followId, Status = job.Status, Position = driver.Position };
-            });
-            return result!;
-        }
+            var job = dependencies.GetJob(followId);
+            if (job.DriverId is null || job.DriverId == Guid.Empty)
+                throw new FaultException("Aucun livreur n'est associé à cette mission.");
+            var driver = dependencies.GetDriver(job.DriverId.Value);
+            result = new DeliveryStatus { FollowId = followId, Status = job.Status, Position = driver.Position };
+        });
+        return result!;
     }
 
     public void UpdatePosition(Guid followId, Position position)
@@ -34,63 +35,71 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
         var errors = position?.Validate("position") ?? ["La position est obligatoire."];
         if (errors.Count > 0) throw new FaultException(string.Join(" ", errors));
-        lock (_sync)
+        WithDriverLock(followId, job =>
         {
-            Execute(() =>
-            {
-                var job = dependencies.GetJob(followId);
-                EnsureActive(job);
-                if (job.DriverId is null || job.DriverId == Guid.Empty) throw new FaultException("Aucun livreur n'est associé à cette mission.");
-                var copy = new Position(position!.Latitude, position.Longitude, position.Name);
-                dependencies.UpdateDriverPosition(job.DriverId.Value, copy);
+            EnsureActive(job);
+            if (job.DriverId is null || job.DriverId == Guid.Empty) throw new FaultException("Aucun livreur n'est associé à cette mission.");
+            var copy = new Position(position!.Latitude, position.Longitude, position.Name);
+            dependencies.UpdateDriverPosition(job.DriverId.Value, copy);
 
-                // avec le regroupement un livreur peut avoir plusieurs livraisons en cours,
-                // tous les clients concernés doivent voir sa nouvelle position
-                var followIds = new List<Guid> { followId };
-                foreach (var other in dependencies.GetDriverJobs(job.DriverId.Value))
-                {
-                    if (other.FollowId is Guid id && id != Guid.Empty && !followIds.Contains(id))
-                        followIds.Add(id);
-                }
-                foreach (var id in followIds)
-                    publisher.Publish(id, new PositionUpdated { FollowId = id, Position = copy });
-            });
-        }
+            // avec le regroupement un livreur peut avoir plusieurs livraisons en cours,
+            // tous les clients concernés doivent voir sa nouvelle position
+            var followIds = new List<Guid> { followId };
+            foreach (var other in dependencies.GetDriverJobs(job.DriverId.Value))
+            {
+                if (other.FollowId is Guid id && id != Guid.Empty && !followIds.Contains(id))
+                    followIds.Add(id);
+            }
+            foreach (var id in followIds)
+                publisher.Publish(id, new PositionUpdated { FollowId = id, Position = copy });
+        });
     }
 
     public void ConfirmPickup(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
-        lock (_sync)
+        WithDriverLock(followId, job =>
         {
-            Execute(() =>
-            {
-                var job = dependencies.GetJob(followId);
-                if (job.Status == JobStatus.PICKED_UP) return;
-                if (job.Status != JobStatus.ACCEPTED)
-                    throw new FaultException("Le colis ne peut être récupéré que pour une livraison acceptée.");
-                // même ordre que pour la fin : publication puis changement d'état, pour pouvoir retenter
-                publisher.Publish(followId, new DeliveryPickedUp { FollowId = followId });
-                dependencies.PickUpJob(followId);
-            });
-        }
+            if (job.Status == JobStatus.PICKED_UP) return;
+            if (job.Status != JobStatus.ACCEPTED)
+                throw new FaultException("Le colis ne peut être récupéré que pour une livraison acceptée.");
+            // même ordre que pour la fin : publication puis changement d'état, pour pouvoir retenter
+            publisher.Publish(followId, new DeliveryPickedUp { FollowId = followId });
+            dependencies.PickUpJob(followId);
+        });
     }
 
     public void CompleteDelivery(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
-        lock (_sync)
+        WithDriverLock(followId, job =>
         {
-            Execute(() =>
+            if (job.Status == JobStatus.DELIVERED) return;
+            EnsureActive(job);
+            // La publication précède la transition pour permettre une nouvelle tentative en cas d'échec.
+            publisher.Publish(followId, new DeliveryCompleted { FollowId = followId });
+            dependencies.CompleteJob(followId);
+        });
+    }
+
+    private void WithDriverLock(Guid followId, Action<DeliveryJob> action)
+    {
+        Execute(() =>
+        {
+            var job = dependencies.GetJob(followId);
+            // pas encore de livreur : rien à protéger, l'action refuse avec le bon message
+            if (job.DriverId is not Guid driverId || driverId == Guid.Empty)
             {
-                var job = dependencies.GetJob(followId);
-                if (job.Status == JobStatus.DELIVERED) return;
-                EnsureActive(job);
-                // La publication précède la transition pour permettre une nouvelle tentative en cas d'échec.
-                publisher.Publish(followId, new DeliveryCompleted { FollowId = followId });
-                dependencies.CompleteJob(followId);
-            });
-        }
+                action(job);
+                return;
+            }
+            // le livreur d'une mission ne change plus après l'acceptation, on peut le lire avant de verrouiller
+            lock (_driverLocks.GetOrAdd(driverId, _ => new object()))
+            {
+                // on relit la mission dans le verrou : son statut a pu changer pendant qu'on attendait
+                action(dependencies.GetJob(followId));
+            }
+        });
     }
 
     private static void EnsureActive(DeliveryJob job)

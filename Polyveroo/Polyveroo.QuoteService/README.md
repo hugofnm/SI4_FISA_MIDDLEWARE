@@ -3,11 +3,13 @@
 Service CoreWCF accessible sur `http://localhost:5001/QuoteService.svc` (`?wsdl` pour le contrat).
 
 `RequestQuote` valide la demande, récupère distance et durée auprès de RoutingService,
-puis le nombre de livreurs disponibles auprès de DriverService. Le prix en euros est :
+puis le nombre de livreurs libres auprès de DriverService. Le prix en euros est :
 
 `(BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem) × facteurDisponibilité × facteurUrgence`
 
-Les facteurs de disponibilité sont 1,30 pour 0 livreur, 1,15 pour 1 ou 2, et 1 sinon.
+Les facteurs de disponibilité sont 1,30 pour 0 livreur, 1,15 pour 1 ou 2, et 1 sinon. Seuls les livreurs `AVAILABLE`
+comptent : `GetAvailableDrivers` renvoie aussi ceux en livraison (`DELIVERING`, ils peuvent regrouper une mission),
+mais ils ne sont pas libres tout de suite, donc ils ne baissent ni le prix ni le délai.
 Les facteurs d'urgence sont 0,90 (LOW), 1 (NORMAL) et 1,30 (HIGH).
 Le délai ajoute au trajet ORS 20 minutes si aucun livreur n'est disponible,
 5 minutes s'il y en a 1 ou 2, ainsi que 3 minutes de préparation,

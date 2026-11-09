@@ -42,8 +42,11 @@ public sealed class QuoteService : IQuoteService
         if (route is null || !double.IsFinite(route.Distance) || route.Distance <= 0 || route.Duration <= TimeSpan.Zero)
             throw new FaultException("L'itinéraire calculé est invalide.");
 
-        var available = CallService("DriverService", () => _dependencies.GetAvailableDrivers(snapshot.Pickup))?.Count
+        var drivers = CallService("DriverService", () => _dependencies.GetAvailableDrivers(snapshot.Pickup))
             ?? throw new FaultException("La disponibilité des livreurs est indisponible.");
+        // DriverService renvoie aussi les livreurs DELIVERING (ils peuvent regrouper une mission),
+        // mais pour le prix et le délai seuls ceux qui sont vraiment libres comptent
+        var available = drivers.Count(d => d.Status == DriverStatus.AVAILABLE);
         var scarcityFactor = available switch { 0 => 1.30m, <= 2 => 1.15m, _ => 1m };
         var urgencyFactor = snapshot.Urgency switch
         {

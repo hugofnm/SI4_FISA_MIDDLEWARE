@@ -65,4 +65,36 @@ public class RoutingAndQuoteTests
         quotes.AcceptQuote(quote.Id);
         Assert.Equal(2500, dependencies.CreatedFrom!.Distance);
     }
+
+    [Fact]
+    public void Quote_OnlyCountsFreeDrivers()
+    {
+        // 1 livreur libre et 3 en livraison : rareté comme pour 1 seul livreur
+        var dependencies = new FakeQuoteDependencies();
+        dependencies.Drivers.Clear();
+        dependencies.Drivers.Add(new Driver { Status = DriverStatus.AVAILABLE });
+        for (int i = 0; i < 3; i++)
+            dependencies.Drivers.Add(new Driver { Status = DriverStatus.DELIVERING });
+        using var database = new TestDbFactory<QuoteDbContext>(options => new QuoteDbContext(options));
+        var quotes = new QuoteServiceImpl(dependencies, database, Options.Create(new QuoteOptions()));
+
+        var quote = quotes.RequestQuote(new DeliveryRequest
+        {
+            Pickup = new Position(45.7578, 4.8320),
+            Dropoff = new Position(45.7606, 4.8596)
+        });
+
+        // 6,75 × 1,15 (1 ou 2 livreurs libres) = 7,7625 arrondi à 7,76
+        Assert.Equal(7.76m, quote.Price);
+        // 12 min de trajet + 5 min d'attente + 3 min de préparation + 1 article + 2 min (pas HIGH)
+        Assert.Equal(TimeSpan.FromMinutes(23), quote.EstimatedTime);
+
+        // que des livreurs en livraison : comme s'il n'y avait personne
+        dependencies.Drivers.RemoveAt(0);
+        Assert.Equal(8.78m, quotes.RequestQuote(new DeliveryRequest
+        {
+            Pickup = new Position(45.7578, 4.8320),
+            Dropoff = new Position(45.7606, 4.8596)
+        }).Price);
+    }
 }
