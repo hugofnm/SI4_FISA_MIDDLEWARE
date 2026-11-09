@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "ae1056db-cba4-420e-a676-48a0237b9b39",
     "name": "Polyveroo - JCDecauxProxyService",
-    "description": "Appels SOAP au proxy JCDecaux. Lancer le service avant : dotnet run --project Polyveroo/Polyveroo.JCDecauxProxyService (clé JCDecaux dans user-secrets, voir Polyveroo/README.md).",
+    "description": "Appels SOAP au proxy JCDecaux. Lancer le service avant : dotnet run --project Polyveroo/Polyveroo.JCDecauxProxyService (clé JCDecaux dans user-secrets, voir README.md à la racine).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -112,7 +112,7 @@
           }
         },
         {
-          "name": "Creteil sans accent",
+          "name": "Besançon avec accent (contrat besancon)",
           "event": [
             {
               "listen": "test",
@@ -120,7 +120,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"renvoie des stations\", () => pm.expect(pm.response.text()).to.include(\"<a:Station>\"));"
+                  "pm.test(\"stations du contrat besancon\", () => pm.expect(pm.response.text()).to.include(\"<a:City>besancon</a:City>\"));"
                 ]
               }
             }
@@ -139,7 +139,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city>Creteil</city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetStations xmlns=\"http://tempuri.org/\">\n      <city>Besançon</city>\n    </GetStations>\n  </s:Body>\n</s:Envelope>",
               "options": {
                 "raw": {
                   "language": "xml"
