@@ -7,12 +7,16 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <!-- EF Sqlite 10.0.4 tire SQLitePCLRaw 2.1.11, vulnérable (GHSA-2m69-gcr7-jv3q) -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" />
     <ProjectReference Include="..\Polyveroo.TrackingService\Polyveroo.TrackingService.csproj" />
     <ProjectReference Include="..\Polyveroo.JobService\Polyveroo.JobService.csproj" />
     <ProjectReference Include="..\Polyveroo.QuoteService\Polyveroo.QuoteService.csproj" />
     <ProjectReference Include="..\Polyveroo.RoutingService\Polyveroo.RoutingService.csproj" />
+    <ProjectReference Include="..\Polyveroo.DriverService\Polyveroo.DriverService.csproj" />
   </ItemGroup>
 </Project>

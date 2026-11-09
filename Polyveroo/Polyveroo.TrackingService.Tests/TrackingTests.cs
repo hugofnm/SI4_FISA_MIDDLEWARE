@@ -92,19 +92,15 @@ public class TrackingTests
     [Fact]
     public void JobService_ResolvesFollowIdAndMarksDelivered()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"polyveroo-tests-{Guid.NewGuid():N}.json");
-        try
-        {
-            var jobs = TestJobs.Create(path);
-            var created = jobs.CreateJob(new Quote());
-            var followId = jobs.AcceptJob(created.Id, Guid.NewGuid());
-            Assert.Equal(JobStatus.ACCEPTED, jobs.GetJobByFollowId(followId).Status);
-            jobs.CompleteJob(followId);
-            jobs.CompleteJob(followId);
-            Assert.Equal(JobStatus.DELIVERED, jobs.GetJobByFollowId(followId).Status);
-            Assert.Throws<FaultException>(() => jobs.GetJobByFollowId(Guid.NewGuid()));
-        }
-        finally { File.Delete(path); }
+        using var database = TestJobs.Database();
+        var jobs = TestJobs.Create(database);
+        var created = jobs.CreateJob(TestJobs.AnyQuote());
+        var followId = jobs.AcceptJob(created.Id, Guid.NewGuid());
+        Assert.Equal(JobStatus.ACCEPTED, jobs.GetJobByFollowId(followId).Status);
+        jobs.CompleteJob(followId);
+        jobs.CompleteJob(followId);
+        Assert.Equal(JobStatus.DELIVERED, jobs.GetJobByFollowId(followId).Status);
+        Assert.Throws<FaultException>(() => jobs.GetJobByFollowId(Guid.NewGuid()));
     }
 
     [Fact]

@@ -114,7 +114,11 @@ using (var consumer = session.CreateDurableConsumer(topic, "tracking", null, fal
 }
 if (completed)
 {
-    session.Unsubscribe("tracking");
+    // Unsubscribe n'est pas implémenté dans Apache.NMS.ActiveMQ 2.3 (NotImplementedException),
+    // DeleteDurableConsumer (marqué obsolète par NMS) fait la même chose côté ActiveMQ
+#pragma warning disable CS0618
+    session.DeleteDurableConsumer("tracking");
+#pragma warning restore CS0618
     Console.WriteLine("Abonnement de suivi supprimé.");
 }
 return 0;

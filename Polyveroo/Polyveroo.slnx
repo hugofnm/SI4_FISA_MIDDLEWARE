@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="compose.yaml" />
+  </Folder>
   <Project Path="Polyveroo.JobService/Polyveroo.JobService.csproj" />
   <Project Path="Polyveroo.JCDecauxProxyService/Polyveroo.JCDecauxProxyService.csproj" />
   <Project Path="Polyveroo.SharedLibrary\Polyveroo.SharedLibrary.csproj" />

@@ -4,13 +4,13 @@ Service SOAP CoreWCF : `http://localhost:5004/TrackingService.svc` ; contrat : `
 
 ## Démarrage
 
-Depuis le dossier `Polyveroo/Polyveroo.Broker`, démarrer Docker Desktop puis le broker ActiveMQ Classic :
+Depuis le dossier `Polyveroo`, démarrer Docker Desktop puis ActiveMQ Classic et PostgreSQL :
 
 ```powershell
 docker compose up -d
 ```
 
-Après une modification du fichier `activemq/Dockerfile`, reconstruire l'image avec `docker compose up -d --build`.
+Après une modification du fichier `docker/activemq/Dockerfile`, reconstruire l'image avec `docker compose up -d --build`.
 
 Dans Visual Studio, lancer le profil **Polyveroo - tous les services**. JobService et DriverService doivent aussi être lancés. Arrêter le broker avec `docker compose stop` ; les données du broker restent dans le volume Docker. Le broker de développement écoute uniquement sur la machine locale. Les réglages des adresses sont dans `appsettings.json` ; en cas d'authentification, configurer `Tracking:BrokerUsername` et `Tracking:BrokerPassword` hors du dépôt, par exemple avec les variables d'environnement `Tracking__BrokerUsername` et `Tracking__BrokerPassword`.
 
@@ -42,10 +42,10 @@ La configuration ActiveMQ supprime les topics de suivi inactifs après 24 heures
 
 ## Limites actuelles
 
-- JobService conserve missions, statuts et événements en attente dans `Polyveroo.JobService/data/jobs.json` (chemin configurable par `Job:StoragePath`). Le fichier est remplacé atomiquement après chaque modification ; conserver ce répertoire lors d'un déploiement. Les événements sont réessayés toutes les cinq secondes et au redémarrage. Les consommateurs doivent ignorer les doublons grâce à la propriété NMS `EventId`, car une publication peut réussir avant que sa suppression de la file locale ne soit sauvegardée.
+- JobService conserve missions, statuts et événements en attente dans PostgreSQL (base `polyveroo_jobs`), la mission et ses événements dans la même transaction. Les événements sont réessayés toutes les cinq secondes et au redémarrage. Les consommateurs doivent ignorer les doublons grâce à la propriété NMS `EventId`, car une publication peut réussir avant que sa suppression de la table `pending_events` ne soit enregistrée.
 - Le broker et les appels SOAP ne forment pas une transaction commune. Si la publication de fin réussit mais que l'appel à JobService échoue, une nouvelle tentative peut publier deux événements de fin ; les consommateurs doivent être idempotents. Si la publication d'une position échoue, la position du livreur peut déjà avoir été modifiée ; l'appel retourne une erreur et peut être retenté.
 - La synchronisation des mises à jour s'applique à une seule instance de TrackingService. Le service n'authentifie pas les appelants ; il est destiné au développement local.
-- La position retournée est celle du livreur au moment de la lecture, et non un historique propre à la livraison : elle peut évoluer après la fin si le livreur effectue une autre mission. DriverService conserve actuellement ses livreurs en mémoire : un redémarrage ou une suppression peut rendre leur position indisponible. Le statut et la position proviennent de deux services distincts et ne constituent pas un instantané transactionnel.
+- La position retournée est celle du livreur au moment de la lecture, et non un historique propre à la livraison : elle peut évoluer après la fin si le livreur effectue une autre mission. Les livreurs sont dans PostgreSQL (base `polyveroo_drivers`) : leur position survit à un redémarrage, mais une suppression du livreur la rend indisponible. Le statut et la position proviennent de deux services distincts et ne constituent pas un instantané transactionnel.
 - Le client de suivi doit être démarré après obtention du `followId` et avant la première mise à jour ; un topic ne conserve pas les messages publiés avant la création de l'abonnement durable. Le statut courant peut être consulté avec `GetDeliveryStatus`.
 
 ## Tests

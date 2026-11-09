@@ -1,4 +1,5 @@
 using CoreWCF;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Models;
@@ -9,16 +10,21 @@ namespace Polyveroo.QuoteService;
 public sealed class QuoteService : IQuoteService
 {
     private readonly IQuoteDependencies _dependencies;
+    private readonly IDbContextFactory<QuoteDbContext> _dbFactory;
     private readonly QuoteOptions _options;
-    private readonly Dictionary<Guid, StoredQuote> _quotes = new();
-    private readonly object _gate = new();
 
-    public QuoteService(IQuoteDependencies dependencies, IOptions<QuoteOptions> options)
+    public QuoteService(IQuoteDependencies dependencies, IDbContextFactory<QuoteDbContext> dbFactory,
+        IOptions<QuoteOptions> options)
     {
         _dependencies = dependencies;
+        _dbFactory = dbFactory;
         _options = options.Value;
         if (_options.Validity <= TimeSpan.Zero)
             throw new ArgumentException("La durée de validité du devis doit être positive.");
+
+        // si le service s'est arrêté pendant une acceptation, le devis resterait bloqué "en cours"
+        using var db = _dbFactory.CreateDbContext();
+        db.Quotes.Where(q => q.IsBeingAccepted).ExecuteUpdate(q => q.SetProperty(x => x.IsBeingAccepted, false));
     }
 
     public Quote RequestQuote(DeliveryRequest request)
@@ -59,15 +65,15 @@ public sealed class QuoteService : IQuoteService
             Distance = route.Distance
         };
 
-        lock (_gate)
+        var now = DateTime.UtcNow;
+        using (var db = _dbFactory.CreateDbContext())
         {
-            foreach (var expired in _quotes.Where(pair => !pair.Value.IsBeingAccepted
-                                                       && pair.Value.ExpiresAt <= DateTimeOffset.UtcNow)
-                         .Select(pair => pair.Key).ToList())
-                _quotes.Remove(expired);
-            _quotes.Add(quote.Id, new StoredQuote(quote, DateTimeOffset.UtcNow + _options.Validity));
+            // ménage : un devis expiré jamais accepté ne sert plus à rien, les acceptés restent (historique)
+            db.Quotes.Where(q => q.JobId == null && !q.IsBeingAccepted && q.ExpiresAt <= now).ExecuteDelete();
+            db.Quotes.Add(QuoteRecord.From(Copy(quote), now, _options.Validity));
+            db.SaveChanges();
         }
-        return Copy(quote);
+        return quote;
     }
 
     public DeliveryJob AcceptQuote(Guid quoteId)
@@ -75,37 +81,50 @@ public sealed class QuoteService : IQuoteService
         if (quoteId == Guid.Empty)
             throw new FaultException("L'identifiant du devis est obligatoire.");
 
-        StoredQuote stored;
-        lock (_gate)
+        Quote quote;
+        using (var db = _dbFactory.CreateDbContext())
         {
-            if (!_quotes.TryGetValue(quoteId, out stored!))
+            var stored = db.Quotes.FirstOrDefault(q => q.Id == quoteId);
+            if (stored == null || stored.JobId != null)
                 throw new FaultException("Devis introuvable ou déjà accepté.");
-            if (stored.ExpiresAt <= DateTimeOffset.UtcNow)
+            if (stored.ExpiresAt <= DateTime.UtcNow)
             {
-                _quotes.Remove(quoteId);
+                db.Quotes.Remove(stored);
+                db.SaveChanges();
                 throw new FaultException("Ce devis a expiré.");
             }
             if (stored.IsBeingAccepted)
                 throw new FaultException("L'acceptation de ce devis est déjà en cours.");
 
+            // on marque le devis avant d'appeler JobService pour qu'une 2e acceptation ne crée pas une 2e mission
             stored.IsBeingAccepted = true;
+            try
+            {
+                db.SaveChanges();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new FaultException("L'acceptation de ce devis est déjà en cours.");
+            }
+            quote = stored.ToQuote();
         }
 
+        // l'appel à JobService se fait sans garder de connexion à la base ouverte
+        DeliveryJob? job = null;
         try
         {
-            var job = CallService("JobService", () => _dependencies.CreateJob(Copy(stored.Quote)));
+            job = CallService("JobService", () => _dependencies.CreateJob(quote));
             if (job is null)
                 throw new FaultException("La création de la mission a échoué.");
-
-            lock (_gate)
-                _quotes.Remove(quoteId);
             return job;
         }
-        catch
+        finally
         {
-            lock (_gate)
-                stored.IsBeingAccepted = false;
-            throw;
+            using var db = _dbFactory.CreateDbContext();
+            var stored = db.Quotes.First(q => q.Id == quoteId);
+            stored.IsBeingAccepted = false;
+            stored.JobId = job?.Id;
+            db.SaveChanges();
         }
     }
 
@@ -152,11 +171,4 @@ public sealed class QuoteService : IQuoteService
         EstimatedTime = quote.EstimatedTime,
         Distance = quote.Distance
     };
-
-    private sealed class StoredQuote(Quote quote, DateTimeOffset expiresAt)
-    {
-        public Quote Quote { get; } = quote;
-        public DateTimeOffset ExpiresAt { get; } = expiresAt;
-        public bool IsBeingAccepted { get; set; }
-    }
 }

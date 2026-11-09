@@ -1,62 +1,61 @@
+using Microsoft.EntityFrameworkCore;
 using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.DriverService.Storage;
 
+// avant c'était un dictionnaire en mémoire, maintenant la table drivers de PostgreSQL.
+// mêmes méthodes qu'avant, DriverService n'a pas changé
 public class DriverStore
 {
-    private readonly Dictionary<Guid, Driver> _drivers = new();
-    private readonly Lock _lock = new();
+    private readonly IDbContextFactory<DriverDbContext> _dbFactory;
+
+    public DriverStore(IDbContextFactory<DriverDbContext> dbFactory)
+    {
+        _dbFactory = dbFactory;
+    }
 
     public Driver Add(Driver driver)
     {
-        lock (_lock)
-        {
-            _drivers.Add(driver.Id, Copy(driver));
-            return Copy(driver);
-        }
+        using var db = _dbFactory.CreateDbContext();
+        db.Drivers.Add(driver);
+        db.SaveChanges();
+        return driver;
     }
 
     public Driver? Get(Guid id)
     {
-        lock (_lock)
-            return _drivers.TryGetValue(id, out var driver) ? Copy(driver) : null;
+        using var db = _dbFactory.CreateDbContext();
+        return db.Drivers.AsNoTracking().FirstOrDefault(d => d.Id == id);
     }
 
     public List<Driver> GetAll()
     {
-        lock (_lock)
-            return _drivers.Values.Select(Copy).ToList();
+        using var db = _dbFactory.CreateDbContext();
+        return db.Drivers.AsNoTracking().OrderBy(d => d.Name).ToList();
     }
 
     public Driver? Update(Guid id, Action<Driver> change)
     {
-        lock (_lock)
-        {
-            if (!_drivers.TryGetValue(id, out var driver))
-                return null;
+        using var db = _dbFactory.CreateDbContext();
+        var driver = db.Drivers.FirstOrDefault(d => d.Id == id);
+        if (driver == null)
+            return null;
 
-            change(driver);
-            return Copy(driver);
-        }
+        change(driver);
+        db.SaveChanges();
+        return driver;
     }
 
     public bool Remove(Guid id, Action<Driver> guard)
     {
-        lock (_lock)
-        {
-            if (!_drivers.TryGetValue(id, out var driver))
-                return false;
+        using var db = _dbFactory.CreateDbContext();
+        var driver = db.Drivers.FirstOrDefault(d => d.Id == id);
+        if (driver == null)
+            return false;
 
-            guard(driver);
-            return _drivers.Remove(id);
-        }
+        guard(driver);
+        db.Drivers.Remove(driver);
+        db.SaveChanges();
+        return true;
     }
-
-    private static Driver Copy(Driver d) => new()
-    {
-        Id = d.Id,
-        Name = d.Name,
-        Status = d.Status,
-        Position = new Position(d.Position.Latitude, d.Position.Longitude, d.Position.Name)
-    };
 }

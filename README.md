@@ -27,7 +27,7 @@ Les choix de conception (découpage des services, messagerie, prix, trajets et r
 Prérequis : Visual Studio 2026 avec la charge de travail **Développement ASP.NET et web**, et le SDK .NET 10. Une connexion Internet est nécessaire à la première restauration des packages NuGet.
 
 1. Ouvrir `Polyveroo/Polyveroo.slnx` dans Visual Studio.
-2. Pour utiliser le suivi, démarrer Docker Desktop puis exécuter `docker compose up -d` depuis le dossier `Polyveroo/Polyveroo.Broker` pour lancer ActiveMQ.
+2. Démarrer Docker Desktop puis exécuter `docker compose up -d` depuis le dossier `Polyveroo` : ça lance ActiveMQ et PostgreSQL (obligatoire, JobService, DriverService et QuoteService enregistrent leurs données en base).
 3. Sélectionner le profil de démarrage **Polyveroo - tous les services** dans la barre d'outils, puis appuyer sur **F5**. Visual Studio restaure et compile les projets et démarre les six services SOAP.
 4. Pour vérifier un service, ouvrir par exemple http://localhost:5001/QuoteService.svc?wsdl ou http://localhost:5004/TrackingService.svc?wsdl. Les autres services sont accessibles sur les ports 5002 (Job), 5003 (Driver), 5034 (JCDecaux) et 5081 (Routing). Voir [TrackingService](Polyveroo/Polyveroo.TrackingService/README.md) pour le suivi et ses limites.
 
@@ -40,9 +40,13 @@ les identifiants (livreur, devis, mission, suivi) sont récupérés automatiquem
 Depuis la racine du dépôt, avec le SDK .NET 10 :
 
 ```bash
-cd Polyveroo/Polyveroo.Broker && docker compose up -d && cd ../..
+cd Polyveroo && docker compose up -d && cd ..
 dotnet run --project Polyveroo/Polyveroo
 ```
+
+`docker compose up -d` lance ActiveMQ (61616, console sur 8161) et PostgreSQL 17 (5432), tous les deux seulement sur la machine locale.
+Au premier démarrage, chaque service crée sa base (`polyveroo_jobs`, `polyveroo_drivers`, `polyveroo_quotes`) et ses tables.
+`docker compose down` arrête tout en gardant les données ; `docker compose down -v` efface aussi les données (à faire si le modèle des tables a changé).
 
 Le projet `Polyveroo` est un launcher : il compile et démarre les six services dans le même terminal, avec le nom du service devant chaque ligne de log. Ctrl+C arrête tout.
 
@@ -54,7 +58,7 @@ dotnet run --project Polyveroo/Polyveroo.TrackingClient -- --job <jobId>      # 
 dotnet run --project Polyveroo/Polyveroo.TrackingClient -- <followId>         # suivi d'une livraison déjà acceptée
 ```
 
-Les tests (aucun service ni broker à lancer) :
+Les tests (aucun service, broker ni base à lancer, ils utilisent SQLite en mémoire) :
 
 ```bash
 dotnet test Polyveroo/Polyveroo.slnx

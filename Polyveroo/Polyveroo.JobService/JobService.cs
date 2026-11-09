@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CoreWCF;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Events;
@@ -11,23 +12,23 @@ namespace Polyveroo.JobService;
 
 public class JobService : IJobService
 {
-    private readonly object _sync = new();
-    private readonly IJobStore _store;
+    // un seul flush à la fois, sinon deux threads publieraient le même événement
+    private readonly object _flushSync = new();
+    private readonly IDbContextFactory<JobDbContext> _dbFactory;
     private readonly IJobEventPublisher _publisher;
     private readonly IJobDependencies _dependencies;
     private readonly JobOptions _options;
     private readonly ILogger<JobService> _logger;
-    private JobState _state;
 
-    public JobService(IJobStore store, IJobEventPublisher publisher, IJobDependencies dependencies,
-        IOptions<JobOptions> options, ILogger<JobService> logger)
+    public JobService(IDbContextFactory<JobDbContext> dbFactory, IJobEventPublisher publisher,
+        IJobDependencies dependencies, IOptions<JobOptions> options, ILogger<JobService> logger)
     {
-        _store = store;
+        _dbFactory = dbFactory;
         _publisher = publisher;
         _dependencies = dependencies;
         _options = options.Value;
         _logger = logger;
-        _state = store.Load();
+        // les événements pas encore publiés avant un arrêt partent au redémarrage
         FlushPendingEvents();
     }
 
@@ -35,42 +36,47 @@ public class JobService : IJobService
     {
         if (quote is null)
             throw new FaultException("Le devis est obligatoire.");
+        var errors = quote.Request?.Validate() ?? new List<string> { "La demande de livraison est obligatoire." };
+        if (errors.Count > 0)
+            throw new FaultException(string.Join(" ", errors));
 
-        DeliveryJob job;
-        lock (_sync)
+        var job = new DeliveryJob
         {
-            var next = Copy(_state);
-            job = new DeliveryJob
-            {
-                QuoteId = quote.Id,
-                Request = Copy(quote.Request),
-                Price = quote.Price,
-                Distance = quote.Distance,
-                Deadline = DateTime.UtcNow + quote.EstimatedTime
-            };
-            next.Jobs.Add(job);
-            Queue(next, new NewDeliveryJob { JobId = job.Id });
-            Commit(next);
+            QuoteId = quote.Id,
+            Request = Copy(quote.Request!),
+            Price = quote.Price,
+            Distance = quote.Distance,
+            Deadline = DateTime.UtcNow + quote.EstimatedTime
+        };
+        using (var db = _dbFactory.CreateDbContext())
+        {
+            db.Jobs.Add(job);
+            Queue(db, new NewDeliveryJob { JobId = job.Id });
+            // la mission et son événement sont enregistrés dans la même transaction
+            db.SaveChanges();
         }
         FlushPendingEvents();
-        return Copy(job);
+        return job;
     }
 
     public DeliveryJob GetJob(Guid jobId)
     {
-        lock (_sync) return Copy(FindById(_state, jobId));
+        using var db = _dbFactory.CreateDbContext();
+        return FindById(db.Jobs.AsNoTracking(), jobId);
     }
 
     public List<DeliveryJob> GetPendingJobs()
     {
-        lock (_sync) return Copy(_state.Jobs.Where(j => j.Status == JobStatus.PENDING).ToList());
+        using var db = _dbFactory.CreateDbContext();
+        return db.Jobs.AsNoTracking().Where(j => j.Status == JobStatus.PENDING).ToList();
     }
 
     public List<DeliveryJob> GetDriverJobs(Guid driverId)
     {
         if (driverId == Guid.Empty)
             throw new FaultException("L'identifiant du livreur est obligatoire.");
-        lock (_sync) return Copy(ActiveJobsOf(_state, driverId));
+        using var db = _dbFactory.CreateDbContext();
+        return ActiveJobsOf(db.Jobs.AsNoTracking(), driverId).ToList();
     }
 
     public JobDetails GetJobDetails(Guid jobId, Guid driverId)
@@ -81,16 +87,15 @@ public class JobService : IJobService
         DeliveryJob job;
         List<DeliveryJob> current;
         List<DeliveryJob> pending;
-        lock (_sync)
+        using (var db = _dbFactory.CreateDbContext())
         {
-            job = Copy(FindById(_state, jobId));
+            job = FindById(db.Jobs.AsNoTracking(), jobId);
             if (job.Status != JobStatus.PENDING)
                 throw new FaultException($"La mission {jobId} n'est plus disponible.");
-            current = Copy(ActiveJobsOf(_state, driverId));
-            pending = Copy(_state.Jobs.Where(j => j.Status == JobStatus.PENDING && j.Id != jobId).ToList());
+            current = ActiveJobsOf(db.Jobs.AsNoTracking(), driverId).ToList();
+            pending = db.Jobs.AsNoTracking().Where(j => j.Status == JobStatus.PENDING && j.Id != jobId).ToList();
         }
 
-        // les appels aux autres services se font hors du verrou
         var driver = GetDriverReady(driverId);
         if (driver.Position.Validate().Count > 0)
             throw new FaultException("La position du livreur est inconnue, il doit d'abord l'envoyer (DriverService.UpdatePosition).");
@@ -135,22 +140,20 @@ public class JobService : IJobService
             throw new FaultException("L'identifiant du livreur est obligatoire.");
         GetDriverReady(driverId);
 
-        Guid followId;
-        lock (_sync)
+        var followId = Guid.NewGuid();
+        using (var db = _dbFactory.CreateDbContext())
         {
-            var next = Copy(_state);
-            var job = FindById(next, jobId);
+            var job = FindById(db.Jobs, jobId);
             if (job.Status != JobStatus.PENDING)
                 throw new FaultException($"La mission {jobId} n'est plus disponible.");
-            followId = Guid.NewGuid();
             job.DriverId = driverId;
             job.FollowId = followId;
             job.Status = JobStatus.ACCEPTED;
             var accepted = new JobAccepted { JobId = jobId, DriverId = driverId, FollowId = followId };
-            Queue(next, accepted);
+            Queue(db, accepted);
             // scénario 4 : chaque livraison a son topic de suivi, ActiveMQ le crée au premier message publié dessus
-            Queue(next, accepted, BrokerDestinations.DeliveryTrackingTopic(followId));
-            Commit(next);
+            Queue(db, accepted, BrokerDestinations.DeliveryTrackingTopic(followId));
+            Save(db, $"La mission {jobId} vient d'être acceptée par un autre livreur.");
         }
         FlushPendingEvents();
         TrySetDriverStatus(driverId, DriverStatus.DELIVERING);
@@ -159,38 +162,36 @@ public class JobService : IJobService
 
     public DeliveryJob GetJobByFollowId(Guid followId)
     {
-        lock (_sync) return Copy(FindByFollowId(_state, followId));
+        using var db = _dbFactory.CreateDbContext();
+        return FindByFollowId(db.Jobs.AsNoTracking(), followId);
     }
 
     public void PickUpJob(Guid followId)
     {
-        lock (_sync)
-        {
-            var next = Copy(_state);
-            var job = FindByFollowId(next, followId);
-            if (job.Status == JobStatus.PICKED_UP) return;
-            if (job.Status != JobStatus.ACCEPTED)
-                throw new FaultException("Le colis ne peut être récupéré que pour une mission acceptée.");
-            job.Status = JobStatus.PICKED_UP;
-            Commit(next);
-        }
+        using var db = _dbFactory.CreateDbContext();
+        var job = FindByFollowId(db.Jobs, followId);
+        if (job.Status == JobStatus.PICKED_UP) return;
+        if (job.Status != JobStatus.ACCEPTED)
+            throw new FaultException("Le colis ne peut être récupéré que pour une mission acceptée.");
+        job.Status = JobStatus.PICKED_UP;
+        Save(db, "La mission a changé d'état en même temps, réessayer.");
     }
 
     public void CompleteJob(Guid followId)
     {
         Guid? driverId;
         bool driverStillBusy;
-        lock (_sync)
+        using (var db = _dbFactory.CreateDbContext())
         {
-            var next = Copy(_state);
-            var job = FindByFollowId(next, followId);
+            var job = FindByFollowId(db.Jobs, followId);
             if (job.Status == JobStatus.DELIVERED) return;
             if (job.Status is not (JobStatus.ACCEPTED or JobStatus.PICKED_UP))
                 throw new FaultException("Cette mission ne peut pas être terminée dans son état actuel.");
+            // on garde la mission en base (historique, facturation), elle passe juste DELIVERED
             job.Status = JobStatus.DELIVERED;
-            Commit(next);
+            Save(db, "La mission a changé d'état en même temps, réessayer.");
             driverId = job.DriverId;
-            driverStillBusy = driverId is not null && ActiveJobsOf(next, driverId.Value).Count > 0;
+            driverStillBusy = driverId is not null && ActiveJobsOf(db.Jobs, driverId.Value).Any();
         }
 
         // nettoyage côté livreur : il redevient dispo s'il n'a plus de mission en cours
@@ -200,20 +201,29 @@ public class JobService : IJobService
 
     public void FlushPendingEvents()
     {
-        lock (_sync)
+        lock (_flushSync)
         {
-            while (_state.PendingEvents.Count > 0)
+            try
             {
-                var next = Copy(_state);
-                var jobEvent = next.PendingEvents[0];
-                try { _publisher.Publish(jobEvent); }
-                catch (Exception exception)
+                using var db = _dbFactory.CreateDbContext();
+                var events = db.PendingEvents.OrderBy(e => e.Sequence).ToList();
+                foreach (var jobEvent in events)
                 {
-                    _logger.LogWarning(exception, "Publication de l'événement {EventId} reportée", jobEvent.Id);
-                    return;
+                    try { _publisher.Publish(jobEvent); }
+                    catch (Exception exception)
+                    {
+                        _logger.LogWarning(exception, "Publication de l'événement {EventId} reportée", jobEvent.Id);
+                        return;
+                    }
+                    db.PendingEvents.Remove(jobEvent);
+                    db.SaveChanges();
                 }
-                next.PendingEvents.RemoveAt(0);
-                Commit(next);
+            }
+            catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException
+                                                  or System.Data.Common.DbException)
+            {
+                // base indisponible : JobEventRetryService réessaie dans 5 s
+                _logger.LogError(exception, "Lecture des événements à publier impossible");
             }
         }
     }
@@ -269,36 +279,49 @@ public class JobService : IJobService
         }
     }
 
-    private void Commit(JobState next)
+    // Status est un jeton de concurrence (cf JobDbContext) : si quelqu'un l'a changé entre la lecture
+    // et l'écriture, SaveChanges échoue au lieu d'écraser l'autre modification
+    private static void Save(JobDbContext db, string conflictMessage)
     {
-        _store.Save(next);
-        _state = next;
+        try
+        {
+            db.SaveChanges();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new FaultException(conflictMessage);
+        }
     }
 
-    private static void Queue<T>(JobState state, T value, string topic = "") => state.PendingEvents.Add(new PendingJobEvent
+    private static void Queue<T>(JobDbContext db, T value, string topic = "") => db.PendingEvents.Add(new PendingJobEvent
     {
         Type = typeof(T).Name,
         Topic = topic,
         Payload = JsonSerializer.Serialize(value)
     });
 
-    private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
+    private static DeliveryRequest Copy(DeliveryRequest request) => new()
+    {
+        Pickup = new Position(request.Pickup.Latitude, request.Pickup.Longitude, request.Pickup.Name),
+        Dropoff = new Position(request.Dropoff.Latitude, request.Dropoff.Longitude, request.Dropoff.Name),
+        ItemCount = request.ItemCount,
+        Urgency = request.Urgency
+    };
 
-    private static List<DeliveryJob> ActiveJobsOf(JobState state, Guid driverId) => state.Jobs
-        .Where(j => j.DriverId == driverId && j.Status is (JobStatus.ACCEPTED or JobStatus.PICKED_UP))
-        .ToList();
+    private static IQueryable<DeliveryJob> ActiveJobsOf(IQueryable<DeliveryJob> jobs, Guid driverId) =>
+        jobs.Where(j => j.DriverId == driverId && (j.Status == JobStatus.ACCEPTED || j.Status == JobStatus.PICKED_UP));
 
-    private static DeliveryJob FindById(JobState state, Guid jobId)
+    private static DeliveryJob FindById(IQueryable<DeliveryJob> jobs, Guid jobId)
     {
         if (jobId == Guid.Empty) throw new FaultException("L'identifiant de la mission est obligatoire.");
-        return state.Jobs.FirstOrDefault(j => j.Id == jobId)
+        return jobs.FirstOrDefault(j => j.Id == jobId)
             ?? throw new FaultException($"La mission {jobId} est introuvable.");
     }
 
-    private static DeliveryJob FindByFollowId(JobState state, Guid followId)
+    private static DeliveryJob FindByFollowId(IQueryable<DeliveryJob> jobs, Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
-        return state.Jobs.FirstOrDefault(j => j.FollowId == followId)
+        return jobs.FirstOrDefault(j => j.FollowId == followId)
             ?? throw new FaultException($"Suivi {followId} introuvable.");
     }
 

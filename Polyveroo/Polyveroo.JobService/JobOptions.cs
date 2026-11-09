@@ -4,7 +4,6 @@ public sealed class JobOptions
 {
     public const string Section = "Job";
 
-    public string StoragePath { get; set; } = "data/jobs.json";
     public string BrokerUrl { get; set; } = "tcp://localhost:61616";
     public string? BrokerUsername { get; set; }
     public string? BrokerPassword { get; set; }

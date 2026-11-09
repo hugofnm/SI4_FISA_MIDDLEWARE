@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Polyveroo.JobService;
@@ -44,6 +46,25 @@ internal sealed class FakeJobDependencies : IJobDependencies
     }
 }
 
+internal sealed class FakeQuoteDependencies : Polyveroo.QuoteService.IQuoteDependencies
+{
+    public Quote? CreatedFrom { get; private set; }
+    public bool FailCreateJob { get; set; }
+
+    public Route ComputeRoute(Position from, Position to) =>
+        new() { Distance = 2500, Duration = TimeSpan.FromMinutes(12) };
+
+    public List<Driver> GetAvailableDrivers(Position pickup) => new() { new Driver(), new Driver(), new Driver() };
+
+    public DeliveryJob CreateJob(Quote quote)
+    {
+        if (FailCreateJob)
+            throw new System.ServiceModel.CommunicationException("JobService arrêté");
+        CreatedFrom = quote;
+        return new DeliveryJob { QuoteId = quote.Id, Distance = quote.Distance };
+    }
+}
+
 internal sealed class RecordingJobPublisher : IJobEventPublisher
 {
     public bool Fail { get; set; }
@@ -56,14 +77,35 @@ internal sealed class RecordingJobPublisher : IJobEventPublisher
     }
 }
 
+// base SQLite en mémoire avec le même modèle EF que PostgreSQL : pas besoin de docker pour les tests.
+// la connexion reste ouverte tant que la factory vit, donc deux services créés avec la même factory
+// voient les mêmes données (comme un redémarrage du service sur la même base)
+internal sealed class TestDbFactory<T> : IDbContextFactory<T>, IDisposable where T : DbContext
+{
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly Func<DbContextOptions<T>, T> _create;
+
+    public TestDbFactory(Func<DbContextOptions<T>, T> create)
+    {
+        _create = create;
+        _connection.Open();
+        using var db = CreateDbContext();
+        db.Database.EnsureCreated();
+    }
+
+    public T CreateDbContext() => _create(new DbContextOptionsBuilder<T>().UseSqlite(_connection).Options);
+
+    public void Dispose() => _connection.Dispose();
+}
+
 internal static class TestJobs
 {
-    public static JobService.JobService Create(string path, IJobEventPublisher? publisher = null,
-        IJobDependencies? dependencies = null) =>
-        new(new FileJobStore(path), publisher ?? new RecordingJobPublisher(), dependencies ?? new FakeJobDependencies(),
-            Options.Create(new JobOptions()), NullLogger<JobService.JobService>.Instance);
+    public static TestDbFactory<JobDbContext> Database() => new(options => new JobDbContext(options));
 
-    public static string TempPath() => Path.Combine(Path.GetTempPath(), $"polyveroo-tests-{Guid.NewGuid():N}.json");
+    public static JobService.JobService Create(IDbContextFactory<JobDbContext> database, IJobEventPublisher? publisher = null,
+        IJobDependencies? dependencies = null) =>
+        new(database, publisher ?? new RecordingJobPublisher(), dependencies ?? new FakeJobDependencies(),
+            Options.Create(new JobOptions()), NullLogger<JobService.JobService>.Instance);
 
     public static Quote Quote(Position pickup, Position dropoff, TimeSpan estimatedTime) => new()
     {
@@ -72,4 +114,7 @@ internal static class TestJobs
         Distance = 1500,
         EstimatedTime = estimatedTime
     };
+
+    // un devis valide quelconque quand le trajet n'a pas d'importance
+    public static Quote AnyQuote() => Quote(new Position(45.7578, 4.8320), new Position(45.7606, 4.8596), TimeSpan.FromHours(1));
 }

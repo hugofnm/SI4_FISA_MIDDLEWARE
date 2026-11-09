@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5c1d7e2a-6f0b-4a8e-9a51-2f4d7c3b9e10",
     "name": "Polyveroo - Scénario complet",
-    "description": "Les 6 scénarios du sujet dans l'ordre, à lancer avec le Runner de Postman. Les identifiants (driverId, quoteId, jobId, followId) sont récupérés automatiquement. Lancer avant : le broker (docker compose up -d dans Polyveroo/Polyveroo.Broker) puis tous les services (dotnet run --project Polyveroo/Polyveroo). Les étapes 5 et 6 publient sur ActiveMQ : sans broker elles renvoient une fault SOAP.",
+    "description": "Les 6 scénarios du sujet dans l'ordre, à lancer avec le Runner de Postman. Les identifiants (driverId, quoteId, jobId, followId) sont récupérés automatiquement. Lancer avant : ActiveMQ et PostgreSQL (docker compose up -d dans le dossier Polyveroo) puis tous les services (dotnet run --project Polyveroo/Polyveroo). Les étapes 5 et 6 publient sur ActiveMQ : sans broker elles renvoient une fault SOAP.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

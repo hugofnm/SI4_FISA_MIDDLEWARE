@@ -17,12 +17,15 @@ Le devis renvoie aussi la distance de l'itinéraire (`Distance`, en mètres), re
 À l'acceptation, JobService fixe l'heure promise de la mission : maintenant + `EstimatedTime`.
 
 Les paramètres et les adresses des trois services appelés sont dans `appsettings.json`.
-Les devis sont conservés en mémoire pendant 15 minutes par défaut. Un devis expiré
-ou déjà accepté ne peut pas créer une autre mission. Un redémarrage efface les devis.
+Les devis sont enregistrés dans PostgreSQL (base `polyveroo_quotes`, table `quotes`, chaîne de connexion
+`ConnectionStrings:Quotes`) et restent valables 15 minutes par défaut. Un devis expiré ou déjà accepté ne peut pas
+créer une autre mission. Un devis accepté est gardé avec l'identifiant de sa mission ; les devis expirés jamais acceptés
+sont supprimés au devis suivant. Ils survivent à un redémarrage du service.
 Le cache des itinéraires est géré par RoutingService ; la disponibilité est relue
 pour chaque demande afin d'éviter une information périmée.
 
 DriverService est présent dans le dépôt et doit être lancé à l'adresse configurée.
 Les erreurs de communication avec les services appelés sont retournées au client
 sous forme de fautes SOAP lisibles. Une acceptation en cours empêche une seconde
-acceptation du même devis, sans bloquer les autres devis pendant l'appel à JobService.
+acceptation du même devis (`IsBeingAccepted` est un jeton de concurrence EF Core), sans bloquer les autres devis
+pendant l'appel à JobService. Si le service s'arrête pendant une acceptation, le marqueur est remis à zéro au démarrage.

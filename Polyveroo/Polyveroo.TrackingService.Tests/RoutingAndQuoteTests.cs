@@ -50,7 +50,8 @@ public class RoutingAndQuoteTests
     public void Quote_KeepsRouteDistance_UntilTheJob()
     {
         var dependencies = new FakeQuoteDependencies();
-        var quotes = new QuoteServiceImpl(dependencies, Options.Create(new QuoteOptions()));
+        using var database = new TestDbFactory<QuoteDbContext>(options => new QuoteDbContext(options));
+        var quotes = new QuoteServiceImpl(dependencies, database, Options.Create(new QuoteOptions()));
 
         var quote = quotes.RequestQuote(new DeliveryRequest
         {
@@ -63,21 +64,5 @@ public class RoutingAndQuoteTests
         Assert.Equal(6.75m, quote.Price);
         quotes.AcceptQuote(quote.Id);
         Assert.Equal(2500, dependencies.CreatedFrom!.Distance);
-    }
-
-    private sealed class FakeQuoteDependencies : IQuoteDependencies
-    {
-        public Quote? CreatedFrom { get; private set; }
-
-        public Route ComputeRoute(Position from, Position to) =>
-            new() { Distance = 2500, Duration = TimeSpan.FromMinutes(12) };
-
-        public List<Driver> GetAvailableDrivers(Position pickup) => new() { new Driver(), new Driver(), new Driver() };
-
-        public DeliveryJob CreateJob(Quote quote)
-        {
-            CreatedFrom = quote;
-            return new DeliveryJob { QuoteId = quote.Id, Distance = quote.Distance };
-        }
     }
 }

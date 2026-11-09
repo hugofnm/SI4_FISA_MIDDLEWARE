@@ -1,4 +1,5 @@
 using CoreWCF;
+using Polyveroo.JobService;
 using Polyveroo.SharedLibrary.Models;
 using Polyveroo.SharedLibrary.Models.Enums;
 using Xunit;
@@ -13,16 +14,16 @@ public class JobDetailsTests : IDisposable
     private static readonly Position PartDieu = new(45.7606, 4.8596, "Part-Dieu");
     private static readonly Position Villeurbanne = new(45.7719, 4.8902, "Villeurbanne");
 
-    private readonly string _path = TestJobs.TempPath();
+    private readonly TestDbFactory<JobDbContext> _database = TestJobs.Database();
     private readonly FakeJobDependencies _dependencies = new();
     private readonly JobService.JobService _jobs;
 
     public JobDetailsTests()
     {
-        _jobs = TestJobs.Create(_path, dependencies: _dependencies);
+        _jobs = TestJobs.Create(_database, dependencies: _dependencies);
     }
 
-    public void Dispose() => File.Delete(_path);
+    public void Dispose() => _database.Dispose();
 
     [Fact]
     public void GetJobDetails_ReturnsFastestRouteAndTour()

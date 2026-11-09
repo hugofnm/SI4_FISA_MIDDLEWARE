@@ -1,7 +1,7 @@
 # Architecture de Polyveroo
 
 Ce document regroupe les choix de conception demandés par le sujet ([consignes](Polyveroo-consignes.md), section 6) :
-découpage des services, messagerie, politique tarifaire, trajets et regroupement, cache et nettoyage.
+découpage des services, messagerie, persistance, politique tarifaire, trajets et regroupement, cache et nettoyage.
 Le détail de chaque service est dans son README.
 
 ## Vue d'ensemble
@@ -26,20 +26,25 @@ flowchart LR
     Job -- événements --> Broker[(ActiveMQ :61616)]
     Tracking -- événements --> Broker
     Broker -. nouvelles missions .-> Livreur
+    Quote --> DB[(PostgreSQL :5432)]
+    Job --> DB
+    Driver --> DB
 ```
 
 Tous les services sont des serveurs SOAP CoreWCF auto-hébergés (ASP.NET Core + `BasicHttpBinding`), un rôle par service.
 Les contrats (`[ServiceContract]`), les objets échangés et les événements sont dans `Polyveroo.SharedLibrary`, référencée par tous.
+ActiveMQ et PostgreSQL tournent dans Docker, avec un seul `compose.yaml` dans le dossier `Polyveroo`.
 
 | Service | Port | Rôle | Appelle | Données conservées |
 |---|---|---|---|---|
-| QuoteService | 5001 | Devis : prix et délai, acceptation | Routing, Driver, Job | devis en mémoire pendant 15 min |
-| JobService | 5002 | Missions : création, consultation, acceptation, récupération du colis, fin | Driver, Routing, ActiveMQ | `data/jobs.json` (missions + événements pas encore publiés) |
-| DriverService | 5003 | Livreurs : CRUD, statut, position, livreurs disponibles autour d'un point | aucun | mémoire |
+| QuoteService | 5001 | Devis : prix et délai, acceptation | Routing, Driver, Job | base `polyveroo_quotes` : table `quotes` |
+| JobService | 5002 | Missions : création, consultation, acceptation, récupération du colis, fin | Driver, Routing, ActiveMQ | base `polyveroo_jobs` : tables `jobs` et `pending_events` |
+| DriverService | 5003 | Livreurs : CRUD, statut, position, livreurs disponibles autour d'un point | aucun | base `polyveroo_drivers` : table `drivers` |
 | TrackingService | 5004 | Suivi : position, colis récupéré, fin de livraison, statut courant | Job, Driver, ActiveMQ | aucune (relit Job et Driver) |
 | JCDecauxProxyService | 5034 | Stations JCDecaux, station la plus proche avec vélo ou place libre | API JCDecaux | cache |
 | RoutingService | 5081 | Itinéraires à pied et à vélo JCDecaux, tournées groupées | ORS, proxy JCDecaux | cache |
 | ActiveMQ | 61616 (console 8161) | Broker de messages (MoM) | | messages persistants |
+| PostgreSQL 17 | 5432 | Base de données, une base par service | | volume Docker `postgres-data` |
 
 Pourquoi ce découpage :
 
@@ -52,7 +57,7 @@ Pourquoi ce découpage :
 
 ## Messagerie (ActiveMQ)
 
-Le broker est ActiveMQ Classic, lancé avec Docker (`Polyveroo/Polyveroo.Broker`). On utilise des **topics** :
+Le broker est ActiveMQ Classic, lancé par le `compose.yaml` du dossier `Polyveroo` (image modifiée dans `docker/activemq`). On utilise des **topics** :
 une nouvelle mission doit arriver à tous les livreurs, et une livraison peut être suivie par plusieurs écrans.
 
 | Topic | Événement(s) | Publié par | Reçu par |
@@ -64,9 +69,35 @@ une nouvelle mission doit arriver à tous les livreurs, et une livraison peut ê
 - Les messages sont du JSON (texte), persistants, avec le type d'événement dans `NMSType`.
 - Le topic de suivi est propre à chaque livraison (scénario 4). Il est créé par ActiveMQ au premier message, publié par JobService à l'acceptation.
 - L'abonnement de suivi est **durable** : un client déconnecté retrouve les positions publiées pendant son absence.
-- JobService enregistre ses événements dans `jobs.json` avant de les publier (outbox) et réessaie toutes les 5 s si le broker est arrêté.
+- JobService enregistre ses événements dans la table `pending_events`, dans la même transaction que la mission, avant de les publier (outbox).
+  Si le broker est arrêté ils restent en base et sont réessayés toutes les 5 s : une mission n'est jamais perdue, son événement part au retour du broker.
   Un événement peut donc être reçu deux fois, les consommateurs peuvent dédoublonner avec la propriété `EventId`.
 - Avec le regroupement, un livreur peut avoir plusieurs livraisons en cours : `UpdatePosition` publie sa position sur le topic de chacune.
+
+## Persistance (PostgreSQL)
+
+Les services qui ont des données à garder les enregistrent dans PostgreSQL, avec EF Core (provider Npgsql) :
+
+| Base | Service | Tables | Ce qui est gardé |
+|---|---|---|---|
+| `polyveroo_quotes` | QuoteService | `quotes` | devis (demande, prix, délai, distance, expiration) ; un devis accepté garde l'id de sa mission |
+| `polyveroo_jobs` | JobService | `jobs`, `pending_events` | missions (demande, prix, distance, heure promise, statut, livreur, followId) et événements pas encore publiés |
+| `polyveroo_drivers` | DriverService | `drivers` | livreurs (nom, statut, dernière position) |
+
+- **une base par service** dans le même serveur PostgreSQL : chaque service est le seul à lire et écrire ses tables, les autres passent par
+  ses opérations SOAP. On peut donc changer le modèle d'un service sans casser les autres, comme pour le découpage des services.
+- la demande et ses positions sont des colonnes de la table (types possédés EF Core, `Request_Pickup_Latitude`...), les enums sont en texte :
+  la base reste lisible avec `psql` ou un client SQL.
+- chaque service crée sa base et ses tables au premier démarrage (`EnsureCreated`, avec quelques essais le temps que PostgreSQL démarre).
+  Il n'y a pas de migrations : si le modèle change, `docker compose down -v` puis `up -d` repart d'une base vide.
+- **concurrence** : `DeliveryJob.Status` et `IsBeingAccepted` d'un devis sont des jetons de concurrence. Si deux livreurs acceptent la même mission
+  au même moment (même avec deux instances de JobService), la deuxième écriture échoue au lieu d'écraser la première.
+- TrackingService n'a pas de base : il n'a pas d'état propre, il relit JobService et DriverService.
+- RoutingService et le proxy JCDecaux n'ont que des caches (voir [Cache](#cache)) : ce sont des copies de données externes qui expirent,
+  les garder en mémoire suffit et un redémarrage les reconstruit.
+- PostgreSQL n'écoute que sur la machine locale, sans mot de passe (`trust`) : rien de secret dans le dépôt. Pour une vraie installation il faudrait
+  un mot de passe (`POSTGRES_PASSWORD`) passé aux services par variable d'environnement (`ConnectionStrings__Jobs`...).
+- les tests utilisent SQLite en mémoire avec le même modèle EF : pas besoin de Docker pour `dotnet test` ni pour la CI.
 
 ## Les six scénarios
 
@@ -195,18 +226,18 @@ Pour éviter une information obsolète on joue sur la durée (courte pour ce qui
 À la fin d'une livraison (`CompleteDelivery`) :
 
 - `DeliveryCompleted` est publié sur le topic de la livraison, puis la mission passe `DELIVERED` ;
-- la mission est **conservée** dans `jobs.json` (prix, livreur, statut) : c'est l'historique, utile pour la facturation ;
+- la mission est **conservée** en base (prix, livreur, statut, heure promise) : c'est l'historique, utile pour la facturation, comme le devis accepté ;
 - le livreur repasse `AVAILABLE` s'il n'a plus de mission en cours (s'il est passé `OFFLINE` entre temps on ne touche pas à son statut) ;
 - le client de suivi supprime son abonnement durable quand il reçoit `DeliveryCompleted` ;
-- le broker supprime les topics `polyveroo.delivery.tracking.*` sans abonné ni message depuis 24 h (politique ajoutée dans `activemq/Dockerfile`) ;
+- le broker supprime les topics `polyveroo.delivery.tracking.*` sans abonné ni message depuis 24 h (politique ajoutée dans `docker/activemq/Dockerfile`) ;
 - les positions et la mission ne sont plus modifiables : `UpdatePosition` et `ConfirmPickup` sont refusés.
 
-QuoteService supprime aussi de sa mémoire les devis expirés à chaque nouveau devis.
+QuoteService supprime aussi de sa base les devis expirés jamais acceptés à chaque nouveau devis.
 
 ## Limites connues
 
 - pas d'annulation ni de réattribution d'une mission (le statut `CANCELLED` existe mais n'est pas utilisé) ;
 - l'optimisation de tournée se fait à pied, le vélo n'est utilisé que pour le trajet simple pickup -> dropoff ;
-- DriverService et QuoteService gardent leurs données en mémoire, un redémarrage les efface ;
+- pas de migrations de base (`EnsureCreated`) : un changement du modèle demande de recréer la base ;
 - le broker et les appels SOAP ne sont pas dans une même transaction : les consommateurs doivent accepter les doublons ;
 - pas d'authentification des appelants, le projet tourne en local.
