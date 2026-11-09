@@ -13,7 +13,6 @@
     <option name="MIXED_MODE_DEBUG" value="0" />
     <method v="2">
       <option name="Build" />
-      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Docker" run_configuration_type="docker-deploy" />
     </method>
   </configuration>
 </component>
