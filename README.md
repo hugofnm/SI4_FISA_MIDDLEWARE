@@ -25,7 +25,7 @@ Plus d'informations sur [CONTRIBUTING.md](CONTRIBUTING.md)
 Prérequis : Visual Studio 2026 avec la charge de travail **Développement ASP.NET et web**, et le SDK .NET 10. Une connexion Internet est nécessaire à la première restauration des packages NuGet.
 
 1. Ouvrir `Polyveroo/Polyveroo.slnx` dans Visual Studio.
-2. Pour utiliser le suivi, démarrer Docker Desktop puis exécuter `docker compose up -d` depuis le dossier `Polyveroo` pour lancer ActiveMQ.
+2. Pour utiliser le suivi, démarrer Docker Desktop puis exécuter `docker compose up -d` depuis le dossier `Polyveroo/Polyveroo.Broker` pour lancer ActiveMQ.
 3. Sélectionner le profil de démarrage **Polyveroo - tous les services** dans la barre d'outils, puis appuyer sur **F5**. Visual Studio restaure et compile les projets et démarre les six services SOAP.
 4. Pour vérifier un service, ouvrir par exemple http://localhost:5001/QuoteService.svc?wsdl ou http://localhost:5004/TrackingService.svc?wsdl. Les autres services sont accessibles sur les ports 5002 (Job), 5003 (Driver), 5034 (JCDecaux) et 5081 (Routing). Voir [TrackingService](Polyveroo/Polyveroo.TrackingService/README.md) pour le suivi et ses limites.
 
@@ -40,3 +40,8 @@ dotnet user-secrets set "JCDecaux:ApiKey" "VOTRE_CLE_JCDECAUX" --project Polyver
 ```
 
 Redémarrer les services après modification. La clé JCDecaux est nécessaire pour interroger les stations ; sans elle, le proxy démarre mais ses appels aux stations échouent. Les secrets restent locaux et ne doivent pas être ajoutés au dépôt. Pour revenir à l'estimation locale : `dotnet user-secrets remove "OpenRouteService:Enabled" --project Polyveroo/Polyveroo.RoutingService`.
+
+#### Service de messagerie:
+
+Console accessible a : localhost:8161/
+mdp / users `A demander a l'équipe`

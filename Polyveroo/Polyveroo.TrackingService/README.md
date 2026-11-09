@@ -4,7 +4,7 @@ Service SOAP CoreWCF : `http://localhost:5004/TrackingService.svc` ; contrat : `
 
 ## Démarrage
 
-Depuis le dossier `Polyveroo`, démarrer Docker Desktop puis le broker ActiveMQ Classic :
+Depuis le dossier `Polyveroo/Polyveroo.Broker`, démarrer Docker Desktop puis le broker ActiveMQ Classic :
 
 ```powershell
 docker compose up -d
