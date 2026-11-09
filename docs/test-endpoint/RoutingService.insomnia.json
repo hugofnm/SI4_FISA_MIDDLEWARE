@@ -10,7 +10,7 @@
       "parentId": null,
       "name": "Polyveroo RoutingService",
       "scope": "collection",
-      "description": "Tests SOAP du RoutingService. Lancer le service avant (dotnet run), la clé ORS doit être dans les user-secrets."
+      "description": "Tests SOAP du RoutingService. Lancer le service avant : dotnet run --project Polyveroo/Polyveroo.RoutingService. En développement, OpenRouteService:Enabled vaut false : les trajets sont estimés à vol d'oiseau, sans clé. Pour les vrais trajets, activer ORS et renseigner la clé dans les user-secrets (voir README.md à la racine). Lancer aussi Polyveroo.JCDecauxProxyService pour la variante vélo."
     },
     {
       "_id": "env_routing_base",
@@ -33,7 +33,7 @@
       "parameters": [],
       "authentication": {},
       "metaSortKey": 1,
-      "description": "Doit lister les opérations ComputeFastestRoute et ComputeGroupedRoute."
+      "description": "Doit lister les opérations ComputeFastestRoute, ComputeGroupedRoute et EstimateRoute."
     },
     {
       "_id": "fld_routing_fastest",
@@ -47,7 +47,7 @@
       "_type": "request",
       "parentId": "fld_routing_fastest",
       "name": "OK - Polytech -> gare de Biot",
-      "description": "Attendu : environ 3,8 km et 46 min à pied, 2 steps (Départ, Arrivée).\n\nLes balises d'un objet doivent rester dans l'ordre alphabétique (Latitude, Longitude, Name), sinon le sérialiseur WCF les ignore sans erreur.",
+      "description": "Attendu : 2 steps (Départ, Arrivée). Avec ORS : environ 3,8 km et 46 min à pied. À vol d'oiseau (ORS désactivé) : environ 3,35 km et 40 min.\n\nLes balises d'un objet doivent rester dans l'ordre alphabétique (Latitude, Longitude, Name), sinon le sérialiseur WCF les ignore sans erreur.",
       "method": "POST",
       "url": "{{ _.base_url }}/RoutingService.svc",
       "body": {
@@ -67,6 +67,32 @@
       "parameters": [],
       "authentication": {},
       "metaSortKey": 3
+    },
+    {
+      "_id": "req_routing_bike_lyon",
+      "_type": "request",
+      "parentId": "fld_routing_fastest",
+      "name": "OK - vélo à Lyon (Part-Dieu -> Vaise)",
+      "description": "Nécessite JCDecauxProxyService lancé. Attendu : 4 steps (Départ, Prise vélo station ..., Dépôt vélo station ..., Arrivée). Les stations dépendent des disponibilités du moment.\n\nSans proxy, ou si le vélo n'est pas plus rapide, le service reste à pied : 2 steps (Départ, Arrivée).",
+      "method": "POST",
+      "url": "{{ _.base_url }}/RoutingService.svc",
+      "body": {
+        "mimeType": "text/xml",
+        "text": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n  <s:Body>\n    <ComputeFastestRoute xmlns=\"http://tempuri.org/\">\n      <from>\n        <m:Latitude>45.7606</m:Latitude>\n        <m:Longitude>4.8596</m:Longitude>\n        <m:Name>Part-Dieu</m:Name>\n      </from>\n      <to>\n        <m:Latitude>45.779</m:Latitude>\n        <m:Longitude>4.804</m:Longitude>\n        <m:Name>Vaise</m:Name>\n      </to>\n    </ComputeFastestRoute>\n  </s:Body>\n</s:Envelope>\n"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "text/xml; charset=utf-8"
+        },
+        {
+          "name": "SOAPAction",
+          "value": "\"http://tempuri.org/IRoutingService/ComputeFastestRoute\""
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 3.5
     },
     {
       "_id": "req_routing_04",
@@ -125,7 +151,7 @@
       "_type": "request",
       "parentId": "fld_routing_fastest",
       "name": "Fault - point en mer",
-      "description": "Attendu : fault ORS HTTP 404 \"Could not find routable point...\".",
+      "description": "Avec ORS activé, attendu : fault ORS HTTP 404 \"Could not find routable point...\". À vol d'oiseau (ORS désactivé), pas de fault : réponse 200 avec un trajet estimé.",
       "method": "POST",
       "url": "{{ _.base_url }}/RoutingService.svc",
       "body": {
@@ -230,6 +256,65 @@
       "parameters": [],
       "authentication": {},
       "metaSortKey": 10
+    },
+    {
+      "_id": "fld_routing_estimate",
+      "_type": "request_group",
+      "parentId": "wrk_polyveroo_routing",
+      "name": "EstimateRoute",
+      "metaSortKey": 11
+    },
+    {
+      "_id": "req_routing_12",
+      "_type": "request",
+      "parentId": "fld_routing_estimate",
+      "name": "OK - Polytech -> gare de Biot",
+      "description": "Attendu : 2 steps (Départ, Arrivée), environ 3,35 km et 40 min. Estimation à vol d'oiseau, jamais d'appel ORS : même résultat avec ou sans clé.",
+      "method": "POST",
+      "url": "{{ _.base_url }}/RoutingService.svc",
+      "body": {
+        "mimeType": "text/xml",
+        "text": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n  <s:Body>\n    <EstimateRoute xmlns=\"http://tempuri.org/\">\n      <from>\n        <m:Latitude>43.6155</m:Latitude>\n        <m:Longitude>7.0719</m:Longitude>\n        <m:Name>Polytech</m:Name>\n      </from>\n      <to>\n        <m:Latitude>43.6063</m:Latitude>\n        <m:Longitude>7.1013</m:Longitude>\n        <m:Name>Gare de Biot</m:Name>\n      </to>\n    </EstimateRoute>\n  </s:Body>\n</s:Envelope>\n"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "text/xml; charset=utf-8"
+        },
+        {
+          "name": "SOAPAction",
+          "value": "\"http://tempuri.org/IRoutingService/EstimateRoute\""
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 12
+    },
+    {
+      "_id": "req_routing_13",
+      "_type": "request",
+      "parentId": "fld_routing_estimate",
+      "name": "Fault - latitude invalide",
+      "description": "Attendu : fault \"from.Latitude doit être comprise entre -90 et 90.\"",
+      "method": "POST",
+      "url": "{{ _.base_url }}/RoutingService.svc",
+      "body": {
+        "mimeType": "text/xml",
+        "text": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n  <s:Body>\n    <EstimateRoute xmlns=\"http://tempuri.org/\">\n      <from>\n        <m:Latitude>95</m:Latitude>\n        <m:Longitude>7.0719</m:Longitude>\n      </from>\n      <to>\n        <m:Latitude>43.6063</m:Latitude>\n        <m:Longitude>7.1013</m:Longitude>\n      </to>\n    </EstimateRoute>\n  </s:Body>\n</s:Envelope>\n"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "text/xml; charset=utf-8"
+        },
+        {
+          "name": "SOAPAction",
+          "value": "\"http://tempuri.org/IRoutingService/EstimateRoute\""
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 13
     }
   ]
 }
