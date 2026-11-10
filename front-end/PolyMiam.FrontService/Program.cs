@@ -1,4 +1,4 @@
-using FrontService;
+using PolyMiam.FrontService;
 
 var builder = WebApplication.CreateBuilder(args);
 

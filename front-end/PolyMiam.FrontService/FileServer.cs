@@ -1,4 +1,4 @@
-namespace FrontService;
+namespace PolyMiam.FrontService;
 
 public class FileServer
 {
