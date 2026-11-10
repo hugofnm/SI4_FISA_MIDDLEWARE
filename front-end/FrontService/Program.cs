@@ -1,4 +1,4 @@
-using Polyveroo.FrontService;
+using FrontService;
 
 var builder = WebApplication.CreateBuilder(args);
 

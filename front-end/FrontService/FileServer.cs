@@ -1,4 +1,4 @@
-namespace Polyveroo.FrontService;
+namespace FrontService;
 
 public class FileServer
 {
