@@ -1,0 +1,15 @@
+{
+  "profiles": [
+    {
+      "Name": "Polyveroo - tous les services",
+      "Projects": [
+        { "Path": "Polyveroo.JCDecauxProxyService/Polyveroo.JCDecauxProxyService.csproj", "Action": "Start" },
+        { "Path": "Polyveroo.RoutingService/Polyveroo.RoutingService.csproj", "Action": "Start" },
+        { "Path": "Polyveroo.DriverService/Polyveroo.DriverService.csproj", "Action": "Start" },
+        { "Path": "Polyveroo.JobService/Polyveroo.JobService.csproj", "Action": "Start" },
+        { "Path": "Polyveroo.TrackingService/Polyveroo.TrackingService.csproj", "Action": "Start" },
+        { "Path": "Polyveroo.QuoteService/Polyveroo.QuoteService.csproj", "Action": "Start" }
+      ]
+    }
+  ]
+}

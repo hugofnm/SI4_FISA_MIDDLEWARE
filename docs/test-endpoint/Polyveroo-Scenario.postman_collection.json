@@ -1,0 +1,700 @@
+{
+  "info": {
+    "_postman_id": "5c1d7e2a-6f0b-4a8e-9a51-2f4d7c3b9e10",
+    "name": "Polyveroo - Scénario complet",
+    "description": "Les 6 scénarios du sujet dans l'ordre, à lancer avec le Runner de Postman. Les identifiants (driverId, quoteId, jobId, followId) sont récupérés automatiquement. Lancer avant : ActiveMQ et PostgreSQL (docker compose up -d dans le dossier Polyveroo) puis tous les services (dotnet run --project Polyveroo/Polyveroo). Les étapes 5 et 6 publient sur ActiveMQ : sans broker elles renvoient une fault SOAP.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Préparation : un livreur",
+      "item": [
+        {
+          "name": "CreateDriver (Alice à Bellecour)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const driverIdMatch = pm.response.text().match(/<a:Id>([^<]+)<\\/a:Id>/);",
+                  "pm.test(\"driverId récupéré\", () => pm.expect(driverIdMatch).to.not.be.null);",
+                  "if (driverIdMatch) pm.collectionVariables.set(\"driverId\", driverIdMatch[1]);",
+                  "pm.test(\"contient <a:Status>OFFLINE</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>OFFLINE</a:Status>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IDriverService/CreateDriver"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <CreateDriver xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <driver><m:Name>Alice</m:Name><m:Position><m:Latitude>45.7578</m:Latitude><m:Longitude>4.832</m:Longitude><m:Name>Bellecour</m:Name></m:Position></driver>\n    </CreateDriver>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{driverUrl}}"
+          }
+        },
+        {
+          "name": "SetStatus AVAILABLE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IDriverService/SetStatus"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <SetStatus xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <driverId>{{driverId}}</driverId><status>AVAILABLE</status>\n    </SetStatus>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{driverUrl}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Devis",
+      "item": [
+        {
+          "name": "RequestQuote (Bellecour -> Part-Dieu, 2 articles, HIGH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const quoteIdMatch = pm.response.text().match(/<a:Id>([^<]+)<\\/a:Id>/);",
+                  "pm.test(\"quoteId récupéré\", () => pm.expect(quoteIdMatch).to.not.be.null);",
+                  "if (quoteIdMatch) pm.collectionVariables.set(\"quoteId\", quoteIdMatch[1]);",
+                  "pm.test(\"contient <a:Price>\", () => pm.expect(pm.response.text()).to.include(\"<a:Price>\"));",
+                  "pm.test(\"contient <a:Distance>\", () => pm.expect(pm.response.text()).to.include(\"<a:Distance>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IQuoteService/RequestQuote"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <RequestQuote xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <request><m:Dropoff><m:Latitude>45.7606</m:Latitude><m:Longitude>4.8596</m:Longitude><m:Name>Part-Dieu</m:Name></m:Dropoff><m:ItemCount>2</m:ItemCount><m:Pickup><m:Latitude>45.7578</m:Latitude><m:Longitude>4.832</m:Longitude><m:Name>Bellecour</m:Name></m:Pickup><m:Urgency>HIGH</m:Urgency></request>\n    </RequestQuote>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{quoteUrl}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Acceptation du devis",
+      "item": [
+        {
+          "name": "AcceptQuote -> mission + NewDeliveryJob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const jobIdMatch = pm.response.text().match(/<a:Id>([^<]+)<\\/a:Id>/);",
+                  "pm.test(\"jobId récupéré\", () => pm.expect(jobIdMatch).to.not.be.null);",
+                  "if (jobIdMatch) pm.collectionVariables.set(\"jobId\", jobIdMatch[1]);",
+                  "pm.test(\"contient <a:Status>PENDING</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>PENDING</a:Status>\"));",
+                  "pm.test(\"contient <a:Deadline>\", () => pm.expect(pm.response.text()).to.include(\"<a:Deadline>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IQuoteService/AcceptQuote"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <AcceptQuote xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <quoteId>{{quoteId}}</quoteId>\n    </AcceptQuote>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{quoteUrl}}"
+          }
+        },
+        {
+          "name": "GetPendingJobs (missions visibles par les livreurs)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient {{jobId}}\", () => pm.expect(pm.response.text()).to.include(\"\" + pm.collectionVariables.get(\"jobId\") + \"\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJobService/GetPendingJobs"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetPendingJobs xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      \n    </GetPendingJobs>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{jobUrl}}"
+          }
+        },
+        {
+          "name": "GetJob (le client attend le FollowId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:FollowId i:nil=\\\"true\\\"/>\", () => pm.expect(pm.response.text()).to.include(\"<a:FollowId i:nil=\\\"true\\\"/>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJobService/GetJob"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetJob xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <jobId>{{jobId}}</jobId>\n    </GetJob>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{jobUrl}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Consultation par le livreur",
+      "item": [
+        {
+          "name": "GetJobDetails (trajet, tournée, regroupement)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:DeadlinesRespected>true</a:DeadlinesRespected>\", () => pm.expect(pm.response.text()).to.include(\"<a:DeadlinesRespected>true</a:DeadlinesRespected>\"));",
+                  "pm.test(\"contient <a:Tour>\", () => pm.expect(pm.response.text()).to.include(\"<a:Tour>\"));",
+                  "pm.test(\"contient <a:Route>\", () => pm.expect(pm.response.text()).to.include(\"<a:Route>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJobService/GetJobDetails"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetJobDetails xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <jobId>{{jobId}}</jobId><driverId>{{driverId}}</driverId>\n    </GetJobDetails>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{jobUrl}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Acceptation par le livreur",
+      "item": [
+        {
+          "name": "AcceptJob -> followId + JobAccepted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const followIdMatch = pm.response.text().match(/<AcceptJobResult>([^<]+)<\\/AcceptJobResult>/);",
+                  "pm.test(\"followId récupéré\", () => pm.expect(followIdMatch).to.not.be.null);",
+                  "if (followIdMatch) pm.collectionVariables.set(\"followId\", followIdMatch[1]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJobService/AcceptJob"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <AcceptJob xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <jobId>{{jobId}}</jobId><driverId>{{driverId}}</driverId>\n    </AcceptJob>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{jobUrl}}"
+          }
+        },
+        {
+          "name": "GetJob (le client récupère son FollowId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:FollowId>{{followId}}</a:FollowId>\", () => pm.expect(pm.response.text()).to.include(\"<a:FollowId>\" + pm.collectionVariables.get(\"followId\") + \"</a:FollowId>\"));",
+                  "pm.test(\"contient <a:Status>ACCEPTED</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>ACCEPTED</a:Status>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IJobService/GetJob"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetJob xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <jobId>{{jobId}}</jobId>\n    </GetJob>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{jobUrl}}"
+          }
+        },
+        {
+          "name": "GetDriver (livreur DELIVERING)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:Status>DELIVERING</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>DELIVERING</a:Status>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IDriverService/GetDriver"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetDriver xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <driverId>{{driverId}}</driverId>\n    </GetDriver>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{driverUrl}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Suivi de position",
+      "item": [
+        {
+          "name": "UpdatePosition -> PositionUpdated (ActiveMQ)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/ITrackingService/UpdatePosition"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <UpdatePosition xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <followId>{{followId}}</followId><position><m:Latitude>45.759</m:Latitude><m:Longitude>4.84</m:Longitude></position>\n    </UpdatePosition>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{trackingUrl}}"
+          }
+        },
+        {
+          "name": "ConfirmPickup -> DeliveryPickedUp (ActiveMQ)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/ITrackingService/ConfirmPickup"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <ConfirmPickup xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <followId>{{followId}}</followId>\n    </ConfirmPickup>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{trackingUrl}}"
+          }
+        },
+        {
+          "name": "GetDeliveryStatus",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:Status>PICKED_UP</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>PICKED_UP</a:Status>\"));",
+                  "pm.test(\"contient <a:Latitude>45.759</a:Latitude>\", () => pm.expect(pm.response.text()).to.include(\"<a:Latitude>45.759</a:Latitude>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/ITrackingService/GetDeliveryStatus"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetDeliveryStatus xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <followId>{{followId}}</followId>\n    </GetDeliveryStatus>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{trackingUrl}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Fin de livraison",
+      "item": [
+        {
+          "name": "CompleteDelivery -> DeliveryCompleted (ActiveMQ)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/ITrackingService/CompleteDelivery"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <CompleteDelivery xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <followId>{{followId}}</followId>\n    </CompleteDelivery>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{trackingUrl}}"
+          }
+        },
+        {
+          "name": "GetDeliveryStatus (DELIVERED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:Status>DELIVERED</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>DELIVERED</a:Status>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/ITrackingService/GetDeliveryStatus"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetDeliveryStatus xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <followId>{{followId}}</followId>\n    </GetDeliveryStatus>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{trackingUrl}}"
+          }
+        },
+        {
+          "name": "GetDriver (livreur de nouveau AVAILABLE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contient <a:Status>AVAILABLE</a:Status>\", () => pm.expect(pm.response.text()).to.include(\"<a:Status>AVAILABLE</a:Status>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "http://tempuri.org/IDriverService/GetDriver"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body>\n    <GetDriver xmlns=\"http://tempuri.org/\" xmlns:m=\"http://schemas.datacontract.org/2004/07/Polyveroo.SharedLibrary.Models\">\n      <driverId>{{driverId}}</driverId>\n    </GetDriver>\n  </s:Body>\n</s:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{driverUrl}}"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "quoteUrl",
+      "value": "http://localhost:5001/QuoteService.svc"
+    },
+    {
+      "key": "jobUrl",
+      "value": "http://localhost:5002/JobService.svc"
+    },
+    {
+      "key": "driverUrl",
+      "value": "http://localhost:5003/DriverService.svc"
+    },
+    {
+      "key": "trackingUrl",
+      "value": "http://localhost:5004/TrackingService.svc"
+    },
+    {
+      "key": "driverId",
+      "value": ""
+    },
+    {
+      "key": "quoteId",
+      "value": ""
+    },
+    {
+      "key": "jobId",
+      "value": ""
+    },
+    {
+      "key": "followId",
+      "value": ""
+    }
+  ]
+}

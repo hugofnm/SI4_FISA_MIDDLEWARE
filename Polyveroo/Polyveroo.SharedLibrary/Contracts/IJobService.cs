@@ -1,0 +1,36 @@
+using System.ServiceModel;
+using Polyveroo.SharedLibrary.Models;
+
+namespace Polyveroo.SharedLibrary.Contracts;
+
+[ServiceContract]
+public interface IJobService
+{
+    [OperationContract]
+    DeliveryJob CreateJob(Quote quote);
+
+    [OperationContract]
+    DeliveryJob GetJob(Guid jobId); // le client relit sa mission pour récupérer le followId une fois acceptée
+
+    [OperationContract]
+    List<DeliveryJob> GetPendingJobs();
+
+    [OperationContract]
+    List<DeliveryJob> GetDriverJobs(Guid driverId); // missions en cours (ACCEPTED ou PICKED_UP)
+
+    // driverId en plus du diagramme : il faut sa position et sa tournée en cours pour le regroupement
+    [OperationContract]
+    JobDetails GetJobDetails(Guid jobId, Guid driverId);
+
+    [OperationContract]
+    Guid AcceptJob(Guid jobId, Guid driverId); // renvoie le followId
+
+    [OperationContract]
+    DeliveryJob GetJobByFollowId(Guid followId);
+
+    [OperationContract]
+    void PickUpJob(Guid followId);
+
+    [OperationContract]
+    void CompleteJob(Guid followId);
+}
