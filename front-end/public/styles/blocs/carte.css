@@ -1,0 +1,35 @@
+.carte {
+    background: var(--couleur-surface);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: var(--arrondi-carte);
+    padding: 22px 26px;
+}
+
+.carte--verte {
+    background: var(--couleur-vert-clair);
+    border-color: transparent;
+}
+
+.carte--sans-marge {
+    padding: 0;
+    overflow: hidden;
+}
+
+.carte__titre {
+    font-size: var(--taille-titre-carte);
+    font-weight: var(--graisse-forte);
+    line-height: 1.25;
+}
+
+.carte__separateur {
+    border: 0;
+    border-top: 1px solid var(--couleur-separateur);
+    margin: var(--espace-m) 0;
+}
+
+.carte__ligne {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--espace-m);
+}

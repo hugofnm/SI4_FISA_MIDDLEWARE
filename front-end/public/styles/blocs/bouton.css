@@ -1,0 +1,54 @@
+.bouton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--espace-s);
+    min-height: var(--hauteur-bouton);
+    padding: 0 var(--espace-l);
+    border: 1px solid transparent;
+    border-radius: var(--arrondi-bouton);
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+    text-decoration: none;
+    transition: background-color var(--duree-transition), border-color var(--duree-transition);
+}
+
+.bouton--principal {
+    background: var(--couleur-vert);
+    color: var(--couleur-sur-vert);
+}
+
+.bouton--principal:hover {
+    background: var(--couleur-vert-survol);
+    color: var(--couleur-sur-vert);
+}
+
+.bouton--secondaire {
+    background: var(--couleur-surface);
+    border-color: var(--couleur-bordure);
+    color: var(--couleur-texte);
+}
+
+.bouton--secondaire:hover {
+    background: var(--couleur-neutre-clair);
+    color: var(--couleur-texte);
+}
+
+.bouton--danger {
+    background: none;
+    border: 0;
+    min-height: auto;
+    padding: 0;
+    color: var(--couleur-danger);
+    font-weight: var(--graisse-moyenne);
+}
+
+.bouton--large {
+    width: 100%;
+}
+
+.bouton:disabled,
+.bouton[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
