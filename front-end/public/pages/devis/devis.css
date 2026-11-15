@@ -1,0 +1,47 @@
+.devis__chargement[hidden],
+.devis__erreur[hidden],
+.devis__confirmation[hidden],
+.devis__formulaire[hidden],
+.devis__erreur-validation[hidden] {
+    display: none;
+}
+
+.devis__lien {
+    align-self: start;
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+}
+
+.devis__articles > li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--espace-m);
+    padding-block: var(--espace-s);
+}
+
+.devis__articles > li + li {
+    border-top: 1px solid var(--couleur-separateur);
+}
+
+.devis__articles strong {
+    flex-shrink: 0;
+}
+
+.devis__prix {
+    position: sticky;
+    top: var(--espace-l);
+}
+
+.devis__total {
+    font-size: var(--taille-texte);
+}
+
+.devis__note {
+    font-size: var(--taille-menu);
+}
+
+@media (max-width: 900px) {
+    .devis__prix {
+        position: static;
+    }
+}

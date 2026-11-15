@@ -1,0 +1,49 @@
+.champ {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-xs);
+}
+
+.champ__libelle {
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+}
+
+.champ__saisie {
+    width: 100%;
+    min-height: var(--hauteur-champ);
+    padding: 0 20px;
+    background: var(--couleur-champ);
+    border: 1px solid transparent;
+    border-radius: 19px;
+    color: var(--couleur-texte);
+}
+
+.champ__saisie::placeholder {
+    color: var(--couleur-texte-discret);
+}
+
+textarea.champ__saisie {
+    min-height: calc(var(--hauteur-champ) * 2);
+    padding-block: 16px;
+    resize: vertical;
+}
+
+.champ__saisie:hover {
+    border-color: var(--couleur-bordure);
+}
+
+.champ__aide {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-menu);
+}
+
+.champ__erreur {
+    color: var(--couleur-danger);
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-moyenne);
+}
+
+.champ__saisie[aria-invalid="true"] {
+    border-color: var(--couleur-danger);
+}
