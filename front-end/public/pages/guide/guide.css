@@ -1,0 +1,25 @@
+.guide__nuancier {
+    display: grid;
+    gap: var(--espace-m);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+}
+
+.guide__couleur {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-xs);
+    font-size: var(--taille-menu);
+}
+
+.guide__echantillon {
+    height: 56px;
+    border: 1px solid var(--couleur-bordure);
+    border-radius: var(--arrondi-bouton);
+}
+
+.guide__ligne {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espace-m);
+}
