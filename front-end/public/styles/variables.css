@@ -23,6 +23,8 @@
     --taille-titre-modale: 1.8125rem;
     --taille-titre-section: 1.6875rem;
     --taille-titre-carte: 1.4375rem;
+    --taille-titre-accroche: 1.5625rem;
+    --taille-titre-petit: 1.25rem;
     --taille-texte: 1rem;
     --taille-menu: 0.875rem;
     --taille-sur-titre: 0.75rem;
@@ -56,5 +58,7 @@
         --taille-titre-page: 1.875rem;
         --taille-titre-section: 1.375rem;
         --taille-titre-carte: 1.25rem;
+        --taille-titre-accroche: 1.3125rem;
+        --taille-titre-petit: 1.125rem;
     }
 }
