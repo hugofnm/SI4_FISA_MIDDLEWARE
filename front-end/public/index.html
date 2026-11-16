@@ -1,1 +1,59 @@
-hello world
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Découvrir les restaurants – polyveroo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/pages/accueil/accueil.css">
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/accueil/accueil.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete page-active="decouvrir" recherche></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur accueil">
+        <section class="accueil__categories" aria-labelledby="titre-accueil">
+            <h1 class="accueil__titre" id="titre-accueil">Qu'est-ce qui vous ferait plaisir ?</h1>
+            <div class="puces" role="group" aria-label="Filtrer les restaurants">
+                <button class="puce" type="button" data-filtre="tout" aria-pressed="true">Tout voir</button>
+                <button class="puce" type="button" data-filtre="italien" data-cuisine="Italien" aria-pressed="false">Italien</button>
+                <button class="puce" type="button" data-filtre="burgers" data-cuisine="Burgers" aria-pressed="false">Burgers</button>
+                <button class="puce" type="button" data-filtre="japonais" data-cuisine="Japonais" aria-pressed="false">Japonais</button>
+                <button class="puce" type="button" data-filtre="vegetarien" data-cuisine="Végétarien" aria-pressed="false">Végétarien</button>
+                <button class="puce" type="button" data-filtre="rapide" aria-pressed="false">Livraison rapide</button>
+            </div>
+        </section>
+
+        <section class="accueil__restaurants" aria-labelledby="titre-restaurants">
+            <div class="accueil__entete-section">
+                <h2 class="titre-section" id="titre-restaurants">Restaurants près de chez vous</h2>
+                <a class="accueil__lien-tout" id="lien-tout" href="/">Voir tous les restaurants <span aria-hidden="true">→</span></a>
+            </div>
+            <p class="visuellement-cache" id="message-resultats" role="status"></p>
+            <div id="zone-restaurants">
+                <p class="texte-discret">Chargement des restaurants…</p>
+            </div>
+        </section>
+    </main>
+
+    <template id="modele-restaurant">
+        <li class="carte carte-restaurant">
+            <div class="carte-restaurant__haut">
+                <h3 class="carte-restaurant__nom"><a class="carte-restaurant__lien"></a></h3>
+                <p class="carte-restaurant__note">
+                    <span class="visuellement-cache">Note :</span>
+                    <span aria-hidden="true">★</span>
+                    <span class="carte-restaurant__note-valeur"></span>
+                    <span class="visuellement-cache">sur 5</span>
+                </p>
+            </div>
+            <p class="carte-restaurant__infos"></p>
+        </li>
+    </template>
+</body>
+</html>
