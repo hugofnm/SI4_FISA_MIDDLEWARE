@@ -1,5 +1,5 @@
 import { appelerApi, attendre, MODE_EXEMPLE } from "./client.js";
-import { COMMANDES } from "./donnees-exemple.js";
+import { COMMANDES, PROFIL } from "./donnees-exemple.js";
 import { CLES, lire } from "../stockage.js";
 
 const PREFIXE = "/api/ps7";
@@ -13,4 +13,13 @@ export async function listerCommandes() {
         return commandeLocale ? [commandeLocale, ...COMMANDES] : [...COMMANDES];
     }
     return appelerApi(`${PREFIXE}/commandes`);
+}
+
+// Profil de l'utilisateur connecté (nom, contact, adresse, préférences alimentaires).
+export async function lireProfil() {
+    if (MODE_EXEMPLE) {
+        await attendre(150);
+        return structuredClone(PROFIL);
+    }
+    return appelerApi(`${PREFIXE}/profil`);
 }

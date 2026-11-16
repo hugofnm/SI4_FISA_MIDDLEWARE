@@ -159,3 +159,14 @@ export const STATUTS_COMMANDE = {
     livree: "Livrée",
     annulee: "Annulée"
 };
+
+// Profil de l'utilisateur connecté. L'identité viendra de la passerelle de sécurité (type Keycloak) :
+// ici, seulement les informations affichées sur la page Profil.
+export const PROFIL = {
+    nom: "Camille Martin",
+    email: "camille.martin@email.fr",
+    telephone: "06 12 34 56 78",
+    libelleAdresse: "Domicile",
+    adresse: "12 rue des Écoles, 75005 Paris",
+    preferences: ["Végétarien", "Sans arachides"]
+};
