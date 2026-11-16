@@ -1,0 +1,121 @@
+.accueil {
+    padding-top: 60px;
+}
+
+.accueil__categories {
+    margin-bottom: 35px;
+}
+
+.accueil__titre {
+    margin-bottom: 18px;
+    font-size: var(--taille-titre-accroche);
+}
+
+.accueil__entete-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espace-s) var(--espace-l);
+    margin-bottom: var(--espace-l);
+}
+
+.accueil__lien-tout {
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+    text-decoration: none;
+}
+
+.accueil__lien-tout:hover {
+    text-decoration: underline;
+}
+
+.accueil__liste {
+    display: grid;
+    gap: 35px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+
+.accueil__message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--espace-m);
+}
+
+.carte-restaurant {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+    transition: border-color var(--duree-transition);
+}
+
+.carte-restaurant:hover {
+    border-color: var(--couleur-texte-discret);
+}
+
+.carte-restaurant:focus-within {
+    outline: 3px solid var(--couleur-focus);
+    outline-offset: 2px;
+}
+
+.carte-restaurant__haut {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espace-m);
+}
+
+.carte-restaurant__nom {
+    font-size: var(--taille-titre-petit);
+}
+
+.carte-restaurant__lien {
+    color: var(--couleur-texte);
+    text-decoration: none;
+}
+
+.carte-restaurant__lien:hover {
+    color: var(--couleur-texte);
+}
+
+.carte-restaurant__lien:focus-visible {
+    outline: none;
+}
+
+/* Toute la carte est cliquable : le lien du nom s'étend sur la carte entière. */
+.carte-restaurant__lien::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--arrondi-carte);
+}
+
+.carte-restaurant__note {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espace-xs);
+    min-height: 30px;
+    padding: 0 12px;
+    background: var(--couleur-champ);
+    border-radius: var(--arrondi-plein);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+}
+
+.carte-restaurant__infos {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-menu);
+}
+
+@media (max-width: 900px) {
+    .accueil {
+        padding-top: var(--espace-l);
+    }
+
+    .accueil__liste {
+        gap: var(--espace-m);
+    }
+}
