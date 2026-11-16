@@ -1,12 +1,19 @@
-import { listerCommandes } from "/utils/api/ps7.js";
+import { listerCommandes, suivreLivraison } from "/utils/api/commandes.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { STATUTS_COMMANDE } from "/utils/api/donnees-exemple.js";
-import { formaterCreneau, formaterDate, formaterHeure, formaterNombreArticles, formaterPrix } from "/utils/format.js";
+import { STATUTS_LIVRAISON } from "/utils/api/donnees-exemple.js";
+import { formaterDate, formaterHeure, formaterNombreArticles, formaterPrix } from "/utils/format.js";
 import { PAGES } from "/utils/site.js";
+import { CLES, lire } from "/utils/stockage.js";
 
 const ONGLETS = ["en-cours", "a-venir", "historique"];
-const STATUTS_TERMINES = ["livree", "annulee"];
 const NOMBRE_DERNIERES_COMMANDES = 3;
+// Une commande dont la livraison n'a pas commencé et qui est demandée dans plus d'une heure est « à venir ».
+const DELAI_PROGRAMMEE = 60 * 60 * 1000;
+
+// Statuts de l'API COO (OrderStatus et DeliveryStatus)
+const COMMANDE_TERMINEE = ["DONE", "CANCELLED"];
+const LIVRAISON_TERMINEE = ["DELIVERED", "CLOSED", "FAILED", "CANCELLED", "REJECTED"];
+const LIVRAISON_PAS_COMMENCEE = [null, undefined, "REQUESTED", "ACCEPTED"];
 
 const panneau = document.getElementById("panneau-commandes");
 const onglets = [...document.querySelectorAll('[role="tab"]')];
@@ -28,11 +35,16 @@ function lireOngletDepuisAdresse() {
 }
 
 function lienSuivi(commande) {
-    return `${PAGES.suivi}?id=${encodeURIComponent(commande.id)}`;
+    return `${PAGES.suivi}?id=${encodeURIComponent(commande.orderId)}`;
+}
+
+// L'API COO n'a pas de numéro de commande lisible : on affiche le début de l'identifiant.
+function reference(commande) {
+    return commande.orderId.slice(0, 8).toUpperCase();
 }
 
 function nombreArticles(commande) {
-    return commande.lignes.reduce((total, ligne) => total + ligne.quantity, 0);
+    return commande.lines.reduce((total, ligne) => total + ligne.quantity, 0);
 }
 
 function libelleJour(valeur) {
@@ -46,23 +58,30 @@ function libelleJour(valeur) {
 
 /* ---------- Classement des commandes ---------- */
 
+function statutLivraison(commande) {
+    return commande.livraison?.status ?? commande.deliveryStatus;
+}
+
 function estTerminee(commande) {
-    return STATUTS_TERMINES.includes(commande.statut);
+    return COMMANDE_TERMINEE.includes(commande.orderStatus) || LIVRAISON_TERMINEE.includes(statutLivraison(commande));
 }
 
 function estProgrammee(commande) {
+    const heureDemandee = commande.livraison?.requestedDeliveryTime;
     return !estTerminee(commande)
-        && commande.statut !== "en-livraison"
-        && (commande.statut === "programmee" || commande.creneau?.type === "programme");
+        && LIVRAISON_PAS_COMMENCEE.includes(statutLivraison(commande))
+        && Boolean(heureDemandee)
+        && new Date(heureDemandee).getTime() - Date.now() > DELAI_PROGRAMMEE;
 }
 
 function commandesDe(onglet) {
-    const parDate = (a, b) => new Date(b.creeLe) - new Date(a.creeLe);
+    const parDate = (a, b) => new Date(b.orderDate) - new Date(a.orderDate);
     if (onglet === "historique") {
         return commandes.filter(estTerminee).sort(parDate);
     }
     if (onglet === "a-venir") {
-        return commandes.filter(estProgrammee).sort((a, b) => new Date(a.creneau.debut) - new Date(b.creneau.debut));
+        const parHeure = (a, b) => new Date(a.livraison.requestedDeliveryTime) - new Date(b.livraison.requestedDeliveryTime);
+        return commandes.filter(estProgrammee).sort(parHeure);
     }
     return commandes.filter(c => !estTerminee(c) && !estProgrammee(c)).sort(parDate);
 }
@@ -70,34 +89,41 @@ function commandesDe(onglet) {
 /* ---------- Affichage ---------- */
 
 function creerBadge(commande) {
-    const badge = element("span", `badge commande__statut${commande.statut === "annulee" ? " badge--neutre" : ""}`);
+    const libelle = estProgrammee(commande)
+        ? "Programmée"
+        : STATUTS_LIVRAISON[statutLivraison(commande)] ?? "Commande enregistrée";
+    const badge = element("span", "badge commande__statut");
     const point = element("span", "badge__point");
     point.setAttribute("aria-hidden", "true");
-    badge.append(point, STATUTS_COMMANDE[commande.statut] ?? commande.statut);
+    badge.append(point, libelle);
     return badge;
 }
 
 function momentDeLivraison(commande) {
-    if (estProgrammee(commande) && commande.creneau?.debut) {
-        return `${libelleJour(commande.creneau.debut)}, ${formaterCreneau(commande.creneau.debut, commande.creneau.fin)}`;
+    const livraison = commande.livraison;
+    if (estProgrammee(commande)) {
+        return `${libelleJour(livraison.requestedDeliveryTime)} à ${formaterHeure(livraison.requestedDeliveryTime)}`;
     }
-    if (commande.arriveeEstimee) {
-        return `Arrivée estimée à ${formaterHeure(commande.arriveeEstimee)}`;
+    if (livraison?.estimatedArrivalTime) {
+        return `Arrivée estimée à ${formaterHeure(livraison.estimatedArrivalTime)}`;
+    }
+    if (livraison?.requestedDeliveryTime) {
+        return `Livraison prévue à ${formaterHeure(livraison.requestedDeliveryTime)}`;
     }
     return "Recherche d'un livreur en cours";
 }
 
 function creerCarteCommande(commande) {
     const carte = element("article", "carte commande");
-    const titre = element("h2", "carte__titre", commande.restaurantNom);
+    const titre = element("h2", "carte__titre", commande.restaurantName);
     const resume = element("p", "texte-discret commande__resume",
-        `Commande n° ${commande.numero ?? commande.id} · ${formaterNombreArticles(nombreArticles(commande))} · ${formaterPrix(commande.total)}`);
+        `Commande n° ${reference(commande)} · ${formaterNombreArticles(nombreArticles(commande))} · ${formaterPrix(commande.finalPrice)}`);
 
     const pied = element("div", "commande__pied");
     const libelleBouton = estProgrammee(commande) ? "Voir la commande" : "Suivre la livraison";
     const bouton = element("a", "bouton bouton--principal", libelleBouton);
     bouton.href = lienSuivi(commande);
-    bouton.setAttribute("aria-label", `${libelleBouton} ${commande.restaurantNom}`);
+    bouton.setAttribute("aria-label", `${libelleBouton} ${commande.restaurantName}`);
     pied.append(element("p", "commande__moment", momentDeLivraison(commande)), bouton);
 
     carte.append(creerBadge(commande), titre, resume, pied);
@@ -107,23 +133,28 @@ function creerCarteCommande(commande) {
 function creerListeCommandesPassees(liste, niveauTitre) {
     const ul = element("ul", "commandes-passees");
     for (const commande of liste) {
-        const date = formaterDate(commande.creeLe);
+        const date = formaterDate(commande.orderDate);
         const item = element("li", "carte commande-passee");
 
         const gauche = element("div");
         const details = [date, formaterNombreArticles(nombreArticles(commande))];
-        if (commande.statut === "annulee") details.push("Annulée");
-        gauche.append(element(niveauTitre, "commande-passee__restaurant", commande.restaurantNom),
+        const statut = statutLivraison(commande);
+        if (statut && statut !== "DELIVERED" && statut !== "CLOSED") {
+            details.push(STATUTS_LIVRAISON[statut] ?? statut);
+        } else if (commande.orderStatus === "CANCELLED") {
+            details.push("Annulée");
+        }
+        gauche.append(element(niveauTitre, "commande-passee__restaurant", commande.restaurantName),
             element("p", "commande-passee__details", details.join(" · ")));
 
         const droite = element("div", "commande-passee__droite");
         const lien = element("a", "commande-passee__lien", "Voir le détail ");
         lien.href = lienSuivi(commande);
-        lien.setAttribute("aria-label", `Voir le détail de la commande ${commande.restaurantNom} du ${date}`);
+        lien.setAttribute("aria-label", `Voir le détail de la commande ${commande.restaurantName} du ${date}`);
         const fleche = element("span", "", "→");
         fleche.setAttribute("aria-hidden", "true");
         lien.append(fleche);
-        droite.append(element("strong", "", formaterPrix(commande.total)), lien);
+        droite.append(element("strong", "", formaterPrix(commande.finalPrice)), lien);
 
         item.append(gauche, droite);
         ul.append(item);
@@ -221,10 +252,23 @@ for (const bouton of onglets) {
 
 /* ---------- Chargement ---------- */
 
+// Le suivi (heure demandée, arrivée estimée) n'est chargé que pour les commandes pas encore terminées.
+async function ajouterSuivi(commande) {
+    if (estTerminee(commande)) {
+        return commande;
+    }
+    try {
+        return { ...commande, livraison: await suivreLivraison(commande.orderId) };
+    } catch {
+        return commande;
+    }
+}
+
 async function chargerCommandes() {
     panneau.setAttribute("aria-busy", "true");
     try {
-        commandes = await listerCommandes();
+        const liste = await listerCommandes(lire(CLES.utilisateur)?.id);
+        commandes = await Promise.all(liste.map(ajouterSuivi));
         afficherPanneau();
     } catch (erreur) {
         const bloc = element("div", "carte commandes__vide");

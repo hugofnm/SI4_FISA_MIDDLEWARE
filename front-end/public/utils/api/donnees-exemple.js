@@ -68,96 +68,122 @@ export const GAMMES_DE_PRIX = {
     HIGH: "€€€"
 };
 
-// Commandes de l'utilisateur, au même format que la commande écrite par la page Devis (CLES.commandeEnCours).
-// Les dates sont calculées à partir de maintenant pour que « en cours » et « demain » restent vrais.
-const MINUTE = 60 * 1000;
+// Commandes de l'utilisateur, au format de l'API COO (OrderSummary et DeliveryTrackingDto).
+// Les dates sont des LocalDateTime Java (sans fuseau) calculées à partir de maintenant
+// pour que « en cours » et « demain » restent vrais.
+function dateLocale(date) {
+    const deux = nombre => String(nombre).padStart(2, "0");
+    return `${date.getFullYear()}-${deux(date.getMonth() + 1)}-${deux(date.getDate())}`
+        + `T${deux(date.getHours())}:${deux(date.getMinutes())}:00`;
+}
 
 function dansMinutes(minutes) {
-    return new Date(Date.now() + minutes * MINUTE).toISOString();
+    return dateLocale(new Date(Date.now() + minutes * 60 * 1000));
 }
 
 function demainA(heures, minutes) {
     const date = new Date();
     date.setDate(date.getDate() + 1);
     date.setHours(heures, minutes, 0, 0);
-    return date.toISOString();
+    return dateLocale(date);
 }
 
-function commande(champs) {
-    const sousTotal = champs.lignes.reduce((total, ligne) => total + ligne.unitPrice * ligne.quantity, 0);
-    return { ...champs, sousTotal, total: sousTotal + champs.fraisLivraison };
+function resume(champs) {
+    const basePrice = champs.lines.reduce((total, ligne) => total + ligne.unitPrice * ligne.quantity, 0);
+    const discountAmount = champs.discountAmount ?? 0;
+    return {
+        failureCause: null,
+        paymentStatus: "SUCCESSFUL",
+        ...champs,
+        basePrice,
+        discountAmount,
+        finalPrice: basePrice - discountAmount
+    };
 }
 
-export const COMMANDES = [
-    commande({
-        id: "2841",
-        numero: "2841",
-        restaurantId: "la-tavola",
-        restaurantNom: "La Tavola",
-        lignes: [
-            { dishId: "rigatoni-truffe", name: "Rigatoni à la truffe", unitPrice: 16.9, quantity: 1 },
-            { dishId: "margherita-bufala", name: "Margherita di bufala", unitPrice: 14.5, quantity: 1 }
+// GET /api/users/{userId}/orders : commandes payées, de la plus récente à la plus ancienne.
+export const COMMANDES_UTILISATEUR = [
+    resume({
+        orderId: "3f2b8c1e-5d47-4a9e-9c21-7b6e0d4a2841",
+        orderDate: dansMinutes(-15),
+        restaurantName: "La Tavola",
+        lines: [
+            { dishName: "Rigatoni à la truffe", unitPrice: 16.9, quantity: 1 },
+            { dishName: "Margherita di bufala", unitPrice: 14.5, quantity: 1 }
         ],
-        fraisLivraison: 1.5,
-        adresse: "12 rue des Écoles, 69000 Lyon",
-        creneau: { type: "des-que-possible", libelle: "Dès que possible" },
-        statut: "en-livraison",
-        arriveeEstimee: dansMinutes(25),
-        creeLe: dansMinutes(-15)
+        orderStatus: "REGISTERED",
+        deliveryStatus: "IN_TRANSIT"
     }),
-    commande({
-        id: "2842",
-        numero: "2842",
-        restaurantId: "sora-sushi",
-        restaurantNom: "Sora Sushi",
-        lignes: [
-            { dishId: "plateau-sora", name: "Plateau Sora", unitPrice: 22.5, quantity: 1 },
-            { dishId: "soupe-miso", name: "Soupe miso", unitPrice: 4.2, quantity: 2 }
+    resume({
+        orderId: "a91d4e07-2c6b-4f18-8e3a-c5f9b2d12842",
+        orderDate: dansMinutes(-120),
+        restaurantName: "Sora Sushi",
+        lines: [
+            { dishName: "Plateau Sora", unitPrice: 22.5, quantity: 1 },
+            { dishName: "Soupe miso", unitPrice: 4.2, quantity: 2 }
         ],
-        fraisLivraison: 1.9,
-        adresse: "12 rue des Écoles, 69000 Lyon",
-        creneau: { type: "programme", debut: demainA(12, 30), fin: demainA(13, 0), libelle: "Demain" },
-        statut: "programmee",
-        creeLe: dansMinutes(-120)
+        orderStatus: "REGISTERED",
+        deliveryStatus: "REQUESTED"
     }),
-    commande({
-        id: "2835",
-        numero: "2835",
-        restaurantId: "sora-sushi",
-        restaurantNom: "Sora Sushi",
-        lignes: [
-            { dishId: "plateau-sora", name: "Plateau Sora", unitPrice: 22.5, quantity: 1 },
-            { dishId: "soupe-miso", name: "Soupe miso", unitPrice: 4.2, quantity: 1 }
+    resume({
+        orderId: "c4e7a2b9-81f3-4d6c-a0b5-2e9d7f3c2835",
+        orderDate: "2026-11-08T19:12:00",
+        restaurantName: "Sora Sushi",
+        lines: [
+            { dishName: "Plateau Sora", unitPrice: 22.5, quantity: 1 },
+            { dishName: "Soupe miso", unitPrice: 4.2, quantity: 1 }
         ],
-        fraisLivraison: 1.9,
-        adresse: "12 rue des Écoles, 69000 Lyon",
-        creneau: { type: "des-que-possible", libelle: "Dès que possible" },
-        statut: "livree",
-        creeLe: "2026-11-08T19:12:00+01:00"
+        orderStatus: "DONE",
+        deliveryStatus: "DELIVERED"
     }),
-    commande({
-        id: "2829",
-        numero: "2829",
-        restaurantId: "atelier-burger",
-        restaurantNom: "Atelier Burger",
-        lignes: [
-            { dishId: "burger-classique", name: "Burger classique", unitPrice: 13.9, quantity: 1 },
-            { dishId: "frites", name: "Frites fraîches", unitPrice: 4.5, quantity: 2 }
+    resume({
+        orderId: "5b0f9d63-e2a4-4c7b-b8f1-6a3c9e4d2829",
+        orderDate: "2026-11-02T12:40:00",
+        restaurantName: "Atelier Burger",
+        lines: [
+            { dishName: "Burger classique", unitPrice: 13.9, quantity: 1 },
+            { dishName: "Frites fraîches", unitPrice: 4.5, quantity: 2 }
         ],
-        fraisLivraison: 2,
-        adresse: "12 rue des Écoles, 69000 Lyon",
-        creneau: { type: "des-que-possible", libelle: "Dès que possible" },
-        statut: "livree",
-        creeLe: "2026-11-02T12:40:00+01:00"
+        discountAmount: 2,
+        orderStatus: "DONE",
+        deliveryStatus: "DELIVERED"
     })
 ];
 
-export const STATUTS_COMMANDE = {
-    "en-attente": "Recherche d'un livreur",
-    "en-livraison": "En livraison",
-    programmee: "Programmée",
-    livree: "Livrée",
-    annulee: "Annulée"
+// GET /api/orders/{orderId}/delivery : suivi de la livraison d'une commande.
+export const LIVRAISONS = {
+    "3f2b8c1e-5d47-4a9e-9c21-7b6e0d4a2841": {
+        orderId: "3f2b8c1e-5d47-4a9e-9c21-7b6e0d4a2841",
+        status: "IN_TRANSIT",
+        deliveryReference: "LIV-2841",
+        requestedDeliveryTime: dansMinutes(25),
+        estimatedArrivalTime: dansMinutes(22),
+        failureCause: null
+    },
+    "a91d4e07-2c6b-4f18-8e3a-c5f9b2d12842": {
+        orderId: "a91d4e07-2c6b-4f18-8e3a-c5f9b2d12842",
+        status: "REQUESTED",
+        deliveryReference: "LIV-2842",
+        requestedDeliveryTime: demainA(12, 30),
+        estimatedArrivalTime: null,
+        failureCause: null
+    }
+};
+
+// Libellés des statuts de livraison de l'API COO (DeliveryStatus).
+export const STATUTS_LIVRAISON = {
+    REQUESTED: "Livraison demandée",
+    ACCEPTED: "Recherche d'un livreur",
+    REJECTED: "Livraison refusée",
+    ASSIGNED: "Livreur en route",
+    AT_PICKUP: "Au restaurant",
+    PICKED_UP: "En livraison",
+    IN_TRANSIT: "En livraison",
+    ARRIVED: "Livreur arrivé",
+    DELIVERED: "Livrée",
+    FAILED: "Échec de livraison",
+    CANCELLED: "Annulée",
+    CLOSED: "Terminée"
 };
 
 // Profil de l'utilisateur connecté. L'identité viendra de la passerelle de sécurité (type Keycloak) :
