@@ -67,3 +67,95 @@ export const GAMMES_DE_PRIX = {
     MEDIUM: "€€",
     HIGH: "€€€"
 };
+
+// Commandes de l'utilisateur, au même format que la commande écrite par la page Devis (CLES.commandeEnCours).
+// Les dates sont calculées à partir de maintenant pour que « en cours » et « demain » restent vrais.
+const MINUTE = 60 * 1000;
+
+function dansMinutes(minutes) {
+    return new Date(Date.now() + minutes * MINUTE).toISOString();
+}
+
+function demainA(heures, minutes) {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
+    date.setHours(heures, minutes, 0, 0);
+    return date.toISOString();
+}
+
+function commande(champs) {
+    const sousTotal = champs.lignes.reduce((total, ligne) => total + ligne.unitPrice * ligne.quantity, 0);
+    return { ...champs, sousTotal, total: sousTotal + champs.fraisLivraison };
+}
+
+export const COMMANDES = [
+    commande({
+        id: "2841",
+        numero: "2841",
+        restaurantId: "la-tavola",
+        restaurantNom: "La Tavola",
+        lignes: [
+            { dishId: "rigatoni-truffe", name: "Rigatoni à la truffe", unitPrice: 16.9, quantity: 1 },
+            { dishId: "margherita-bufala", name: "Margherita di bufala", unitPrice: 14.5, quantity: 1 }
+        ],
+        fraisLivraison: 1.5,
+        adresse: "12 rue des Écoles, 69000 Lyon",
+        creneau: { type: "des-que-possible", libelle: "Dès que possible" },
+        statut: "en-livraison",
+        arriveeEstimee: dansMinutes(25),
+        creeLe: dansMinutes(-15)
+    }),
+    commande({
+        id: "2842",
+        numero: "2842",
+        restaurantId: "sora-sushi",
+        restaurantNom: "Sora Sushi",
+        lignes: [
+            { dishId: "plateau-sora", name: "Plateau Sora", unitPrice: 22.5, quantity: 1 },
+            { dishId: "soupe-miso", name: "Soupe miso", unitPrice: 4.2, quantity: 2 }
+        ],
+        fraisLivraison: 1.9,
+        adresse: "12 rue des Écoles, 69000 Lyon",
+        creneau: { type: "programme", debut: demainA(12, 30), fin: demainA(13, 0), libelle: "Demain" },
+        statut: "programmee",
+        creeLe: dansMinutes(-120)
+    }),
+    commande({
+        id: "2835",
+        numero: "2835",
+        restaurantId: "sora-sushi",
+        restaurantNom: "Sora Sushi",
+        lignes: [
+            { dishId: "plateau-sora", name: "Plateau Sora", unitPrice: 22.5, quantity: 1 },
+            { dishId: "soupe-miso", name: "Soupe miso", unitPrice: 4.2, quantity: 1 }
+        ],
+        fraisLivraison: 1.9,
+        adresse: "12 rue des Écoles, 69000 Lyon",
+        creneau: { type: "des-que-possible", libelle: "Dès que possible" },
+        statut: "livree",
+        creeLe: "2026-11-08T19:12:00+01:00"
+    }),
+    commande({
+        id: "2829",
+        numero: "2829",
+        restaurantId: "atelier-burger",
+        restaurantNom: "Atelier Burger",
+        lignes: [
+            { dishId: "burger-classique", name: "Burger classique", unitPrice: 13.9, quantity: 1 },
+            { dishId: "frites", name: "Frites fraîches", unitPrice: 4.5, quantity: 2 }
+        ],
+        fraisLivraison: 2,
+        adresse: "12 rue des Écoles, 69000 Lyon",
+        creneau: { type: "des-que-possible", libelle: "Dès que possible" },
+        statut: "livree",
+        creeLe: "2026-11-02T12:40:00+01:00"
+    })
+];
+
+export const STATUTS_COMMANDE = {
+    "en-attente": "Recherche d'un livreur",
+    "en-livraison": "En livraison",
+    programmee: "Programmée",
+    livree: "Livrée",
+    annulee: "Annulée"
+};
