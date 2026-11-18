@@ -69,12 +69,15 @@ aide() {
 Usage : ./gateway/launch.sh <commande>
 
 Commandes :
-  start [--logs]     lance Docker (ActiveMQ, PostgreSQL, Keycloak) et tous les services
+  start [--logs|--trace]
+                     lance Docker (ActiveMQ, PostgreSQL, Keycloak) et tous les services
                      (PS7, COO, front, passerelle) en arrière-plan
   stop               arrête les services et les conteneurs Docker
-  restart [--logs]   stop puis start
+  restart [--logs|--trace]
+                     stop puis start
   logs [service...]  affiche les journaux en couleur (Ctrl+C pour quitter)
                      services : $SERVICES (tous par défaut)
+  logs --trace       suit chaque appel : page du front -> passerelle -> COO / PS7 / Keycloak
   status             montre ce qui tourne
   help               cette aide
 
@@ -88,6 +91,7 @@ Exemples :
   ./gateway/launch.sh start --logs
   PASSERELLE_PORT=8090 ./gateway/launch.sh restart
   ./gateway/launch.sh logs passerelle coo
+  ./gateway/launch.sh logs --trace
 
 Les mots de passe (admin Keycloak, comptes de test alice, bob, chloe, resto, admin-campus, leo, ines)
 sont dans gateway/.env, créé au premier start.
@@ -96,7 +100,33 @@ EOF
 
 # ---------- logs ----------
 
+# une ligne par appel d'API, écrite par la passerelle (Gateway/Trace.cs)
+trace() {
+    touch "$LOGS/passerelle.log"
+    info "Trace des appels (Ctrl+C pour quitter)"
+    tail -n 200 -F "$LOGS/passerelle.log" 2>/dev/null | awk '
+        BEGIN { e = sprintf("%c", 27); r = e "[0m"; gris = e "[2m" }
+        function teinte(nom, code) { gsub(nom " \\(", e "[1;" code "m" nom r " (") }
+        /^ *TRACE / {
+            sub(/^ *TRACE /, "")
+            teinte("front", 35); teinte("passerelle", 32)
+            sub(/^navigateur/, e "[1;35mnavigateur" r)
+            teinte("coo", 33); teinte("ps7", 36); teinte("keycloak", 34)
+            gsub(/ -> /, gris " -> " r)
+            if (match($0, /=> [0-9]+/)) {
+                statut = substr($0, RSTART + 3, RLENGTH - 3)
+                c = statut + 0 >= 400 ? "31" : "32"
+                $0 = substr($0, 1, RSTART - 1) gris "=>" r " " e "[" c "m" statut r substr($0, RSTART + RLENGTH)
+            }
+            print; fflush()
+        }'
+}
+
 logs() {
+    if [ "${1:-}" = "--trace" ]; then
+        trace
+        return
+    fi
     local choix=${*:-$SERVICES} nom c
     local pids=""
     trap 'kill $pids 2>/dev/null; exit 0' INT TERM
@@ -110,8 +140,12 @@ logs() {
                 ;;
             ps7 | coo | front | passerelle)
                 touch "$LOGS/$nom.log"
+                # les lignes de trace ont leur propre vue (logs --trace)
                 tail -n 20 -F "$LOGS/$nom.log" 2>/dev/null \
-                    | awk -v p="$(printf '\033[%sm%-10s\033[0m| ' "$c" "$nom")" '{ print p $0; fflush() }' &
+                    | awk -v p="$(printf '\033[%sm%-10s\033[0m| ' "$c" "$nom")" '
+                        /Gateway\.Trace\[/ { sauter = 1; next }
+                        sauter && /^ *TRACE / { sauter = 0; next }
+                        { sauter = 0; print p $0; fflush() }' &
                 ;;
             *) erreur "service inconnu : $nom (choix : $SERVICES)" ;;
         esac
@@ -350,18 +384,25 @@ EOF
 
 # ---------- main ----------
 
+suite_start() {
+    case $1 in
+        --logs) logs ;;
+        --trace) logs --trace ;;
+    esac
+}
+
 commande=${1:-help}
 [ $# -gt 0 ] && shift
 case "$commande" in
     start)
         start
-        if [ "${1:-}" = "--logs" ]; then logs; fi
+        suite_start "${1:-}"
         ;;
     stop) stop ;;
     restart)
         stop
         start
-        if [ "${1:-}" = "--logs" ]; then logs; fi
+        suite_start "${1:-}"
         ;;
     logs) logs "$@" ;;
     status) status ;;

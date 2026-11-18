@@ -1,5 +1,4 @@
-# tout ce qui tourne à côté des services : le broker ActiveMQ et la base PostgreSQL
-# depuis le dossier Polyveroo : docker compose up -d   (docker compose down pour arrêter)
+# broker ActiveMQ et base PostgreSQL
 services:
   activemq:
     build: ./docker/activemq
@@ -14,11 +13,8 @@ services:
     environment:
       POSTGRES_USER: polyveroo
       POSTGRES_DB: polyveroo
-      # pas de mot de passe à mettre dans le repo : la base n'écoute que sur la machine (127.0.0.1)
-      # si on ouvre le port sur le réseau il faut repasser par POSTGRES_PASSWORD
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      # POLYVEROO_DB_PORT si 5432 est déjà pris (base du COO)
       - "127.0.0.1:${POLYVEROO_DB_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
