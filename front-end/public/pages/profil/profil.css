@@ -36,27 +36,6 @@
     font-weight: var(--graisse-moyenne);
 }
 
-.profil__preferences {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--espace-s);
-}
-
-.profil__lien {
-    padding: 0;
-    background: none;
-    border: 0;
-    color: var(--couleur-vert);
-    font-size: var(--taille-sur-titre);
-    font-weight: var(--graisse-forte);
-    text-underline-offset: 0.2em;
-}
-
-.profil__lien:hover {
-    color: var(--couleur-vert-survol);
-    text-decoration: underline;
-}
-
 .profil__action {
     margin-top: var(--espace-m);
 }

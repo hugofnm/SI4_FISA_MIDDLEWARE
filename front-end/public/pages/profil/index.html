@@ -39,38 +39,31 @@
                         <dd class="profil__valeur" id="profil-nom"></dd>
                     </div>
                     <div class="profil__ligne">
+                        <dt class="profil__libelle">Nom d'utilisateur</dt>
+                        <dd class="profil__valeur" id="profil-utilisateur"></dd>
+                    </div>
+                    <div class="profil__ligne">
                         <dt class="profil__libelle">Adresse e-mail</dt>
                         <dd class="profil__valeur" id="profil-email"></dd>
                     </div>
                     <div class="profil__ligne">
-                        <dt class="profil__libelle">Téléphone</dt>
-                        <dd class="profil__valeur" id="profil-telephone"></dd>
+                        <dt class="profil__libelle">Statut sur le campus</dt>
+                        <dd class="profil__valeur" id="profil-statut"></dd>
                     </div>
                 </dl>
-                <button class="bouton bouton--secondaire bouton--large profil__action" type="button" data-indisponible>Modifier mes informations</button>
+                <a class="bouton bouton--secondaire bouton--large profil__action" href="/auth/compte">Modifier mes informations</a>
             </section>
 
             <section class="carte profil__carte" aria-labelledby="titre-livraison">
-                <h2 class="carte__titre profil__titre" id="titre-livraison">Livraison et préférences</h2>
-                <dl class="profil__liste">
-                    <div class="profil__ligne">
-                        <dt class="profil__libelle">Adresse enregistrée</dt>
-                        <dd class="profil__valeur" id="profil-adresse"></dd>
-                    </div>
-                    <div class="profil__ligne">
-                        <dt class="profil__libelle">Préférences alimentaires</dt>
-                        <dd class="profil__valeur">
-                            <ul class="profil__preferences" id="profil-preferences"></ul>
-                        </dd>
-                    </div>
-                    <div class="profil__ligne">
-                        <dt class="visuellement-cache">Gestion</dt>
-                        <dd>
-                            <button class="profil__lien" type="button" data-indisponible>Gérer mes adresses et préférences <span aria-hidden="true">→</span></button>
-                        </dd>
-                    </div>
-                </dl>
-                <button class="bouton bouton--secondaire bouton--large profil__action" type="button" data-indisponible>Se déconnecter</button>
+                <h2 class="carte__titre profil__titre" id="titre-livraison">Livraison</h2>
+                <div class="champ">
+                    <label class="champ__libelle" for="profil-lieu">Lieu de livraison habituel</label>
+                    <select class="champ__saisie" id="profil-lieu"></select>
+                    <p class="champ__aide">Proposé en premier lors de vos prochains devis.</p>
+                </div>
+                <form method="post" action="/auth/logout">
+                    <button class="bouton bouton--secondaire bouton--large profil__action" type="submit">Se déconnecter</button>
+                </form>
             </section>
         </div>
 

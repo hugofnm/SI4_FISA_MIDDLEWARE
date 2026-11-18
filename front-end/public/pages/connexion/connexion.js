@@ -1,16 +1,17 @@
-import { NOM_COMPTE_TEST } from "/pages/connexion/compte-test.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { trouverUtilisateur } from "/utils/api/utilisateurs.js";
+import { lireCompteSiConnecte } from "/utils/api/compte.js";
 import { PAGES } from "/utils/site.js";
-import { CLES, ecrire, lire, supprimer } from "/utils/stockage.js";
 
+const chargement = document.getElementById("connexion-chargement");
 const zoneDeconnecte = document.getElementById("zone-deconnecte");
 const zoneConnecte = document.getElementById("zone-connecte");
-const boutonConnexion = document.getElementById("bouton-connexion");
 const erreurConnexion = document.getElementById("erreur-connexion");
-const message = document.getElementById("message-connexion");
 
-document.getElementById("nom-compte-test").textContent = NOM_COMPTE_TEST;
+// renvoyés par la passerelle quand la connexion Keycloak n'a pas abouti
+const ERREURS = {
+    connexion: "La connexion a été annulée ou refusée. Réessayez.",
+    keycloak: "Le service de connexion est indisponible pour le moment. Réessayez dans quelques instants."
+};
 
 // Page demandée avant la connexion (?retour=/pages/profil/), limitée à notre site.
 function adresseDeRetour() {
@@ -32,45 +33,30 @@ function afficherErreur(texte) {
     erreurConnexion.hidden = !texte;
 }
 
-function afficherEtat() {
-    const utilisateur = lire(CLES.utilisateur);
-    zoneDeconnecte.hidden = Boolean(utilisateur);
-    zoneConnecte.hidden = !utilisateur;
-    if (utilisateur) {
-        document.getElementById("nom-utilisateur").textContent = utilisateur.username ?? "utilisateur";
-        document.getElementById("lien-continuer").href = adresseDeRetour();
-    }
-}
+async function afficherEtat() {
+    const retour = encodeURIComponent(adresseDeRetour());
+    document.getElementById("lien-connexion").href = `/auth/login?returnUrl=${retour}`;
+    document.getElementById("lien-inscription").href = `/auth/register?returnUrl=${retour}`;
+    document.getElementById("lien-continuer").href = adresseDeRetour();
 
-boutonConnexion.addEventListener("click", async () => {
-    afficherErreur("");
-    boutonConnexion.disabled = true;
-    boutonConnexion.textContent = "Connexion…";
-    let connecte = false;
+    let compte = null;
     try {
-        // On garde ce que COO renvoie : { id, username, campusStatus }
-        const utilisateur = await trouverUtilisateur(NOM_COMPTE_TEST);
-        if (!ecrire(CLES.utilisateur, utilisateur)) {
-            afficherErreur("Impossible d'enregistrer la connexion sur cet appareil.");
-            return;
-        }
-        connecte = true;
-        location.assign(adresseDeRetour());
+        compte = await lireCompteSiConnecte();
     } catch (erreur) {
         afficherErreur(erreur instanceof ErreurApi ? erreur.message : "Une erreur inattendue est survenue.");
-    } finally {
-        if (!connecte) {
-            boutonConnexion.disabled = false;
-            boutonConnexion.textContent = "Se connecter";
+    }
+
+    chargement.hidden = true;
+    zoneDeconnecte.hidden = Boolean(compte);
+    zoneConnecte.hidden = !compte;
+    if (compte) {
+        document.getElementById("nom-utilisateur").textContent = compte.name || compte.username;
+    } else {
+        const erreur = new URLSearchParams(location.search).get("erreur");
+        if (ERREURS[erreur]) {
+            afficherErreur(ERREURS[erreur]);
         }
     }
-});
-
-document.getElementById("bouton-deconnexion").addEventListener("click", () => {
-    supprimer(CLES.utilisateur);
-    afficherEtat();
-    message.textContent = "Vous êtes déconnecté.";
-    boutonConnexion.focus();
-});
+}
 
 afficherEtat();
