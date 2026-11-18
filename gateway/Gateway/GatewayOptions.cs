@@ -8,7 +8,22 @@ public class GatewayOptions
 
     public string FrontUrl { get; set; } = "";
     public string CooUrl { get; set; } = "";
-    public string Ps7Url { get; set; } = "";
+
+    // une adresse par service SOAP de Polyveroo, même nommage que dans les appsettings des services
+    public string QuoteServiceUrl { get; set; } = "";
+    public string JobServiceUrl { get; set; } = "";
+    public string DriverServiceUrl { get; set; } = "";
+    public string TrackingServiceUrl { get; set; } = "";
+
+    public OidcOptions Oidc { get; set; } = new();
+}
+
+public class OidcOptions
+{
+    public string Authority { get; set; } = "";
+    public string ClientId { get; set; } = "";
+    // dans les user-secrets : dotnet user-secrets set "Gateway:Oidc:ClientSecret" "..." --project gateway/Gateway
+    public string ClientSecret { get; set; } = "";
 }
 
 public class GatewayOptionsValidator : IValidateOptions<GatewayOptions>
@@ -18,7 +33,19 @@ public class GatewayOptionsValidator : IValidateOptions<GatewayOptions>
         var errors = new List<string>();
         Check(errors, nameof(options.FrontUrl), options.FrontUrl);
         Check(errors, nameof(options.CooUrl), options.CooUrl);
-        Check(errors, nameof(options.Ps7Url), options.Ps7Url);
+        Check(errors, nameof(options.QuoteServiceUrl), options.QuoteServiceUrl);
+        Check(errors, nameof(options.JobServiceUrl), options.JobServiceUrl);
+        Check(errors, nameof(options.DriverServiceUrl), options.DriverServiceUrl);
+        Check(errors, nameof(options.TrackingServiceUrl), options.TrackingServiceUrl);
+
+        var oidc = options.Oidc ?? new OidcOptions();
+        Check(errors, "Oidc:Authority", oidc.Authority);
+        if (string.IsNullOrWhiteSpace(oidc.ClientId))
+            errors.Add($"{GatewayOptions.Section}:Oidc:ClientId est obligatoire (client Keycloak de la passerelle).");
+        if (string.IsNullOrWhiteSpace(oidc.ClientSecret))
+            errors.Add($"{GatewayOptions.Section}:Oidc:ClientSecret manque : "
+                       + "dotnet user-secrets set \"Gateway:Oidc:ClientSecret\" \"<secret du client Keycloak>\" --project gateway/Gateway");
+
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 

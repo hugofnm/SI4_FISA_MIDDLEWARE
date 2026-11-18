@@ -93,45 +93,8 @@
     flex-shrink: 0;
 }
 
-.panier-creneaux {
-    display: grid;
-    gap: var(--espace-s);
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.panier-creneau {
-    display: flex;
-    align-items: center;
-    gap: var(--espace-m);
-    padding: var(--espace-m);
-    border: 1px solid var(--couleur-bordure);
-    border-radius: var(--arrondi-bouton);
-    cursor: pointer;
-}
-
-.panier-creneau:has(input:checked) {
-    border-color: var(--couleur-vert);
-    background: var(--couleur-vert-clair);
-}
-
-.panier-creneau input {
-    accent-color: var(--couleur-vert);
-}
-
-.panier-creneau span {
-    display: grid;
-}
-
-.panier-creneau small,
-.panier-creneaux__aide,
 .panier-recapitulatif__aide {
     font-size: var(--taille-menu);
-}
-
-.panier-creneau small {
-    color: var(--couleur-texte-discret);
 }
 
 .panier-recapitulatif {

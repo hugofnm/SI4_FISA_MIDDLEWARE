@@ -19,16 +19,21 @@
                 <p class="texte-discret">Connectez-vous pour retrouver vos commandes.</p>
             </div>
 
-            <div class="connexion__deconnecte" id="zone-deconnecte">
-                <button class="bouton bouton--principal bouton--large" id="bouton-connexion" type="button">Se connecter</button>
+            <p class="carte connexion__note" id="connexion-chargement" role="status">Vérification de votre session…</p>
+
+            <div class="connexion__deconnecte" id="zone-deconnecte" hidden>
+                <a class="bouton bouton--principal bouton--large" id="lien-connexion" href="/auth/login">Se connecter</a>
+                <a class="bouton bouton--secondaire bouton--large" id="lien-inscription" href="/auth/register">Créer un compte</a>
                 <p class="champ__erreur" id="erreur-connexion" role="alert" hidden></p>
-                <p class="connexion__note">Version de test : vous serez connecté avec le compte <strong id="nom-compte-test"></strong>.</p>
+                <p class="connexion__note">La connexion se fait sur la page sécurisée de PolyMiam (Keycloak), puis vous revenez ici.</p>
             </div>
 
             <div class="carte carte--verte connexion__connecte" id="zone-connecte" hidden>
                 <p>Vous êtes connecté en tant que <strong id="nom-utilisateur"></strong>.</p>
                 <a class="bouton bouton--principal bouton--large" id="lien-continuer">Voir mes commandes</a>
-                <button class="bouton bouton--secondaire bouton--large" id="bouton-deconnexion" type="button">Se déconnecter</button>
+                <form method="post" action="/auth/logout">
+                    <button class="bouton bouton--secondaire bouton--large" type="submit">Se déconnecter</button>
+                </form>
             </div>
 
             <p class="visuellement-cache" id="message-connexion" role="status"></p>

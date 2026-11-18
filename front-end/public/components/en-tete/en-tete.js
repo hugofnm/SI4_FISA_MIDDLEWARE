@@ -1,5 +1,6 @@
-import { ADRESSE_PAR_DEFAUT, NOM_SITE, PAGES } from "../../utils/site.js";
-import { CLES, EVENEMENT_PANIER, lire, nombreArticles } from "../../utils/stockage.js";
+import { lieuParId } from "../../utils/lieux.js";
+import { NOM_SITE, PAGES } from "../../utils/site.js";
+import { CLES, EVENEMENT_LIEU, EVENEMENT_PANIER, lire, nombreArticles } from "../../utils/stockage.js";
 
 const LIENS = [
     { cle: "decouvrir", libelle: "Découvrir", href: PAGES.accueil },
@@ -42,8 +43,11 @@ class EnTete extends HTMLElement {
         logo.href = PAGES.accueil;
         logo.textContent = NOM_SITE;
 
-        const utilisateur = lire(CLES.utilisateur);
-        this.querySelector(".en-tete__adresse-texte").textContent = utilisateur?.adresse ?? ADRESSE_PAR_DEFAUT;
+        this.majLieu = () => {
+            this.querySelector(".en-tete__adresse-texte").textContent = lieuParId(lire(CLES.lieu)).titre;
+        };
+        window.addEventListener(EVENEMENT_LIEU, this.majLieu);
+        this.majLieu();
 
         if (this.hasAttribute("recherche")) {
             const formulaire = this.querySelector(".en-tete__recherche");
@@ -75,6 +79,7 @@ class EnTete extends HTMLElement {
 
     disconnectedCallback() {
         window.removeEventListener(EVENEMENT_PANIER, this.majCompteur);
+        window.removeEventListener(EVENEMENT_LIEU, this.majLieu);
     }
 
     mettreAJourPanier() {
