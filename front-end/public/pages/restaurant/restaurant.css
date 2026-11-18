@@ -1,0 +1,423 @@
+.restaurant {
+    padding-top: var(--espace-l);
+}
+
+/* .bouton, .puces... ont un display qui l'emporte sur l'attribut hidden. */
+.restaurant [hidden] {
+    display: none;
+}
+
+/* Bandeau du restaurant */
+
+.bandeau-restaurant {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--espace-xl);
+    min-height: 256px;
+    padding: var(--espace-l) 26px var(--espace-xl);
+    overflow: hidden;
+    background: var(--couleur-sombre);
+    border-radius: var(--arrondi-carte);
+    color: var(--couleur-sur-sombre);
+}
+
+.bandeau-restaurant__photo {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Voile sur la photo pour que le texte blanc reste lisible. */
+.bandeau-restaurant--photo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to top, var(--couleur-sombre), var(--couleur-voile));
+}
+
+.bandeau-restaurant__retour {
+    align-self: flex-start;
+    color: var(--couleur-sur-sombre);
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+    text-decoration: none;
+}
+
+.bandeau-restaurant__retour:hover {
+    color: var(--couleur-sur-sombre);
+    text-decoration: underline;
+}
+
+.bandeau-restaurant__nom {
+    font-size: var(--taille-titre-page);
+}
+
+.bandeau-restaurant__infos {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: var(--espace-s);
+}
+
+/* Séparateur après chaque info : sur mobile, la ligne coupée ne commence pas par « · ». */
+.bandeau-restaurant__infos > li:not(:last-child)::after {
+    content: "·";
+    content: "·" / "";
+    margin-inline: var(--espace-s);
+}
+
+/* Carte du restaurant + panier */
+
+/* Proportions de la maquette : 782 px pour la carte et 500 px pour le panier en 1440 px. */
+.restaurant__corps {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 7fr);
+    gap: 32px;
+    align-items: start;
+    margin-top: var(--espace-xl);
+}
+
+.menu-restaurant__titre {
+    margin-bottom: 18px;
+}
+
+.menu-restaurant__filtres {
+    margin-bottom: 18px;
+}
+
+.menu-restaurant__message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--espace-m);
+}
+
+.liste-plats {
+    display: grid;
+    gap: 16px;
+}
+
+/* Carte d'un plat : le nom ouvre le détail, le bouton + ajoute directement. */
+
+.carte-plat {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espace-l);
+    transition: border-color var(--duree-transition);
+}
+
+.carte-plat:hover {
+    border-color: var(--couleur-texte-discret);
+}
+
+.carte-plat:has(.carte-plat__details:focus-visible) {
+    outline: 3px solid var(--couleur-focus);
+    outline-offset: 2px;
+}
+
+.carte-plat__texte {
+    min-width: 0;
+}
+
+.carte-plat__nom {
+    font-size: var(--taille-titre-petit);
+}
+
+.carte-plat__details {
+    padding: 0;
+    background: none;
+    border: 0;
+    text-align: left;
+    font-weight: inherit;
+}
+
+.carte-plat__details:focus-visible {
+    outline: none;
+}
+
+/* Toute la carte est cliquable : le bouton du nom s'étend sur la carte entière. */
+.carte-plat__details::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--arrondi-carte);
+}
+
+.carte-plat__description {
+    margin-top: var(--espace-s);
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-menu);
+}
+
+.carte-plat__prix {
+    margin-top: var(--espace-s);
+    font-weight: var(--graisse-forte);
+}
+
+.carte-plat__ajouter {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    width: var(--hauteur-puce);
+    height: var(--hauteur-puce);
+    padding: 0;
+    background: var(--couleur-neutre-clair);
+    border: 0;
+    border-radius: var(--arrondi-plein);
+    font-size: var(--taille-titre-petit);
+    line-height: 1;
+    transition: background-color var(--duree-transition);
+}
+
+.carte-plat__ajouter:hover {
+    background: var(--couleur-bordure);
+}
+
+/* Panier contextuel */
+
+.panier-restaurant {
+    position: sticky;
+    top: var(--espace-l);
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-l);
+}
+
+.panier-restaurant__contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-l);
+}
+
+.panier-restaurant__contenu > .carte__separateur {
+    margin: 0;
+}
+
+.panier-restaurant__restaurant {
+    margin-top: var(--espace-m);
+}
+
+.panier-restaurant__lignes {
+    display: grid;
+    gap: var(--espace-s);
+}
+
+.panier-restaurant__article {
+    min-width: 0;
+    font-weight: var(--graisse-forte);
+}
+
+.panier-restaurant__prix {
+    flex-shrink: 0;
+    font-weight: var(--graisse-forte);
+}
+
+.panier-restaurant__avertissement {
+    padding: var(--espace-m);
+    background: var(--couleur-neutre-clair);
+    border-radius: var(--arrondi-bouton);
+    font-size: var(--taille-menu);
+}
+
+.panier-restaurant__bouton {
+    margin-top: var(--espace-xl);
+}
+
+/* Modale d'un plat (écran 03) */
+
+.modale-plat {
+    width: min(100% - 2 * var(--marge-cote), 700px);
+}
+
+.modale-plat__contenu {
+    gap: var(--espace-s);
+}
+
+.modale-plat__entete {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--espace-m);
+}
+
+.modale-plat__fermer {
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    width: var(--hauteur-puce);
+    height: var(--hauteur-puce);
+    margin: calc(-1 * var(--espace-s)) calc(-1 * var(--espace-s)) 0 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--arrondi-plein);
+    font-size: var(--taille-titre-petit);
+    font-weight: var(--graisse-forte);
+    line-height: 1;
+}
+
+.modale-plat__fermer:hover {
+    background: var(--couleur-neutre-clair);
+}
+
+.modale-plat__prix {
+    font-size: var(--taille-titre-petit);
+    font-weight: var(--graisse-forte);
+}
+
+.modale-plat__description {
+    margin-top: var(--espace-s);
+}
+
+.modale-plat__personnaliser > .carte__separateur {
+    margin-block: var(--espace-l);
+}
+
+.modale-plat__supplements {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.modale-plat__legende {
+    padding: 0;
+    font-size: var(--taille-titre-petit);
+    font-weight: var(--graisse-forte);
+}
+
+.modale-plat__aide {
+    margin-top: var(--espace-xs);
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-menu);
+}
+
+.modale-plat__options {
+    display: grid;
+    gap: var(--espace-s);
+    margin-top: var(--espace-m);
+}
+
+.option-plat {
+    display: flex;
+    align-items: center;
+    gap: var(--espace-m);
+    min-height: var(--hauteur-bouton);
+    padding: 0 var(--espace-m);
+    background: var(--couleur-champ);
+    border: 1px solid transparent;
+    border-radius: var(--arrondi-carte);
+    font-weight: var(--graisse-forte);
+    cursor: pointer;
+}
+
+.option-plat:hover {
+    border-color: var(--couleur-bordure);
+}
+
+.option-plat:has(input:checked) {
+    background: var(--couleur-vert-clair);
+    border-color: var(--couleur-vert);
+}
+
+.option-plat input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--couleur-vert);
+}
+
+.modale-plat__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-m);
+    margin-top: var(--espace-xl);
+}
+
+.modale-plat__ajouter {
+    flex: 1 1 240px;
+}
+
+.quantite {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espace-s);
+    min-width: 172px;
+    min-height: var(--hauteur-bouton);
+    padding: 0 var(--espace-xs);
+    background: var(--couleur-champ);
+    border-radius: var(--arrondi-bouton);
+}
+
+.quantite__bouton {
+    display: inline-grid;
+    place-items: center;
+    width: var(--hauteur-puce);
+    height: var(--hauteur-puce);
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--arrondi-plein);
+    font-size: var(--taille-titre-petit);
+    line-height: 1;
+}
+
+.quantite__bouton:hover {
+    background: var(--couleur-surface);
+}
+
+.quantite__bouton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.quantite__bouton:disabled:hover {
+    background: none;
+}
+
+.quantite__valeur {
+    min-width: var(--espace-l);
+    font-weight: var(--graisse-forte);
+    text-align: center;
+}
+
+@media (max-width: 900px) {
+    .bandeau-restaurant {
+        min-height: 200px;
+        padding-inline: var(--espace-l);
+    }
+
+    .restaurant__corps {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--espace-xl);
+        margin-top: var(--espace-l);
+    }
+
+    .liste-plats {
+        gap: var(--espace-m);
+    }
+
+    .carte-plat {
+        gap: var(--espace-m);
+    }
+
+    .panier-restaurant {
+        position: static;
+    }
+
+    .quantite,
+    .modale-plat__ajouter {
+        flex-basis: 100%;
+    }
+}

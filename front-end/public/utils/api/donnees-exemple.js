@@ -37,10 +37,13 @@ export const RESTAURANTS = [
     }
 ];
 
+// supplements (facultatif) vient de la maquette (écran 03) : l'API COO ne l'a pas encore.
 export const CARTES = {
     "la-tavola": [
-        { id: "rigatoni-truffe", name: "Rigatoni à la truffe", description: "Crème de parmesan, champignons et truffe fraîche.", price: 16.9, preparationMinutes: 15, category: "PLAT_CHAUD" },
-        { id: "margherita-bufala", name: "Margherita di bufala", description: "Tomate San Marzano, mozzarella di bufala et basilic.", price: 14.5, preparationMinutes: 12, category: "PLAT_CHAUD" },
+        { id: "rigatoni-truffe", name: "Rigatoni à la truffe", description: "Crème de parmesan, champignons et truffe fraîche.", price: 16.9, preparationMinutes: 15, category: "PLAT_CHAUD",
+          supplements: [{ id: "parmesan", name: "Parmesan supplémentaire", price: 2 }, { id: "burrata", name: "Burrata", price: 3.5 }] },
+        { id: "margherita-bufala", name: "Margherita di bufala", description: "Tomate San Marzano, mozzarella di bufala et basilic.", price: 14.5, preparationMinutes: 12, category: "PLAT_CHAUD",
+          supplements: [{ id: "jambon-parme", name: "Jambon de Parme", price: 3 }, { id: "burrata", name: "Burrata", price: 3.5 }] },
         { id: "burrata", name: "Burrata crémeuse", description: "Tomates anciennes, huile d'olive et basilic.", price: 9.5, preparationMinutes: 5, category: "ENTREE" },
         { id: "tiramisu", name: "Tiramisu maison", description: "Un dessert apprécié avec les plats italiens.", price: 6.5, preparationMinutes: 2, category: "DESSERT" }
     ],
