@@ -1,0 +1,21 @@
+# Keycloak pour la passerelle : depuis le dossier gateway, docker compose up -d   (docker compose down pour arrêter)
+# puis keycloak/init-comptes.sh pour les mots de passe de test et le secret du client
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # le realm polymiam est importé au premier démarrage seulement (docker compose down -v pour repartir de zéro)
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      # pas de mot de passe dans le repo : KC_ADMIN_PASSWORD vient du shell ou de gateway/.env (ignoré par git)
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?définir KC_ADMIN_PASSWORD (shell ou gateway/.env)}
+    # 8180 parce que 8080 est le port de la passerelle ; console d'administration sur http://localhost:8180/admin
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      # data existe dans l'image : le volume garde les droits de l'utilisateur keycloak
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/polymiam-realm.json:/opt/keycloak/data/import/polymiam-realm.json:ro
+
+volumes:
+  keycloak-data:
