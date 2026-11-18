@@ -16,6 +16,7 @@ let panierAffiche = null;
 document.getElementById("lien-retour-erreur").href = PAGES.panier;
 document.getElementById("lien-modifier-creneau").href = PAGES.panier;
 document.getElementById("lien-accueil").href = PAGES.accueil;
+document.getElementById("lien-suivi").href = PAGES.suivi;
 
 function afficherErreur(texte) {
     chargement.hidden = true;
