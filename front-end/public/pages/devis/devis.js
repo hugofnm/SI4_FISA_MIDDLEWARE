@@ -190,10 +190,10 @@ async function changerLieu() {
 // le devis a pu expirer
 async function creerMission() {
     try {
-        return await accepterDevisLivraison(devisLivraison.id);
+        return await accepterDevisLivraison(devisLivraison.id, commande.id);
     } catch {
         devisLivraison = await demanderDevisLivraison(demandeLivraison());
-        return accepterDevisLivraison(devisLivraison.id);
+        return accepterDevisLivraison(devisLivraison.id, commande.id);
     }
 }
 

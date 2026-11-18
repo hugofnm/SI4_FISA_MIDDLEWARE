@@ -109,6 +109,10 @@ async function lireSuivi() {
             mission.livreur = { id: job.driverId, nom: livreur.name, position: suivi.position };
         }
     }
+    // PS7 n'a pas d'échec, c'est le COO qui le sait
+    if (livraison?.status === "FAILED") {
+        mission.statut = "FAILED";
+    }
     return mission;
 }
 
@@ -207,8 +211,8 @@ function ajouterEtape(libelle, statut, heure) {
 
 function afficherEtapes(mission) {
     elements.etapes.replaceChildren();
-    if (mission.statut === "CANCELLED") {
-        ajouterEtape("Livraison annulée", "terminee", "");
+    if (mission.statut === "CANCELLED" || mission.statut === "FAILED") {
+        ajouterEtape(mission.statut === "FAILED" ? "Livraison échouée" : "Livraison annulée", "terminee", "");
         return;
     }
     const progression = { PENDING: 1, ACCEPTED: 2, PICKED_UP: 3, DELIVERED: 4 }[mission.statut] ?? 1;
@@ -224,18 +228,20 @@ function afficherMission(mission) {
     missionCourante = mission;
     const enAttente = mission.statut === "PENDING";
     const livree = mission.statut === "DELIVERED";
-    const annulee = mission.statut === "CANCELLED";
+    const echec = mission.statut === "FAILED";
+    const annulee = mission.statut === "CANCELLED" || echec;
     const heure = heureOuTexte(mission.heurePrevue, "l’heure choisie");
 
     elements.numero.textContent = `Commande n° ${mission.numero} · ${mission.restaurantNom}`;
-    elements.titre.textContent = annulee ? "Livraison annulée" : enAttente ? "Commande confirmée"
+    elements.titre.textContent = echec ? "La livraison n’a pas pu aboutir" : annulee ? "Livraison annulée" : enAttente ? "Commande confirmée"
         : livree ? "Votre repas est arrivé" : "Votre repas arrive";
-    elements.description.textContent = annulee ? "Cette livraison a été annulée."
+    elements.description.textContent = echec ? "Le livreur a signalé un problème. Le campus est prévenu."
+        : annulee ? "Cette livraison a été annulée."
         : livree ? "Votre livraison est terminée."
         : `Livraison prévue à ${heure} · ${mission.lieu}`;
-    elements.badge.textContent = annulee ? "Livraison annulée" : enAttente ? "✓ Commande payée"
+    elements.badge.textContent = echec ? "Livraison échouée" : annulee ? "Livraison annulée" : enAttente ? "✓ Commande payée"
         : livree ? "✓ Livraison effectuée" : "✓ Un livreur a accepté";
-    elements.titreStatut.textContent = annulee ? "Commande annulée" : enAttente ? "Recherche d’un livreur"
+    elements.titreStatut.textContent = echec ? "Problème de livraison" : annulee ? "Commande annulée" : enAttente ? "Recherche d’un livreur"
         : livree ? "Commande livrée" : `Livraison prévue à ${heure}`;
     elements.texteStatut.textContent = annulee ? "Le suivi de cette commande est terminé."
         : enAttente ? `Le restaurant prépare votre repas pour ${heure}.`
@@ -303,7 +309,8 @@ if (!orderId) {
     afficherErreur("Aucune commande à suivre. Retrouvez vos commandes dans l’onglet Commandes.");
 } else {
     actualiser();
-    const minuterie = window.setInterval(actualiser, 5_000);
+    // 1 s pour que la démo suive le livreur en direct
+    const minuterie = window.setInterval(actualiser, 1_000);
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) actualiser();
     });
