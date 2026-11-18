@@ -21,7 +21,22 @@ until kcadm config credentials --server http://localhost:8080 --realm master \
     sleep 2
 done
 
-for compte in alice bob chloe resto admin-campus; do
+# le realm n'est importé qu'une fois, donc on rajoute les livreurs à la main si keycloak tournait déjà avant
+if ! kcadm get roles/livreur -r polymiam >/dev/null 2>&1; then
+    kcadm create roles -r polymiam -s name=livreur -s 'description=Livreur PolyVeroo' >/dev/null
+    echo "rôle livreur ajouté"
+fi
+for livreur in "leo Léo Livreur" "ines Inès Livreuse"; do
+    set -- $livreur
+    if [ -z "$(kcadm get users -r polymiam -q username="$1" -q exact=true --fields id --format csv --noquotes | tr -d '\r')" ]; then
+        kcadm create users -r polymiam -s username="$1" -s enabled=true -s firstName="$2" -s lastName="$3" \
+            -s email="$1@polymiam.test" -s emailVerified=true -s 'attributes.campus_status=["STUDENT"]' >/dev/null
+        kcadm add-roles -r polymiam --uusername "$1" --rolename livreur
+        echo "livreur $1 ajouté"
+    fi
+done
+
+for compte in alice bob chloe resto admin-campus leo ines; do
     kcadm set-password -r polymiam --username "$compte" --new-password "$POLYMIAM_TEST_PASSWORD"
     echo "mot de passe posé pour $compte"
 done

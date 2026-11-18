@@ -22,6 +22,10 @@
       {
         "name": "admin",
         "description": "Administrateur du campus"
+      },
+      {
+        "name": "livreur",
+        "description": "Livreur PolyVeroo"
       }
     ]
   },
@@ -175,6 +179,40 @@
       "realmRoles": [
         "default-roles-polymiam",
         "admin"
+      ]
+    },
+    {
+      "username": "leo",
+      "enabled": true,
+      "email": "leo@polymiam.test",
+      "emailVerified": true,
+      "firstName": "Léo",
+      "lastName": "Livreur",
+      "attributes": {
+        "campus_status": [
+          "STUDENT"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-polymiam",
+        "livreur"
+      ]
+    },
+    {
+      "username": "ines",
+      "enabled": true,
+      "email": "ines@polymiam.test",
+      "emailVerified": true,
+      "firstName": "Inès",
+      "lastName": "Livreuse",
+      "attributes": {
+        "campus_status": [
+          "STUDENT"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-polymiam",
+        "livreur"
       ]
     }
   ],

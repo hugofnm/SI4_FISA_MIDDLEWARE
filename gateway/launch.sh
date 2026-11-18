@@ -89,7 +89,7 @@ Exemples :
   PASSERELLE_PORT=8090 ./gateway/launch.sh restart
   ./gateway/launch.sh logs passerelle coo
 
-Les mots de passe (admin Keycloak, comptes de test alice, bob, chloe, resto, admin-campus)
+Les mots de passe (admin Keycloak, comptes de test alice, bob, chloe, resto, admin-campus, leo, ines)
 sont dans gateway/.env, créé au premier start.
 EOF
 }
@@ -336,7 +336,7 @@ docker compose -f gateway/compose.yaml down -v"
     cat <<EOF
 
   Site              http://localhost:$PASSERELLE_PORT
-  Comptes de test   alice, bob, chloe, resto, admin-campus (POLYMIAM_TEST_PASSWORD dans gateway/.env)
+  Comptes de test   alice, bob, chloe, resto, admin-campus, leo, ines (POLYMIAM_TEST_PASSWORD dans gateway/.env)
   Keycloak          http://localhost:8180/admin (admin, KC_ADMIN_PASSWORD dans gateway/.env)
   ActiveMQ          http://localhost:8161
 
