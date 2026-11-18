@@ -336,6 +336,8 @@ docker compose -f gateway/compose.yaml down -v"
     cat <<EOF
 
   Site              http://localhost:$PASSERELLE_PORT
+  Espace livreur    http://localhost:$PASSERELLE_PORT/pages/livreur/  (leo, ines)
+  Espace campus     http://localhost:$PASSERELLE_PORT/pages/campus/   (admin-campus)
   Comptes de test   alice, bob, chloe, resto, admin-campus, leo, ines (POLYMIAM_TEST_PASSWORD dans gateway/.env)
   Keycloak          http://localhost:8180/admin (admin, KC_ADMIN_PASSWORD dans gateway/.env)
   ActiveMQ          http://localhost:8161
