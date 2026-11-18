@@ -1,10 +1,7 @@
 import { listerRestaurants } from "/utils/api/coo.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { formaterDuree, formaterPrix } from "/utils/format.js";
+import { GAMMES_DE_PRIX } from "/utils/libelles.js";
 import { NOM_SITE, PAGES } from "/utils/site.js";
-
-// Au-delà de cette durée maximale (en minutes), la livraison n'est plus « rapide ».
-const LIVRAISON_RAPIDE_MAX = 30;
 
 const puces = [...document.querySelectorAll(".puce[data-filtre]")];
 const zone = document.getElementById("zone-restaurants");
@@ -43,14 +40,8 @@ function mettreAJourAdresse() {
 }
 
 function infosRestaurant(restaurant) {
-    const morceaux = [restaurant.cuisineType];
-    if (Array.isArray(restaurant.deliveryMinutes)) {
-        morceaux.push(formaterDuree(...restaurant.deliveryMinutes));
-    }
-    if (typeof restaurant.deliveryFee === "number") {
-        morceaux.push(formaterPrix(restaurant.deliveryFee));
-    }
-    return morceaux.filter(Boolean).join(" · ");
+    return [restaurant.cuisineType, restaurant.restaurantType, restaurant.pickupLocation, GAMMES_DE_PRIX[restaurant.priceRange]]
+        .filter(Boolean).join(" · ");
 }
 
 function creerCarte(restaurant) {
@@ -59,14 +50,6 @@ function creerCarte(restaurant) {
     const lien = carte.querySelector(".carte-restaurant__lien");
     lien.href = `${PAGES.restaurant}?id=${encodeURIComponent(restaurant.id)}`;
     lien.textContent = restaurant.name;
-
-    const note = carte.querySelector(".carte-restaurant__note");
-    if (typeof restaurant.rating === "number") {
-        note.querySelector(".carte-restaurant__note-valeur").textContent =
-            restaurant.rating.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    } else {
-        note.remove();
-    }
 
     carte.querySelector(".carte-restaurant__infos").textContent = infosRestaurant(restaurant);
     return carte;
@@ -113,14 +96,11 @@ async function chargerRestaurants() {
     zone.setAttribute("aria-busy", "true");
 
     try {
-        let restaurants = await listerRestaurants({
+        const restaurants = await listerRestaurants({
             recherche,
-            cuisines: puce.dataset.cuisine ? [puce.dataset.cuisine] : []
+            cuisines: puce.dataset.cuisine ? [puce.dataset.cuisine] : [],
+            gammes: puce.dataset.gamme ? [puce.dataset.gamme] : []
         });
-        if (filtreActif === "rapide") {
-            restaurants = restaurants.filter(r =>
-                Array.isArray(r.deliveryMinutes) && r.deliveryMinutes[1] <= LIVRAISON_RAPIDE_MAX);
-        }
         if (numero === numeroChargement) {
             afficherRestaurants(restaurants);
         }

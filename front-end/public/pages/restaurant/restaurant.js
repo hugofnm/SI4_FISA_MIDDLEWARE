@@ -1,8 +1,8 @@
 import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
 import { lireCarte, lireRestaurant } from "/utils/api/coo.js";
-import { CATEGORIES } from "/utils/api/donnees-exemple.js";
-import { formaterDuree, formaterPrix } from "/utils/format.js";
+import { formaterPrix } from "/utils/format.js";
+import { CATEGORIES, GAMMES_DE_PRIX } from "/utils/libelles.js";
 import { NOM_SITE, PAGES } from "/utils/site.js";
 import { ajouterAuPanier, EVENEMENT_PANIER, lirePanier, totalPanier } from "/utils/stockage.js";
 
@@ -61,23 +61,10 @@ function afficherRestaurant() {
     document.title = `${restaurant.name} – ${NOM_SITE}`;
 
     const morceaux = [];
-    if (restaurant.cuisineType) {
-        morceaux.push(element("li", "", restaurant.cuisineType));
-    }
-    if (typeof restaurant.rating === "number") {
-        const etoile = element("span", "", "★ ");
-        etoile.setAttribute("aria-hidden", "true");
-        const note = element("li");
-        note.append(element("span", "visuellement-cache", "Note : "), etoile,
-            restaurant.rating.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-            element("span", "visuellement-cache", " sur 5"));
-        morceaux.push(note);
-    }
-    if (Array.isArray(restaurant.deliveryMinutes)) {
-        morceaux.push(element("li", "", formaterDuree(...restaurant.deliveryMinutes)));
-    }
-    if (typeof restaurant.deliveryFee === "number") {
-        morceaux.push(element("li", "", `Livraison ${formaterPrix(restaurant.deliveryFee)}`));
+    for (const info of [restaurant.cuisineType, restaurant.restaurantType, restaurant.pickupLocation, GAMMES_DE_PRIX[restaurant.priceRange]]) {
+        if (info) {
+            morceaux.push(element("li", "", info));
+        }
     }
     infos.replaceChildren(...morceaux);
 

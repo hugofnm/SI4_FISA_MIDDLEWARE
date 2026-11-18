@@ -20,7 +20,7 @@
         <div class="entete-page">
             <p class="entete-page__sur-titre">Votre commande</p>
             <h1 class="entete-page__titre">Mon panier</h1>
-            <p class="entete-page__sous-titre">Vérifiez vos plats et choisissez votre créneau de livraison.</p>
+            <p class="entete-page__sous-titre">Vérifiez vos plats avant de demander un devis.</p>
         </div>
 
         <div class="panier-vide carte pile" id="panier-vide" hidden>
@@ -53,26 +53,16 @@
                 <section class="carte pile" aria-labelledby="titre-creneau">
                     <div>
                         <p class="entete-page__sur-titre">Livraison</p>
-                        <h2 class="carte__titre" id="titre-creneau">Quand souhaitez-vous être livré ?</h2>
+                        <h2 class="carte__titre" id="titre-creneau">Où et quand ?</h2>
                     </div>
-                    <fieldset class="panier-creneaux" id="creneaux">
-                        <legend class="visuellement-cache">Choisir un créneau de livraison</legend>
-                        <label class="panier-creneau">
-                            <input type="radio" name="creneau" value="des-que-possible" checked>
-                            <span>
-                                <strong>Dès que possible</strong>
-                                <small>La première livraison disponible</small>
-                            </span>
-                        </label>
-                    </fieldset>
-                    <p class="texte-discret panier-creneaux__aide">Le créneau sera confirmé lors de la validation du devis.</p>
+                    <p class="texte-discret">Vous choisirez le lieu de livraison sur le campus et l’heure à l’étape suivante, parmi les heures proposées par le restaurant.</p>
                 </section>
             </div>
 
             <aside class="carte pile panier-recapitulatif" aria-labelledby="titre-recapitulatif">
                 <h2 class="carte__titre" id="titre-recapitulatif">Récapitulatif</h2>
                 <p class="carte__ligne"><span>Articles <span id="nombre-articles"></span></span><span id="prix-articles"></span></p>
-                <p class="carte__ligne texte-discret"><span>Frais de livraison</span><span>À déterminer</span></p>
+                <p class="carte__ligne texte-discret"><span>Frais de livraison</span><span>Calculés au devis</span></p>
                 <hr class="carte__separateur">
                 <p class="carte__ligne"><strong>Sous-total</strong><strong id="sous-total"></strong></p>
                 <a class="bouton bouton--principal bouton--large" id="lien-devis" href="/pages/devis/">Demander un devis</a>

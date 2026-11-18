@@ -1,9 +1,9 @@
-import { listerCommandes, suivreLivraison } from "/utils/api/commandes.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { STATUTS_LIVRAISON } from "/utils/api/donnees-exemple.js";
+import { lireCompte } from "/utils/api/compte.js";
+import { listerCommandes, suivreLivraison } from "/utils/api/coo.js";
 import { formaterDate, formaterHeure, formaterNombreArticles, formaterPrix } from "/utils/format.js";
+import { STATUTS_LIVRAISON } from "/utils/libelles.js";
 import { PAGES } from "/utils/site.js";
-import { CLES, lire } from "/utils/stockage.js";
 
 const ONGLETS = ["en-cours", "a-venir", "historique"];
 const NOMBRE_DERNIERES_COMMANDES = 3;
@@ -267,7 +267,8 @@ async function ajouterSuivi(commande) {
 async function chargerCommandes() {
     panneau.setAttribute("aria-busy", "true");
     try {
-        const liste = await listerCommandes(lire(CLES.utilisateur)?.id);
+        const compte = await lireCompte();
+        const liste = await listerCommandes(compte.id);
         commandes = await Promise.all(liste.map(ajouterSuivi));
         afficherPanneau();
     } catch (erreur) {

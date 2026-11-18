@@ -1,6 +1,6 @@
 import { lireCarte } from "/utils/api/coo.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { formaterCreneau, formaterDate, formaterNombreArticles, formaterPrix } from "/utils/format.js";
+import { formaterNombreArticles, formaterPrix } from "/utils/format.js";
 import { PAGES } from "/utils/site.js";
 import { ajouterAuPanier, EVENEMENT_PANIER, lirePanier, nombreArticles, retirerDuPanier, totalPanier } from "/utils/stockage.js";
 
@@ -13,14 +13,7 @@ let carteChargee = null;
 let restaurantCharge = null;
 
 document.getElementById("lien-decouvrir").href = PAGES.accueil;
-const lienDevis = document.getElementById("lien-devis");
-
-function mettreAJourLienDevis() {
-    const creneau = document.querySelector('input[name="creneau"]:checked').value;
-    const adresse = new URL(PAGES.devis, location.origin);
-    adresse.searchParams.set("creneau", creneau);
-    lienDevis.href = `${adresse.pathname}${adresse.search}`;
-}
+document.getElementById("lien-devis").href = PAGES.devis;
 
 function element(balise, classe, texte) {
     const noeud = document.createElement(balise);
@@ -139,29 +132,5 @@ function afficherPanier() {
     else chargerRecommandations(panier.restaurantId);
 }
 
-function afficherCreneaux() {
-    const groupe = document.getElementById("creneaux");
-    const maintenant = Date.now();
-    const demiHeure = 30 * 60 * 1000;
-    const premierDebut = Math.ceil((maintenant + 60 * 60 * 1000) / demiHeure) * demiHeure;
-    for (let index = 0; index < 3; index++) {
-        const debut = new Date(premierDebut + index * demiHeure);
-        const fin = new Date(debut.getTime() + demiHeure);
-        const libelle = formaterCreneau(debut, fin);
-        const option = element("label", "panier-creneau");
-        const saisie = element("input");
-        saisie.type = "radio";
-        saisie.name = "creneau";
-        saisie.value = debut.toISOString();
-        const texte = element("span");
-        texte.append(element("strong", "", libelle), element("small", "", formaterDate(debut)));
-        option.append(saisie, texte);
-        groupe.append(option);
-    }
-}
-
-afficherCreneaux();
-document.getElementById("creneaux").addEventListener("change", mettreAJourLienDevis);
-mettreAJourLienDevis();
 afficherPanier();
 window.addEventListener(EVENEMENT_PANIER, afficherPanier);
