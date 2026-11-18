@@ -3,6 +3,7 @@
 #   KC_ADMIN_PASSWORD=... POLYMIAM_TEST_PASSWORD=... ./keycloak/init-comptes.sh
 # - donne le mot de passe POLYMIAM_TEST_PASSWORD aux comptes de test (aucun mot de passe n'est dans le repo)
 # - range le secret du client polymiam-gateway dans les user-secrets de la passerelle
+# - avec PASSERELLE_PORT=8090 (par exemple), autorise aussi la passerelle sur ce port
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -31,6 +32,16 @@ for compte in alice bob chloe resto admin-campus; do
 done
 
 client=$(kcadm get clients -r polymiam -q clientId=polymiam-gateway --fields id --format csv --noquotes | tr -d '\r')
+
+# le realm n'accepte que la passerelle sur 8080 : on ajoute l'autre port si PASSERELLE_PORT est changé
+port=${PASSERELLE_PORT:-8080}
+if [ "$port" != 8080 ]; then
+    kcadm update "clients/$client" -r polymiam \
+        -s "redirectUris=[\"http://localhost:8080/signin-oidc\",\"http://localhost:$port/signin-oidc\"]" \
+        -s "attributes.\"post.logout.redirect.uris\"=http://localhost:8080/signout-callback-oidc##http://localhost:$port/signout-callback-oidc"
+    echo "Keycloak accepte aussi la passerelle sur le port $port"
+fi
+
 secret=$(kcadm get "clients/$client/client-secret" -r polymiam --fields value --format csv --noquotes | tr -d '\r')
 if [ -z "$secret" ]; then
     kcadm create "clients/$client/client-secret" -r polymiam >/dev/null
