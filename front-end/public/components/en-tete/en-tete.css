@@ -58,7 +58,9 @@ pm-en-tete {
     border-radius: var(--arrondi-plein);
 }
 
-.en-tete__recherche[hidden] {
+.en-tete__recherche[hidden],
+.en-tete__adresse[hidden],
+.en-tete__panier[hidden] {
     display: none;
 }
 

@@ -6,8 +6,10 @@ export function demanderDevisLivraison(demande) {
     return appelerApi(`${PREFIXE}/quotes`, { methode: "POST", corps: demande });
 }
 
-export function accepterDevisLivraison(quoteId) {
-    return appelerApi(`${PREFIXE}/quotes/${encodeURIComponent(quoteId)}/acceptance`, { methode: "POST" });
+// orderId : la passerelle renvoie ensuite les étapes du livreur au COO
+export function accepterDevisLivraison(quoteId, orderId) {
+    const requete = orderId ? `?orderId=${encodeURIComponent(orderId)}` : "";
+    return appelerApi(`${PREFIXE}/quotes/${encodeURIComponent(quoteId)}/acceptance${requete}`, { methode: "POST" });
 }
 
 export function lireMission(jobId) {
