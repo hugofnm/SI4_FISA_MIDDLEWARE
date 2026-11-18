@@ -73,6 +73,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
             RouteId = $"coo-{route.Id}",
             ClusterId = Coo,
             Match = new RouteMatch { Path = PrefixeCoo + route.Chemin, Methods = route.Methodes.Split(',') },
+            AuthorizationPolicy = route.Acces,
             Metadata = new Dictionary<string, string> { [Controles.Cle] = route.Controle },
         }).ToList();
 
@@ -83,6 +84,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
             ClusterId = Front,
             Order = int.MaxValue,
             Match = new RouteMatch { Path = "/{**reste}" },
+            AuthorizationPolicy = Acces.Public,
         });
 
         _config = new InMemoryConfigProvider(routes, [Cluster(Front, settings.FrontUrl), Cluster(Coo, settings.CooUrl)]);
@@ -103,6 +105,17 @@ public sealed class GatewayRoutes : IProxyConfigProvider
                 .ToList();
             foreach (var nom in aRetirer)
                 transform.ProxyRequest.Headers.Remove(nom);
+
+            // identité vérifiée par la passerelle (compte COO trouvé par ControleAcces), ignorée par le COO pour l'instant
+            if (transform.HttpContext.Items[ControleAcces.CleCompte] is CompteCoo compte)
+            {
+                var user = transform.HttpContext.User;
+                var roles = user.FindAll(Authentification.ClaimRoles).Select(claim => claim.Value);
+                transform.ProxyRequest.Headers.TryAddWithoutValidation("X-User-Id", compte.Id.ToString());
+                // un en-tête HTTP doit rester en ASCII
+                transform.ProxyRequest.Headers.TryAddWithoutValidation("X-User-Name", Uri.EscapeDataString(compte.Username));
+                transform.ProxyRequest.Headers.TryAddWithoutValidation("X-User-Roles", string.Join(',', roles));
+            }
             return ValueTask.CompletedTask;
         });
 
