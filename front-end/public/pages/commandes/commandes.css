@@ -1,0 +1,111 @@
+/* Carte d'une commande en cours ou à venir */
+.commande {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--espace-s);
+}
+
+.commande__statut {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.commande__resume {
+    font-size: var(--taille-menu);
+}
+
+.commande__pied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espace-m);
+    width: 100%;
+    margin-top: var(--espace-s);
+}
+
+.commande__moment {
+    font-weight: var(--graisse-forte);
+}
+
+/* Titres de section et encart vert */
+.commandes__section {
+    margin-top: var(--espace-l);
+}
+
+.commandes__titre-section {
+    font-size: var(--taille-titre-carte);
+}
+
+.commandes__encart {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+}
+
+.commandes__encart-titre {
+    font-size: var(--taille-texte);
+    font-weight: var(--graisse-forte);
+}
+
+.commandes__encart-texte {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-menu);
+}
+
+.commandes__vide {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--espace-m);
+}
+
+/* Ligne d'une commande passée */
+.commandes-passees {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-m);
+}
+
+.commande-passee {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espace-s) var(--espace-m);
+    padding: var(--espace-m) var(--espace-l);
+}
+
+.commande-passee__restaurant {
+    font-size: var(--taille-texte);
+    font-weight: var(--graisse-forte);
+}
+
+.commande-passee__details {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-sur-titre);
+}
+
+.commande-passee__droite {
+    display: flex;
+    align-items: baseline;
+    gap: var(--espace-m);
+    font-size: var(--taille-menu);
+}
+
+.commande-passee__lien {
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    text-decoration: none;
+}
+
+.commande-passee__lien:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+    .commande__pied > .bouton {
+        width: 100%;
+    }
+}
