@@ -1,12 +1,16 @@
-import { utilisateurDeTest } from "/pages/connexion/compte-test.js";
+import { NOM_COMPTE_TEST } from "/pages/connexion/compte-test.js";
+import { ErreurApi } from "/utils/api/client.js";
+import { trouverUtilisateur } from "/utils/api/utilisateurs.js";
 import { PAGES } from "/utils/site.js";
 import { CLES, ecrire, lire, supprimer } from "/utils/stockage.js";
 
 const zoneDeconnecte = document.getElementById("zone-deconnecte");
 const zoneConnecte = document.getElementById("zone-connecte");
+const boutonConnexion = document.getElementById("bouton-connexion");
+const erreurConnexion = document.getElementById("erreur-connexion");
 const message = document.getElementById("message-connexion");
 
-document.getElementById("nom-compte-test").textContent = utilisateurDeTest().username;
+document.getElementById("nom-compte-test").textContent = NOM_COMPTE_TEST;
 
 // Page demandée avant la connexion (?retour=/pages/profil/), limitée à notre site.
 function adresseDeRetour() {
@@ -23,6 +27,11 @@ function adresseDeRetour() {
     return PAGES.commandes;
 }
 
+function afficherErreur(texte) {
+    erreurConnexion.textContent = texte;
+    erreurConnexion.hidden = !texte;
+}
+
 function afficherEtat() {
     const utilisateur = lire(CLES.utilisateur);
     zoneDeconnecte.hidden = Boolean(utilisateur);
@@ -33,19 +42,35 @@ function afficherEtat() {
     }
 }
 
-document.getElementById("bouton-connexion").addEventListener("click", () => {
-    if (!ecrire(CLES.utilisateur, utilisateurDeTest())) {
-        message.textContent = "Impossible d'enregistrer la connexion sur cet appareil.";
-        return;
+boutonConnexion.addEventListener("click", async () => {
+    afficherErreur("");
+    boutonConnexion.disabled = true;
+    boutonConnexion.textContent = "Connexion…";
+    let connecte = false;
+    try {
+        // On garde ce que COO renvoie : { id, username, campusStatus }
+        const utilisateur = await trouverUtilisateur(NOM_COMPTE_TEST);
+        if (!ecrire(CLES.utilisateur, utilisateur)) {
+            afficherErreur("Impossible d'enregistrer la connexion sur cet appareil.");
+            return;
+        }
+        connecte = true;
+        location.assign(adresseDeRetour());
+    } catch (erreur) {
+        afficherErreur(erreur instanceof ErreurApi ? erreur.message : "Une erreur inattendue est survenue.");
+    } finally {
+        if (!connecte) {
+            boutonConnexion.disabled = false;
+            boutonConnexion.textContent = "Se connecter";
+        }
     }
-    location.assign(adresseDeRetour());
 });
 
 document.getElementById("bouton-deconnexion").addEventListener("click", () => {
     supprimer(CLES.utilisateur);
     afficherEtat();
     message.textContent = "Vous êtes déconnecté.";
-    document.getElementById("bouton-connexion").focus();
+    boutonConnexion.focus();
 });
 
 afficherEtat();
