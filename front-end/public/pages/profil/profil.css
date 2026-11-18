@@ -1,0 +1,84 @@
+.profil__cartes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    align-items: stretch;
+}
+
+.profil__carte {
+    display: flex;
+    flex-direction: column;
+}
+
+.profil__titre {
+    margin-bottom: var(--espace-m);
+}
+
+.profil__liste {
+    flex: 1;
+}
+
+.profil__ligne {
+    padding-block: var(--espace-m);
+}
+
+.profil__ligne + .profil__ligne {
+    border-top: 1px solid var(--couleur-separateur);
+}
+
+.profil__libelle {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-sur-titre);
+}
+
+.profil__valeur {
+    margin-top: var(--espace-xs);
+    font-weight: var(--graisse-moyenne);
+}
+
+.profil__preferences {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-s);
+}
+
+.profil__lien {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--couleur-vert);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    text-underline-offset: 0.2em;
+}
+
+.profil__lien:hover {
+    color: var(--couleur-vert-survol);
+    text-decoration: underline;
+}
+
+.profil__action {
+    margin-top: var(--espace-m);
+}
+
+.profil__erreur {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--espace-m);
+}
+
+.profil__erreur[hidden],
+.profil__cartes[hidden] {
+    display: none;
+}
+
+.profil__message:empty {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .profil__cartes {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

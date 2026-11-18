@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mon profil – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/pages/profil/profil.css">
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/profil/profil.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete page-active="profil"></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur pile">
+        <div class="entete-page">
+            <p class="entete-page__sur-titre">Votre espace</p>
+            <h1 class="entete-page__titre">Mon profil</h1>
+            <p class="entete-page__sous-titre">Vos informations pour une commande plus simple.</p>
+        </div>
+
+        <p class="carte texte-discret" id="profil-chargement" role="status">Chargement de votre profil…</p>
+
+        <div class="carte profil__erreur" id="profil-erreur" role="alert" hidden>
+            <p id="profil-erreur-texte"></p>
+            <button class="bouton bouton--secondaire" id="profil-reessayer" type="button">Réessayer</button>
+        </div>
+
+        <div class="profil__cartes" id="profil-contenu" hidden>
+            <section class="carte profil__carte" aria-labelledby="titre-informations">
+                <h2 class="carte__titre profil__titre" id="titre-informations">Informations personnelles</h2>
+                <dl class="profil__liste">
+                    <div class="profil__ligne">
+                        <dt class="profil__libelle">Nom</dt>
+                        <dd class="profil__valeur" id="profil-nom"></dd>
+                    </div>
+                    <div class="profil__ligne">
+                        <dt class="profil__libelle">Adresse e-mail</dt>
+                        <dd class="profil__valeur" id="profil-email"></dd>
+                    </div>
+                    <div class="profil__ligne">
+                        <dt class="profil__libelle">Téléphone</dt>
+                        <dd class="profil__valeur" id="profil-telephone"></dd>
+                    </div>
+                </dl>
+                <button class="bouton bouton--secondaire bouton--large profil__action" type="button" data-indisponible>Modifier mes informations</button>
+            </section>
+
+            <section class="carte profil__carte" aria-labelledby="titre-livraison">
+                <h2 class="carte__titre profil__titre" id="titre-livraison">Livraison et préférences</h2>
+                <dl class="profil__liste">
+                    <div class="profil__ligne">
+                        <dt class="profil__libelle">Adresse enregistrée</dt>
+                        <dd class="profil__valeur" id="profil-adresse"></dd>
+                    </div>
+                    <div class="profil__ligne">
+                        <dt class="profil__libelle">Préférences alimentaires</dt>
+                        <dd class="profil__valeur">
+                            <ul class="profil__preferences" id="profil-preferences"></ul>
+                        </dd>
+                    </div>
+                    <div class="profil__ligne">
+                        <dt class="visuellement-cache">Gestion</dt>
+                        <dd>
+                            <button class="profil__lien" type="button" data-indisponible>Gérer mes adresses et préférences <span aria-hidden="true">→</span></button>
+                        </dd>
+                    </div>
+                </dl>
+                <button class="bouton bouton--secondaire bouton--large profil__action" type="button" data-indisponible>Se déconnecter</button>
+            </section>
+        </div>
+
+        <p class="texte-discret profil__message" id="profil-message" role="status"></p>
+    </main>
+</body>
+</html>
