@@ -1,5 +1,3 @@
-// Libellés des valeurs renvoyées par l'API COO.
-
 // MenuCategory
 export const CATEGORIES = {
     ENTREE: "Entrées",

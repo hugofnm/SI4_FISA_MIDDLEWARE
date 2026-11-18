@@ -14,7 +14,6 @@ function remplir(id, texte) {
     document.getElementById(id).textContent = texte || "Non renseigné";
 }
 
-// le compte vient de Keycloak (nom, e-mail) et du COO (statut sur le campus)
 function afficherProfil(compte) {
     remplir("profil-nom", compte.name);
     remplir("profil-utilisateur", compte.username);

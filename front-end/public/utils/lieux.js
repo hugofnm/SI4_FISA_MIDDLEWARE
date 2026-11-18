@@ -1,5 +1,5 @@
-// Le COO garde des adresses en texte, PS7 a besoin de coordonnées GPS.
-// On livre sur le campus des Templiers : quelques lieux connus, avec des positions approximatives.
+// PS7 veut des coordonnées GPS, le COO n'a que du texte
+// positions approximatives sur le campus des Templiers
 
 const CENTRE_CAMPUS = { latitude: 43.6155, longitude: 7.0718 };
 
@@ -10,7 +10,6 @@ export const LIEUX_LIVRAISON = [
     { id: "residence", titre: "Résidence étudiante", adresse: "Résidence universitaire, route des Colles, Biot", position: { latitude: 43.6142, longitude: 7.0741 } }
 ];
 
-// lieux de retrait des restaurants (pickupLocation du COO, ex. « Bâtiment E - comptoir »)
 const RETRAITS = [
     { debut: "Bâtiment Templiers", position: { latitude: 43.6157, longitude: 7.0722 } },
     { debut: "Bâtiment E", position: { latitude: 43.6149, longitude: 7.0697 } },

@@ -1,4 +1,3 @@
-// Tous les appels passent par la passerelle (même origine) : le cookie de session part tout seul.
 const CLE_REDIRECTION = "polymiam.redirection-connexion";
 
 export class ErreurApi extends Error {
@@ -13,7 +12,7 @@ export function adresseConnexion(retour = `${location.pathname}${location.search
     return `/auth/login?returnUrl=${encodeURIComponent(retour)}`;
 }
 
-// Session expirée ou absente : on part se connecter, sauf si on en revient à l'instant (évite une boucle).
+// pas de redirection si on vient d'en faire une (boucle)
 function allerSeConnecter() {
     try {
         const derniere = Number(sessionStorage.getItem(CLE_REDIRECTION) ?? 0);

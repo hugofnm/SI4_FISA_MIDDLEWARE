@@ -1,11 +1,9 @@
 export const CLES = {
     panier: "polymiam.panier",
-    // lieu de livraison choisi (id de LIEUX_LIVRAISON)
     lieu: "polymiam.lieu",
-    // commande COO en brouillon pendant le devis : { orderId, signature du panier }
     brouillon: "polymiam.brouillon",
     commandeEnCours: "polymiam.commande-en-cours",
-    // le COO ne garde pas le jobId PS7 : orderId -> { jobId, creeLe, lieu }
+    // orderId -> jobId PS7 (le COO ne le garde pas)
     missions: "polymiam.missions"
 };
 
@@ -107,7 +105,6 @@ export function lireMissionLocale(orderId) {
     return lire(CLES.missions, {})?.[orderId] ?? null;
 }
 
-// lieu de livraison préféré, affiché dans l'en-tête et proposé en premier au devis
 export function choisirLieuPrefere(lieuId) {
     ecrire(CLES.lieu, lieuId);
     window.dispatchEvent(new CustomEvent(EVENEMENT_LIEU, { detail: lieuId }));

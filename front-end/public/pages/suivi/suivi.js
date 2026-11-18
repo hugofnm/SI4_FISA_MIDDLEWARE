@@ -7,8 +7,6 @@ import { lieuParTitre, positionLivraison, positionRetrait } from "/utils/lieux.j
 import { PAGES } from "/utils/site.js";
 import { CLES, lire, lireMissionLocale } from "/utils/stockage.js";
 
-// La commande vient du COO (?id=orderId depuis la page Commandes, sinon la dernière commande passée ici).
-// Si on connaît la mission PS7 (jobId gardé au devis), on y lit le statut réel, le livreur et sa position.
 const orderId = new URLSearchParams(location.search).get("id") ?? lire(CLES.commandeEnCours)?.id ?? null;
 
 const elements = {
@@ -36,7 +34,7 @@ const elements = {
     recapitulatif: document.getElementById("recapitulatif-annulation")
 };
 
-// DeliveryStatus du COO ramené aux statuts de mission PS7 (PENDING, ACCEPTED, PICKED_UP, DELIVERED, CANCELLED)
+// statuts COO -> statuts PS7
 const DEPUIS_COO = {
     REQUESTED: "PENDING",
     ACCEPTED: "PENDING",
@@ -297,7 +295,6 @@ elements.annuler.addEventListener("click", async () => {
     elements.recapitulatif.textContent = `Commande n° ${missionCourante.numero} · ${missionCourante.restaurantNom}`;
     const choix = await ouvrirModale(elements.modale);
     if (choix === "annuler") {
-        // ni le COO ni PS7 n'ont encore d'opération d'annulation
         elements.notification.textContent = "L’annulation en ligne n’est pas encore disponible. Votre livraison reste active.";
     }
 });
@@ -306,7 +303,6 @@ if (!orderId) {
     afficherErreur("Aucune commande à suivre. Retrouvez vos commandes dans l’onglet Commandes.");
 } else {
     actualiser();
-    // la page relit l'état toutes les 5 s : c'est ainsi qu'on voit le livreur accepter
     const minuterie = window.setInterval(actualiser, 5_000);
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) actualiser();
