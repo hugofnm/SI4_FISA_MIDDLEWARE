@@ -36,8 +36,40 @@ public static class Ps7Endpoints
             return Appeler(() => ps7Client.RequestQuote(request));
         });
 
-        ps7.MapPost("/quotes/{quoteId}/acceptance", (string quoteId, IPs7Client ps7Client) =>
-            AvecId(quoteId, id => EnUtc(ps7Client.AcceptQuote(id))));
+        // orderId pour pouvoir renvoyer les statuts du livreur au COO
+        ps7.MapPost("/quotes/{quoteId}/acceptance", async (string quoteId, string? orderId, HttpContext context,
+            IPs7Client ps7Client, CooClient coo, LiensCommandes liens) =>
+        {
+            if (!Guid.TryParse(quoteId, out var id))
+                return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {quoteId} » n'est pas valide.");
+
+            Guid? commande = null;
+            if (!string.IsNullOrEmpty(orderId))
+            {
+                if (!Guid.TryParse(orderId, out var idCommande))
+                    return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"La commande « {orderId} » n'est pas valide.");
+                try
+                {
+                    var compte = await coo.CompteAsync(context.User, context.RequestAborted);
+                    var proprietaire = await coo.ProprietaireAsync(orderId, context.RequestAborted);
+                    if (proprietaire.UserId != compte.Id)
+                        return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette commande appartient à un autre utilisateur.");
+                }
+                catch (Exception e) when (CooClient.EstPanne(e, context))
+                {
+                    return CooClient.Erreur(e);
+                }
+                commande = idCommande;
+            }
+
+            return Appeler(() =>
+            {
+                var job = EnUtc(ps7Client.AcceptQuote(id));
+                if (commande is Guid lien)
+                    liens.Lier(job.Id, lien);
+                return job;
+            });
+        });
 
         ps7.MapPost("/jobs/{jobId}/cancellation", (string jobId) =>
             Erreurs.Resultat(StatusCodes.Status501NotImplemented, "L'annulation d'une mission n'existe pas encore côté PS7."));
@@ -45,44 +77,40 @@ public static class Ps7Endpoints
         return ps7;
     }
 
-    private static IResult AvecId(string valeur, Func<Guid, object> appel)
+    internal static IResult AvecId(string valeur, Func<Guid, object> appel)
     {
         if (!Guid.TryParse(valeur, out var id))
             return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {valeur} » n'est pas valide.");
         return Appeler(() => appel(id));
     }
 
-    // FaultException avant CommunicationException (elle en hérite)
-    private static IResult Appeler(Func<object> appel)
+    internal static IResult Appeler(Func<object> appel)
     {
         try
         {
             return Results.Ok(appel());
         }
-        catch (FaultException e) when (e.Message.Contains("introuvable", StringComparison.OrdinalIgnoreCase))
+        catch (Exception e) when (Erreur(e) is { } erreur)
         {
-            return Erreurs.Resultat(StatusCodes.Status404NotFound, e.Message);
-        }
-        catch (FaultException e) when (e.Code is { IsReceiverFault: true })
-        {
-            return Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service PS7 a rencontré une erreur interne.");
-        }
-        catch (FaultException e)
-        {
-            return Erreurs.Resultat(StatusCodes.Status400BadRequest, e.Message);
-        }
-        catch (TimeoutException)
-        {
-            return Erreurs.Resultat(StatusCodes.Status504GatewayTimeout, "Le service PS7 n'a pas répondu à temps.");
-        }
-        catch (CommunicationException)
-        {
-            return Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service PS7 est injoignable.");
+            return erreur;
         }
     }
 
+    // FaultException avant CommunicationException (elle en hérite)
+    internal static IResult? Erreur(Exception e) => e switch
+    {
+        FaultException f when f.Message.Contains("introuvable", StringComparison.OrdinalIgnoreCase)
+            => Erreurs.Resultat(StatusCodes.Status404NotFound, f.Message),
+        FaultException { Code.IsReceiverFault: true }
+            => Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service PS7 a rencontré une erreur interne."),
+        FaultException f => Erreurs.Resultat(StatusCodes.Status400BadRequest, f.Message),
+        TimeoutException => Erreurs.Resultat(StatusCodes.Status504GatewayTimeout, "Le service PS7 n'a pas répondu à temps."),
+        CommunicationException => Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service PS7 est injoignable."),
+        _ => null,
+    };
+
     // le Kind se perd avec SOAP, on remet Utc pour avoir le Z
-    private static DeliveryJob EnUtc(DeliveryJob job)
+    internal static DeliveryJob EnUtc(DeliveryJob job)
     {
         job.Deadline = job.Deadline.Kind == DateTimeKind.Local
             ? job.Deadline.ToUniversalTime()

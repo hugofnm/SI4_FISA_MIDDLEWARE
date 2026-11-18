@@ -86,7 +86,7 @@ public class Ps7Tests(PasserelleFixture passerelle)
         var acceptation = await client.PostAsync($"/api/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance", null);
         Assert.Equal(HttpStatusCode.OK, acceptation.StatusCode);
         var mission = await acceptation.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("ACCEPTED", mission.GetProperty("status").GetString());
+        Assert.Equal("PENDING", mission.GetProperty("status").GetString());
 
         var dejaAcceptee = await client.PostAsync($"/api/ps7/quotes/{Guid.NewGuid()}/acceptance", null);
         Assert.Equal(HttpStatusCode.NotFound, dejaAcceptee.StatusCode);

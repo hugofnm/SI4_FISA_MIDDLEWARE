@@ -18,6 +18,8 @@ builder.Services.AddHttpClient<CooClient>((services, http) =>
     http.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddSingleton<IPs7Client, Ps7Client>();
+builder.Services.AddSingleton<Livreurs>();
+builder.Services.AddSingleton<LiensCommandes>();
 
 builder.Services.AddReverseProxy().AddTransforms(GatewayRoutes.Transformations);
 builder.Services.AddSingleton<IProxyConfigProvider, GatewayRoutes>();
@@ -34,6 +36,8 @@ app.UseAuthorization();
 
 app.MapAuthentification();
 app.MapPs7().RequireAuthorization(Acces.Connecte);
+app.MapLivreur().RequireAuthorization(Acces.Livreur);
+app.MapCampus().RequireAuthorization(Acces.Admin);
 
 // sinon le front renvoie sa 404.html
 app.Map("/api/{**reste}", (HttpContext context) =>

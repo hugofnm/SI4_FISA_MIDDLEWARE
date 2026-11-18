@@ -69,6 +69,26 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         return new Proprietaire(commande.UserId, StatusCodes.Status200OK, null, null);
     }
 
+    // statuts envoyés un par un, le COO ignore ceux qui ne suivent pas la séquence
+    public async Task StatutsLivraisonAsync(Guid orderId, IEnumerable<string> statuts, ILogger logger)
+    {
+        foreach (var statut in statuts)
+        {
+            try
+            {
+                using var reponse = await http.PostAsJsonAsync($"/api/deliveries/{orderId}/status", new { status = statut });
+                if (!reponse.IsSuccessStatusCode)
+                    logger.LogWarning("Statut {Statut} refusé par le COO pour {OrderId} : {Code}", statut, orderId, (int)reponse.StatusCode);
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            {
+                // la livraison continue côté PS7 même si le COO ne répond pas
+                logger.LogWarning("Statut {Statut} pas envoyé au COO pour {OrderId} : {Message}", statut, orderId, e.Message);
+                return;
+            }
+        }
+    }
+
     public static bool EstPanne(Exception e, HttpContext context) =>
         e is HttpRequestException || (e is TaskCanceledException && !context.RequestAborted.IsCancellationRequested);
 

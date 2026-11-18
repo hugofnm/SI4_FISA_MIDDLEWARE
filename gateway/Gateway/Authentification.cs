@@ -83,6 +83,7 @@ public static class Authentification
         services.AddAuthorizationBuilder()
             .AddPolicy(Acces.Connecte, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(Acces.Restaurateur, policy => policy.RequireRole(Acces.Restaurateur, Acces.Admin))
+            .AddPolicy(Acces.Livreur, policy => policy.RequireRole(Acces.Livreur, Acces.Admin))
             .AddPolicy(Acces.Admin, policy => policy.RequireRole(Acces.Admin));
 
         return services;

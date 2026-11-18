@@ -2,6 +2,7 @@ using System.ServiceModel;
 using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Gateway;
 
@@ -12,6 +13,20 @@ public interface IPs7Client
     Driver GetDriver(Guid driverId);
     Quote RequestQuote(DeliveryRequest request);
     DeliveryJob AcceptQuote(Guid quoteId);
+
+    // côté livreur
+    List<Driver> GetDrivers();
+    Driver CreateDriver(Driver driver);
+    void SetDriverStatus(Guid driverId, DriverStatus status);
+    void UpdateDriverPosition(Guid driverId, Position position);
+    List<DeliveryJob> GetPendingJobs();
+    List<DeliveryJob> GetDriverJobs(Guid driverId);
+    JobDetails GetJobDetails(Guid jobId, Guid driverId);
+    Guid AcceptJob(Guid jobId, Guid driverId);
+    DeliveryJob GetJobByFollowId(Guid followId);
+    void UpdateTrackingPosition(Guid followId, Position position);
+    void ConfirmPickup(Guid followId);
+    void CompleteDelivery(Guid followId);
 }
 
 // même principe que QuoteDependencies
@@ -37,10 +52,24 @@ public sealed class Ps7Client : IPs7Client
     public Quote RequestQuote(DeliveryRequest request) => Call(_quotes, client => client.RequestQuote(request));
     public DeliveryJob AcceptQuote(Guid quoteId) => Call(_quotes, client => client.AcceptQuote(quoteId));
 
+    public List<Driver> GetDrivers() => Call(_drivers, client => client.GetDrivers());
+    public Driver CreateDriver(Driver driver) => Call(_drivers, client => client.CreateDriver(driver));
+    public void SetDriverStatus(Guid driverId, DriverStatus status) => Call(_drivers, client => client.SetStatus(driverId, status));
+    public void UpdateDriverPosition(Guid driverId, Position position) => Call(_drivers, client => client.UpdatePosition(driverId, position));
+    public List<DeliveryJob> GetPendingJobs() => Call(_jobs, client => client.GetPendingJobs());
+    public List<DeliveryJob> GetDriverJobs(Guid driverId) => Call(_jobs, client => client.GetDriverJobs(driverId));
+    public JobDetails GetJobDetails(Guid jobId, Guid driverId) => Call(_jobs, client => client.GetJobDetails(jobId, driverId));
+    public Guid AcceptJob(Guid jobId, Guid driverId) => Call(_jobs, client => client.AcceptJob(jobId, driverId));
+    public DeliveryJob GetJobByFollowId(Guid followId) => Call(_jobs, client => client.GetJobByFollowId(followId));
+    public void UpdateTrackingPosition(Guid followId, Position position) => Call(_tracking, client => client.UpdatePosition(followId, position));
+    public void ConfirmPickup(Guid followId) => Call(_tracking, client => client.ConfirmPickup(followId));
+    public void CompleteDelivery(Guid followId) => Call(_tracking, client => client.CompleteDelivery(followId));
+
     private static ChannelFactory<T> CreateFactory<T>(string url) where T : class
     {
         return new ChannelFactory<T>(
-            new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(10), OpenTimeout = TimeSpan.FromSeconds(10) },
+            // 30 s pour GetJobDetails qui appelle le routage
+            new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(30), OpenTimeout = TimeSpan.FromSeconds(10) },
             new EndpointAddress(url));
     }
 
@@ -60,4 +89,11 @@ public sealed class Ps7Client : IPs7Client
             throw;
         }
     }
+
+    private static void Call<T>(ChannelFactory<T> factory, Action<T> action) where T : class =>
+        Call(factory, client =>
+        {
+            action(client);
+            return true;
+        });
 }

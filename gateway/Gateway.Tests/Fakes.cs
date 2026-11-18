@@ -100,6 +100,7 @@ public static class FauxCoo
                 : Results.Json(new { status = 404, message = "commande inconnue" }, statusCode: StatusCodes.Status404NotFound));
         app.MapPost("/api/orders/{orderId}/payment", () => Results.Ok(new { paid = true }));
         app.MapGet("/api/admin/alerts", () => Array.Empty<object>());
+        app.MapPost("/api/deliveries/{orderId}/status", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/api/restaurants/{restaurantId}/schedules/{date}", (string restaurantId, string date) =>
             Results.Ok(new { restaurantId, date }));
     }
@@ -133,8 +134,9 @@ public sealed class FauxPs7 : IPs7Client
     public DeliveryStatus GetDeliveryStatus(Guid followId) =>
         new() { FollowId = followId, Status = JobStatus.PICKED_UP, Position = new Position(48.8446, 2.3481) };
 
-    public Driver GetDriver(Guid driverId) =>
-        new() { Id = driverId, Name = "Tom", Status = DriverStatus.DELIVERING, Position = new Position(48.8446, 2.3481) };
+    public Driver GetDriver(Guid driverId) => Livreurs.TryGetValue(driverId, out var livreur)
+        ? livreur
+        : new() { Id = driverId, Name = "Tom", Status = DriverStatus.DELIVERING, Position = new Position(48.8446, 2.3481) };
 
     public Quote RequestQuote(DeliveryRequest request)
     {
@@ -148,8 +150,58 @@ public sealed class FauxPs7 : IPs7Client
     {
         if (quoteId != QuoteConnu)
             throw new FaultException("Devis introuvable ou déjà accepté.");
-        return Mission(Guid.NewGuid());
+        var mission = Mission(Guid.NewGuid());
+        mission.Status = JobStatus.PENDING;
+        mission.DriverId = null;
+        mission.FollowId = null;
+        Missions[mission.Id] = mission;
+        return mission;
     }
+
+    // livreurs et missions en mémoire
+    public ConcurrentDictionary<Guid, Driver> Livreurs { get; } = new();
+    public ConcurrentDictionary<Guid, DeliveryJob> Missions { get; } = new();
+
+    public List<Driver> GetDrivers() => Livreurs.Values.ToList();
+
+    public Driver CreateDriver(Driver driver)
+    {
+        var cree = new Driver { Name = driver.Name, Position = driver.Position };
+        Livreurs[cree.Id] = cree;
+        return cree;
+    }
+
+    public void SetDriverStatus(Guid driverId, DriverStatus status) => Livreurs[driverId].Status = status;
+
+    public void UpdateDriverPosition(Guid driverId, Position position) => Livreurs[driverId].Position = position;
+
+    public List<DeliveryJob> GetPendingJobs() => Missions.Values.Where(j => j.Status == JobStatus.PENDING).ToList();
+
+    public List<DeliveryJob> GetDriverJobs(Guid driverId) =>
+        Missions.Values.Where(j => j.DriverId == driverId && j.Status is JobStatus.ACCEPTED or JobStatus.PICKED_UP).ToList();
+
+    public JobDetails GetJobDetails(Guid jobId, Guid driverId) => new() { Job = Missions[jobId], DeadlinesRespected = true };
+
+    public Guid AcceptJob(Guid jobId, Guid driverId)
+    {
+        var mission = Missions[jobId];
+        if (mission.Status != JobStatus.PENDING)
+            throw new FaultException($"La mission {jobId} n'est plus disponible.");
+        mission.Status = JobStatus.ACCEPTED;
+        mission.DriverId = driverId;
+        mission.FollowId = Guid.NewGuid();
+        return mission.FollowId.Value;
+    }
+
+    public DeliveryJob GetJobByFollowId(Guid followId) =>
+        Missions.Values.FirstOrDefault(j => j.FollowId == followId) ?? throw new FaultException($"Suivi {followId} introuvable.");
+
+    public void UpdateTrackingPosition(Guid followId, Position position) =>
+        Livreurs[GetJobByFollowId(followId).DriverId!.Value].Position = position;
+
+    public void ConfirmPickup(Guid followId) => GetJobByFollowId(followId).Status = JobStatus.PICKED_UP;
+
+    public void CompleteDelivery(Guid followId) => GetJobByFollowId(followId).Status = JobStatus.DELIVERED;
 
     private static DeliveryJob Mission(Guid id) => new()
     {

@@ -11,6 +11,7 @@ public static class Acces
     public const string Public = "Anonymous";
     public const string Connecte = "connecte";
     public const string Restaurateur = "restaurateur";
+    public const string Livreur = "livreur";
     public const string Admin = "admin";
 }
 
