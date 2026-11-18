@@ -1,7 +1,5 @@
 export const NOM_SITE = "polymiam";
 
-export const ADRESSE_PAR_DEFAUT = "12 rue des Écoles, Paris";
-
 export const PAGES = {
     accueil: "/",
     restaurant: "/pages/restaurant/",

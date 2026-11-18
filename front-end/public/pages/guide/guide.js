@@ -1,7 +1,7 @@
 import { ouvrirModale } from "../../components/modale/modale.js";
 import { formaterPrix } from "../../utils/format.js";
 import { ajouterAuPanier, totalPanier } from "../../utils/stockage.js";
-import { CARTES, RESTAURANTS } from "../../utils/api/donnees-exemple.js";
+import { CARTES, RESTAURANTS } from "./donnees-guide.js";
 
 const COULEURS = [
     ["--couleur-fond", "Fond des pages"],
