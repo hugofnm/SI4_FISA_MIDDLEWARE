@@ -196,3 +196,10 @@ export const PROFIL = {
     adresse: "12 rue des Écoles, 75005 Paris",
     preferences: ["Végétarien", "Sans arachides"]
 };
+
+// GET /api/users : utilisateurs inscrits côté COO (UserDto). Les identifiants réels sont générés par COO.
+export const UTILISATEURS = [
+    { id: "6f1d3b2a-8c4e-4a7f-9b10-2e5c7d9a1a11", username: "alice", campusStatus: "STUDENT" },
+    { id: "0c8e5f47-1d2b-4e93-a6c8-7b4f2e9d0b22", username: "bob", campusStatus: "STAFF" },
+    { id: "9a2c6e18-4f7b-4d05-8e3a-1c9b5d7f2c33", username: "chloe", campusStatus: "NONE" }
+];
