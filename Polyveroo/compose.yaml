@@ -18,7 +18,9 @@ services:
       # si on ouvre le port sur le réseau il faut repasser par POSTGRES_PASSWORD
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "127.0.0.1:5432:5432"
+      # POLYVEROO_DB_PORT si 5432 est déjà pris (par exemple par la base du COO) ;
+      # les services lisent alors ConnectionStrings__Jobs/Quotes/Drivers avec ce port
+      - "127.0.0.1:${POLYVEROO_DB_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
