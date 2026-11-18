@@ -96,25 +96,16 @@ public static class Authentification
 
     public static void MapAuthentification(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/auth/login", async (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
-        {
-            var retour = CheminLocal(returnUrl);
-            if (context.User.Identity?.IsAuthenticated == true)
-            {
-                context.Response.Redirect(retour);
-                return;
-            }
-            try
-            {
-                await context.ChallengeAsync(Oidc, new AuthenticationProperties { RedirectUri = retour });
-            }
-            catch (InvalidOperationException e) when (!context.Response.HasStarted)
-            {
-                // la configuration OIDC n'a pas pu être lue : Keycloak est arrêté ou l'adresse est fausse
-                loggers.CreateLogger("Gateway.Authentification").LogWarning("Keycloak injoignable : {Message}", e.Message);
-                context.Response.Redirect("/pages/connexion/?erreur=keycloak");
-            }
-        });
+        app.MapGet("/auth/login", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
+            Connecter(context, returnUrl, inscription: false, loggers));
+
+        // même chose, mais Keycloak ouvre directement son formulaire de création de compte
+        app.MapGet("/auth/register", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
+            Connecter(context, returnUrl, inscription: true, loggers));
+
+        // nom, e-mail et mot de passe se modifient dans la console du compte Keycloak
+        app.MapGet("/auth/compte", (IOptions<GatewayOptions> options) =>
+            Results.Redirect(options.Value.Oidc.Authority.TrimEnd('/') + "/account"));
 
         // en POST pour qu'un lien ou une image d'un autre site ne puisse pas déconnecter l'utilisateur
         app.MapPost("/auth/logout", (HttpContext context) =>
@@ -148,6 +139,30 @@ public static class Authentification
                 roles = context.User.FindAll(ClaimRoles).Select(claim => claim.Value).ToArray(),
             });
         }).RequireAuthorization(Acces.Connecte);
+    }
+
+    private static async Task Connecter(HttpContext context, string? returnUrl, bool inscription, ILoggerFactory loggers)
+    {
+        var retour = CheminLocal(returnUrl);
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            context.Response.Redirect(retour);
+            return;
+        }
+
+        var proprietes = new OpenIdConnectChallengeProperties { RedirectUri = retour };
+        if (inscription)
+            proprietes.Prompt = "create";
+        try
+        {
+            await context.ChallengeAsync(Oidc, proprietes);
+        }
+        catch (InvalidOperationException e) when (!context.Response.HasStarted)
+        {
+            // la configuration OIDC n'a pas pu être lue : Keycloak est arrêté ou l'adresse est fausse
+            loggers.CreateLogger("Gateway.Authentification").LogWarning("Keycloak injoignable : {Message}", e.Message);
+            context.Response.Redirect("/pages/connexion/?erreur=keycloak");
+        }
     }
 
     // même règle que adresseDeRetour() de la page connexion : un chemin du site seulement

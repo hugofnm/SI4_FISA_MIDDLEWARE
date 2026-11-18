@@ -144,6 +144,24 @@ public class AccesTests(PasserelleFixture passerelle)
         Assert.Contains("code_challenge_method=S256", adresse);
     }
 
+    [Fact]
+    public async Task Register_AsksKeycloakForTheSignUpForm()
+    {
+        var reponse = await passerelle.Client().GetAsync("/auth/register?returnUrl=/pages/commandes/");
+
+        Assert.Equal(HttpStatusCode.Redirect, reponse.StatusCode);
+        Assert.Contains("prompt=create", reponse.Headers.Location!.ToString());
+    }
+
+    [Fact]
+    public async Task AccountPage_IsTheKeycloakAccountConsole()
+    {
+        var reponse = await passerelle.Client("alice").GetAsync("/auth/compte");
+
+        Assert.Equal(HttpStatusCode.Redirect, reponse.StatusCode);
+        Assert.Equal("http://keycloak.test/realms/polymiam/account", reponse.Headers.Location!.ToString());
+    }
+
     [Theory]
     [InlineData("/pages/commandes/", "/pages/commandes/")]
     [InlineData("https://evil.example/", "/")]
