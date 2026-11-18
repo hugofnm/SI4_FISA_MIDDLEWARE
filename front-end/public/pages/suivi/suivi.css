@@ -1,0 +1,215 @@
+.suivi__message[hidden],
+.suivi__colonnes[hidden],
+.suivi__attente[hidden],
+.suivi__carte-secours[hidden],
+.suivi__livreur[hidden],
+.suivi__information[hidden],
+.suivi__annuler[hidden],
+.suivi__simulation[hidden] {
+    display: none;
+}
+
+.suivi__message {
+    max-width: 44rem;
+}
+
+.suivi__carte {
+    position: relative;
+    min-width: 0;
+    min-height: 34rem;
+    overflow: hidden;
+    border-radius: var(--arrondi-carte);
+    background: var(--couleur-neutre-clair);
+}
+
+.suivi__carte-canvas {
+    min-height: 34rem;
+    height: 100%;
+    z-index: 0;
+}
+
+.suivi__etiquette {
+    position: absolute;
+    z-index: 500;
+    top: var(--espace-l);
+    left: var(--espace-l);
+    padding: var(--espace-s) var(--espace-l);
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-surface);
+    color: var(--couleur-vert);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    pointer-events: none;
+}
+
+.suivi__attente {
+    position: absolute;
+    z-index: 500;
+    top: 50%;
+    left: 50%;
+    width: min(20rem, calc(100% - 2 * var(--espace-l)));
+    padding: var(--espace-l);
+    border-radius: var(--arrondi-carte);
+    background: var(--couleur-surface);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0.25rem 1rem var(--couleur-voile);
+    pointer-events: none;
+}
+
+.suivi__attente p {
+    margin-top: var(--espace-s);
+    font-size: var(--taille-menu);
+}
+
+.suivi__carte-secours {
+    position: absolute;
+    z-index: 500;
+    inset: auto var(--espace-l) var(--espace-l);
+    padding: var(--espace-m);
+    border-radius: var(--arrondi-bouton);
+    background: var(--couleur-surface);
+}
+
+.suivi__panneau {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-m);
+    min-height: 34rem;
+}
+
+.suivi__panneau .carte__separateur {
+    margin-block: var(--espace-s);
+}
+
+.suivi__badge {
+    padding: var(--espace-s) var(--espace-l);
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-vert-clair);
+    color: var(--couleur-vert);
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+}
+
+.suivi__etapes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-l);
+    margin-block: var(--espace-m);
+}
+
+.suivi__etape {
+    display: grid;
+    grid-template-columns: var(--espace-l) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--espace-s);
+    font-size: var(--taille-menu);
+}
+
+.suivi__etape-marque {
+    display: grid;
+    place-items: center;
+    width: var(--espace-m);
+    height: var(--espace-m);
+    border: 1px solid var(--couleur-texte-discret);
+    border-radius: var(--arrondi-plein);
+    font-size: var(--taille-menu);
+    line-height: 1;
+}
+
+.suivi__etape--terminee .suivi__etape-marque {
+    width: var(--espace-l);
+    border: 0;
+    font-weight: var(--graisse-forte);
+}
+
+.suivi__etape--active .suivi__etape-marque {
+    background: var(--couleur-vert);
+    border-color: var(--couleur-vert);
+}
+
+.suivi__etape--active .suivi__etape-texte {
+    font-weight: var(--graisse-forte);
+}
+
+.suivi__etape-heure {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-sur-titre);
+    white-space: nowrap;
+}
+
+.suivi__livreur,
+.suivi__information,
+.suivi__recapitulatif {
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+}
+
+.suivi__annuler {
+    align-self: flex-start;
+    min-height: auto;
+    padding-inline: 0;
+}
+
+.suivi__notification {
+    color: var(--couleur-danger);
+    font-size: var(--taille-menu);
+}
+
+.suivi__notification:empty {
+    display: none;
+}
+
+.suivi__simulation,
+.suivi__precision {
+    font-size: var(--taille-menu);
+}
+
+.suivi__precision {
+    margin-top: var(--espace-m);
+}
+
+.suivi__repere {
+    display: block;
+    width: var(--espace-l);
+    height: var(--espace-l);
+    border: 3px solid var(--couleur-surface);
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-sombre);
+    box-shadow: 0 0.125rem 0.5rem var(--couleur-voile);
+}
+
+.suivi__repere--destination {
+    background: var(--couleur-vert);
+}
+
+.suivi__repere--livreur {
+    background: var(--couleur-danger);
+}
+
+.suivi__infobulle {
+    padding: var(--espace-xs) var(--espace-s);
+    border: 0;
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-surface);
+    color: var(--couleur-texte);
+    font-family: var(--police);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    box-shadow: 0 0.125rem 0.5rem var(--couleur-voile);
+}
+
+@media (max-width: 900px) {
+    .suivi__carte,
+    .suivi__carte-canvas {
+        min-height: 22rem;
+    }
+
+    .suivi__panneau {
+        min-height: auto;
+    }
+
+    .suivi__etiquette {
+        top: var(--espace-m);
+        left: var(--espace-m);
+    }
+}

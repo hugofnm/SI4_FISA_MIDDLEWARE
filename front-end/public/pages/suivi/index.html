@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Suivi de commande – polyveroo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/components/modale/modale.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="/pages/suivi/suivi.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/suivi/suivi.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete page-active="commandes"></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur pile">
+        <div class="entete-page">
+            <p class="entete-page__sur-titre" id="numero-commande">Suivi de commande</p>
+            <h1 class="entete-page__titre" id="titre-suivi">Chargement du suivi…</h1>
+            <p class="entete-page__sous-titre" id="description-suivi"></p>
+        </div>
+
+        <p class="carte suivi__message" id="message-chargement" role="status">Chargement de votre commande…</p>
+        <section class="carte pile suivi__message" id="message-erreur" aria-labelledby="titre-erreur" hidden>
+            <h2 class="carte__titre" id="titre-erreur">Suivi indisponible</h2>
+            <p class="texte-discret" id="texte-erreur"></p>
+            <a class="bouton bouton--secondaire" id="lien-retour" href="/">Retour à l’accueil</a>
+        </section>
+
+        <div class="colonnes suivi__colonnes" id="contenu-suivi" hidden>
+            <section class="suivi__carte" aria-label="Carte de la livraison">
+                <div class="suivi__carte-canvas" id="carte-suivi" role="img" aria-label="Position du restaurant et de la livraison"></div>
+                <span class="suivi__etiquette" id="etiquette-carte">Carte de démonstration</span>
+                <div class="suivi__attente" id="attente-livreur" hidden>
+                    <strong>Recherche d’un livreur</strong>
+                    <p class="texte-discret">La carte s’actualisera dès qu’il accepte.</p>
+                </div>
+                <p class="suivi__carte-secours" id="carte-secours" hidden>La carte n’est pas disponible pour le moment. Le suivi reste affiché à droite.</p>
+            </section>
+
+            <aside class="carte suivi__panneau" aria-label="État de la livraison">
+                <p class="suivi__badge" id="badge-statut"></p>
+                <h2 class="carte__titre" id="titre-statut"></h2>
+                <p class="texte-discret" id="texte-statut"></p>
+                <hr class="carte__separateur">
+                <ol class="suivi__etapes" id="etapes-suivi" aria-label="Étapes de la livraison"></ol>
+                <hr class="carte__separateur">
+                <p class="suivi__livreur" id="nom-livreur" hidden></p>
+                <p class="suivi__information" id="information-attente" hidden>Vous serez averti dès qu’un livreur accepte.</p>
+                <button class="bouton bouton--danger suivi__annuler" id="bouton-annuler" type="button" hidden>Annuler la livraison</button>
+                <p class="suivi__notification" id="notification-suivi" role="status"></p>
+            </aside>
+        </div>
+        <p class="texte-discret suivi__simulation" id="note-simulation" hidden>Suivi de démonstration : les positions et les horaires affichés sont simulés. Aucune livraison réelle n’est en cours.</p>
+    </main>
+
+    <dialog class="modale" id="modale-annulation" aria-labelledby="titre-annulation" aria-describedby="texte-annulation">
+        <form class="modale__contenu" method="dialog">
+            <h2 class="modale__titre" id="titre-annulation">Annuler cette livraison ?</h2>
+            <p class="texte-discret" id="texte-annulation">La livraison est déjà prise en charge. Des frais peuvent s’appliquer selon l’état de préparation.</p>
+            <hr class="carte__separateur">
+            <p class="suivi__recapitulatif" id="recapitulatif-annulation"></p>
+            <p class="texte-discret suivi__precision">Le montant et les conditions d’annulation seront confirmés avant toute action définitive.</p>
+            <div class="modale__actions">
+                <button class="bouton bouton--principal" value="conserver" autofocus>Conserver la livraison</button>
+                <button class="bouton bouton--secondaire" value="annuler">Poursuivre l’annulation</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

@@ -40,6 +40,12 @@
     font-size: var(--taille-menu);
 }
 
+.devis__actions-confirmation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-m);
+}
+
 @media (max-width: 900px) {
     .devis__prix {
         position: static;
