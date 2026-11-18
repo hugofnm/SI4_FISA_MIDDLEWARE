@@ -1,13 +1,16 @@
 import { ouvrirModale } from "/components/modale/modale.js";
-import { lireSuiviCommande } from "/utils/api/ps7.js";
-import { ErreurApi, MODE_EXEMPLE } from "/utils/api/client.js";
-import { formaterCreneau, formaterHeure } from "/utils/format.js";
+import { ErreurApi } from "/utils/api/client.js";
+import { lireCommande, lireRestaurant, suivreLivraison } from "/utils/api/coo.js";
+import { lireLivreur, lireMission, lireSuiviLivraison } from "/utils/api/ps7.js";
+import { formaterHeure } from "/utils/format.js";
+import { lieuParTitre, positionLivraison, positionRetrait } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
-import { CLES, lire } from "/utils/stockage.js";
+import { CLES, lire, lireMissionLocale } from "/utils/stockage.js";
 
-const commande = lire(CLES.commandeEnCours);
-const parametreEtat = new URLSearchParams(location.search).get("etat");
-const etatForce = MODE_EXEMPLE && ["recherche", "accepte"].includes(parametreEtat) ? parametreEtat : null;
+// La commande vient du COO (?id=orderId depuis la page Commandes, sinon la dernière commande passée ici).
+// Si on connaît la mission PS7 (jobId gardé au devis), on y lit le statut réel, le livreur et sa position.
+const orderId = new URLSearchParams(location.search).get("id") ?? lire(CLES.commandeEnCours)?.id ?? null;
+
 const elements = {
     chargement: document.getElementById("message-chargement"),
     erreur: document.getElementById("message-erreur"),
@@ -25,7 +28,6 @@ const elements = {
     attenteCarte: document.getElementById("attente-livreur"),
     annuler: document.getElementById("bouton-annuler"),
     notification: document.getElementById("notification-suivi"),
-    noteSimulation: document.getElementById("note-simulation"),
     etiquetteCarte: document.getElementById("etiquette-carte"),
     carteSecours: document.getElementById("carte-secours"),
     carte: document.getElementById("carte-suivi"),
@@ -34,33 +36,85 @@ const elements = {
     recapitulatif: document.getElementById("recapitulatif-annulation")
 };
 
+// DeliveryStatus du COO ramené aux statuts de mission PS7 (PENDING, ACCEPTED, PICKED_UP, DELIVERED, CANCELLED)
+const DEPUIS_COO = {
+    REQUESTED: "PENDING",
+    ACCEPTED: "PENDING",
+    ASSIGNED: "ACCEPTED",
+    AT_PICKUP: "ACCEPTED",
+    PICKED_UP: "PICKED_UP",
+    IN_TRANSIT: "PICKED_UP",
+    ARRIVED: "PICKED_UP",
+    DELIVERED: "DELIVERED",
+    CLOSED: "DELIVERED",
+    REJECTED: "CANCELLED",
+    FAILED: "CANCELLED",
+    CANCELLED: "CANCELLED"
+};
+
 let carte = null;
 let calques = null;
+let restaurant = null;
 let missionCourante = null;
 let statutPrecedent = null;
 let actualisationEnCours = false;
 let carteCadree = false;
 let erreurActualisation = false;
 
-document.getElementById("lien-retour").href = PAGES.accueil;
+document.getElementById("lien-retour").href = PAGES.commandes;
 
-function heureOuTexte(valeur) {
-    const date = new Date(valeur);
-    return Number.isNaN(date.getTime()) ? "À venir" : formaterHeure(date);
+/* ---------- Lecture des données ---------- */
+
+function statutDepuisCoo(commande, livraison) {
+    if (commande.status === "CANCELLED") return "CANCELLED";
+    if (commande.status === "DONE") return "DELIVERED";
+    return DEPUIS_COO[livraison?.status] ?? "PENDING";
 }
 
-function heureCreneau(mission) {
-    if (mission.creneau?.debut && mission.creneau?.fin) {
-        return formaterCreneau(mission.creneau.debut, mission.creneau.fin);
+async function lireSuivi() {
+    const [commande, livraison] = await Promise.all([
+        lireCommande(orderId),
+        suivreLivraison(orderId).catch(cause => {
+            if (cause instanceof ErreurApi && cause.statut === 404) return null;
+            throw cause;
+        })
+    ]);
+    if (!["REGISTERED", "DONE", "CANCELLED"].includes(commande.status)) {
+        throw new ErreurApi("Cette commande n’est pas encore payée : terminez le devis pour suivre sa livraison.", 409);
     }
-    if (mission.deadline) {
-        const fin = new Date(mission.deadline);
-        if (!Number.isNaN(fin.getTime())) {
-            return formaterCreneau(new Date(fin.getTime() - 30 * 60_000), fin);
+    restaurant ??= await lireRestaurant(commande.restaurantId).catch(() => null);
+
+    const locale = lireMissionLocale(orderId);
+    const lieu = lieuParTitre(commande.deliveryLocation?.title);
+    const mission = {
+        numero: orderId.slice(0, 8).toUpperCase(),
+        restaurantNom: commande.restaurantName,
+        lieu: commande.deliveryLocation?.title ?? "votre lieu de livraison",
+        statut: statutDepuisCoo(commande, livraison),
+        creeLe: locale?.creeLe ?? null,
+        heurePrevue: livraison?.estimatedArrivalTime ?? livraison?.requestedDeliveryTime ?? commande.requestedDeliveryTime,
+        pickup: positionRetrait(restaurant ?? { name: commande.restaurantName }),
+        dropoff: lieu ? positionLivraison(lieu) : null,
+        livreur: null,
+        ps7: false
+    };
+
+    if (locale?.jobId) {
+        const job = await lireMission(locale.jobId);
+        mission.ps7 = true;
+        mission.statut = job.status;
+        mission.pickup = job.request?.pickup ?? mission.pickup;
+        mission.dropoff = job.request?.dropoff ?? mission.dropoff;
+        if (job.followId && job.driverId && job.status !== "PENDING") {
+            const [suivi, livreur] = await Promise.all([lireSuiviLivraison(job.followId), lireLivreur(job.driverId)]);
+            mission.statut = suivi.status;
+            mission.livreur = { id: job.driverId, nom: livreur.name, position: suivi.position };
         }
     }
-    return "à confirmer";
+    return mission;
 }
+
+/* ---------- Carte ---------- */
 
 function estPositionValide(position) {
     return position && Number.isFinite(Number(position.latitude)) && Number.isFinite(Number(position.longitude))
@@ -108,28 +162,32 @@ function afficherCarte(mission) {
         points.push(coordonnees(mission.pickup));
     }
     if (estPositionValide(mission.dropoff)) {
-        creerRepere(mission.dropoff, "Adresse de livraison", "suivi__repere--destination").addTo(calques);
+        creerRepere(mission.dropoff, mission.lieu, "suivi__repere--destination").addTo(calques);
         points.push(coordonnees(mission.dropoff));
     }
     if (estPositionValide(mission.livreur?.position)) {
         creerRepere(mission.livreur.position, `Livreur ${mission.livreur.nom}`, "suivi__repere--livreur").addTo(calques);
         points.push(coordonnees(mission.livreur.position));
     }
-    if (mission.simulation && Array.isArray(mission.trace) && mission.trace.length > 1) {
-        const vert = getComputedStyle(document.documentElement).getPropertyValue("--couleur-vert").trim();
-        window.L.polyline(mission.trace, { color: vert, weight: 5 }).addTo(calques);
-    }
     if (points.length === 0) {
         elements.carteSecours.hidden = false;
     } else if (!carteCadree || statutPrecedent !== mission.statut) {
         if (points.length > 1) {
-            carte.fitBounds(points, { padding: [36, 36], maxZoom: 15 });
+            carte.fitBounds(points, { padding: [36, 36], maxZoom: 16 });
         } else {
-            carte.setView(points[0], 14);
+            carte.setView(points[0], 15);
         }
         carteCadree = true;
     }
     carte.invalidateSize();
+}
+
+/* ---------- Statut et étapes ---------- */
+
+function heureOuTexte(valeur, texte = "À venir") {
+    if (!valeur) return texte;
+    const date = new Date(valeur);
+    return Number.isNaN(date.getTime()) ? texte : formaterHeure(date);
 }
 
 function ajouterEtape(libelle, statut, heure) {
@@ -152,24 +210,16 @@ function ajouterEtape(libelle, statut, heure) {
 function afficherEtapes(mission) {
     elements.etapes.replaceChildren();
     if (mission.statut === "CANCELLED") {
-        ajouterEtape("Commande annulée", "terminee", "");
+        ajouterEtape("Livraison annulée", "terminee", "");
         return;
     }
-    const ordre = { PENDING: 1, ACCEPTED: 2, PICKED_UP: 2, DELIVERED: 3, CANCELLED: 0 };
-    const progression = ordre[mission.statut] ?? 0;
-    const depart = new Date(mission.creeLe);
-    const preparation = new Date(depart.getTime() + 6 * 60_000);
-    const heurePreparation = mission.simulation && !Number.isNaN(preparation.getTime())
-        ? preparation.getTime() <= Date.now() ? heureOuTexte(preparation) : "En cours" : "";
-    const heureAcceptation = mission.simulation && progression >= 2 && !Number.isNaN(depart.getTime())
-        ? heureOuTexte(new Date(Math.min(Date.now(), depart.getTime() + 15_000))) : "";
-    ajouterEtape("Commande confirmée", "terminee", heureOuTexte(mission.creeLe));
-    ajouterEtape(mission.simulation ? `${mission.restaurantNom} prépare votre repas` : "Préparation du repas",
-        progression > 1 ? "terminee" : "active", heurePreparation);
-    ajouterEtape(progression >= 2 ? `${mission.livreur?.nom || "Un livreur"} a pris en charge la livraison` : "Recherche d’un livreur",
-        progression > 2 ? "terminee" : progression === 2 ? "active" : "a-venir",
-        progression >= 2 ? heureAcceptation : "En cours");
-    ajouterEtape("Livraison à votre porte", progression === 3 ? "terminee" : "a-venir", heureOuTexte(mission.deadline));
+    const progression = { PENDING: 1, ACCEPTED: 2, PICKED_UP: 3, DELIVERED: 4 }[mission.statut] ?? 1;
+    ajouterEtape("Commande payée", "terminee", heureOuTexte(mission.creeLe, ""));
+    ajouterEtape(progression >= 2 ? `${mission.livreur?.nom || "Un livreur"} a accepté la livraison` : "Recherche d’un livreur",
+        progression >= 2 ? "terminee" : "active", progression >= 2 ? "" : "En cours");
+    ajouterEtape("Repas récupéré au restaurant", progression >= 3 ? "terminee" : progression === 2 ? "active" : "a-venir", "");
+    ajouterEtape(`Livraison · ${mission.lieu}`, progression === 4 ? "terminee" : progression === 3 ? "active" : "a-venir",
+        heureOuTexte(mission.heurePrevue));
 }
 
 function afficherMission(mission) {
@@ -177,33 +227,29 @@ function afficherMission(mission) {
     const enAttente = mission.statut === "PENDING";
     const livree = mission.statut === "DELIVERED";
     const annulee = mission.statut === "CANCELLED";
-    elements.numero.textContent = `Commande n° ${mission.numero}`;
+    const heure = heureOuTexte(mission.heurePrevue, "l’heure choisie");
+
+    elements.numero.textContent = `Commande n° ${mission.numero} · ${mission.restaurantNom}`;
     elements.titre.textContent = annulee ? "Livraison annulée" : enAttente ? "Commande confirmée"
         : livree ? "Votre repas est arrivé" : "Votre repas arrive";
-    elements.description.textContent = enAttente
-        ? mission.simulation ? `${mission.restaurantNom} prépare vos plats. Nous cherchons un livreur.`
-            : "Nous cherchons un livreur pour votre commande."
-        : annulee ? "Cette livraison a été annulée."
-            : livree ? "Votre livraison est terminée."
-            : `Suivi ${mission.simulation ? "simulé" : "actualisé"} · livraison estimée à ${heureOuTexte(mission.deadline)}`;
-    elements.badge.textContent = annulee ? "Livraison annulée" : enAttente ? "✓ Devis approuvé"
+    elements.description.textContent = annulee ? "Cette livraison a été annulée."
+        : livree ? "Votre livraison est terminée."
+        : `Livraison prévue à ${heure} · ${mission.lieu}`;
+    elements.badge.textContent = annulee ? "Livraison annulée" : enAttente ? "✓ Commande payée"
         : livree ? "✓ Livraison effectuée" : "✓ Un livreur a accepté";
-    elements.titreStatut.textContent = annulee ? "Commande annulée" : enAttente
-        ? mission.simulation ? "Préparation en cours" : "Recherche d’un livreur"
-        : livree ? "Commande livrée" : `Arrivée estimée à ${heureOuTexte(mission.deadline)}`;
+    elements.titreStatut.textContent = annulee ? "Commande annulée" : enAttente ? "Recherche d’un livreur"
+        : livree ? "Commande livrée" : `Livraison prévue à ${heure}`;
     elements.texteStatut.textContent = annulee ? "Le suivi de cette commande est terminé."
-        : enAttente ? `Livraison prévue entre ${heureCreneau(mission)}`
+        : enAttente ? `Le restaurant prépare votre repas pour ${heure}.`
         : livree ? "Merci pour votre commande."
-            : mission.statut === "PICKED_UP" ? `${mission.livreur?.nom || "Votre livreur"} est en route vers vous`
-                : `${mission.livreur?.nom || "Un livreur"} a accepté votre livraison`;
+            : mission.statut === "PICKED_UP" ? `${mission.livreur?.nom || "Votre livreur"} est en route vers ${mission.lieu}.`
+                : `${mission.livreur?.nom || "Un livreur"} va récupérer votre repas au restaurant.`;
     elements.livreur.textContent = mission.livreur ? `Votre livreur · ${mission.livreur.nom}` : "";
     elements.livreur.hidden = !mission.livreur;
     elements.attente.hidden = !enAttente;
     elements.attenteCarte.hidden = !enAttente;
     elements.annuler.hidden = enAttente || livree || annulee;
-    elements.etiquetteCarte.textContent = enAttente ? mission.simulation ? "Carte de démonstration" : "Carte de la livraison"
-        : mission.simulation ? "● Position simulée" : "● Position du livreur";
-    elements.noteSimulation.hidden = !mission.simulation;
+    elements.etiquetteCarte.textContent = mission.livreur ? "● Position du livreur" : "Carte de la livraison";
     afficherEtapes(mission);
     elements.chargement.hidden = true;
     elements.erreur.hidden = true;
@@ -213,27 +259,30 @@ function afficherMission(mission) {
         elements.notification.textContent = "";
         erreurActualisation = false;
     }
-    if (statutPrecedent === "PENDING" && mission.statut === "ACCEPTED") {
+    if (statutPrecedent === "PENDING" && mission.statut !== "PENDING" && !annulee) {
         elements.notification.textContent = `Un livreur a accepté votre livraison : ${mission.livreur?.nom || "suivi disponible"}.`;
     }
     statutPrecedent = mission.statut;
+}
+
+function afficherErreur(texte) {
+    elements.chargement.hidden = true;
+    elements.texteErreur.textContent = texte;
+    elements.erreur.hidden = false;
 }
 
 async function actualiser() {
     if (actualisationEnCours || document.hidden) return;
     actualisationEnCours = true;
     try {
-        const mission = await lireSuiviCommande(commande, { etatForce });
-        afficherMission(mission);
+        afficherMission(await lireSuivi());
     } catch (cause) {
         const message = cause instanceof ErreurApi ? cause.message : "Une erreur inattendue est survenue.";
         if (missionCourante) {
             elements.notification.textContent = `Impossible d’actualiser le suivi. ${message}`;
             erreurActualisation = true;
-        } else {
-            elements.chargement.hidden = true;
-            elements.texteErreur.textContent = message;
-            elements.erreur.hidden = false;
+        } else if (!(cause instanceof ErreurApi && cause.statut === 401)) {
+            afficherErreur(message);
         }
     } finally {
         actualisationEnCours = false;
@@ -248,13 +297,19 @@ elements.annuler.addEventListener("click", async () => {
     elements.recapitulatif.textContent = `Commande n° ${missionCourante.numero} · ${missionCourante.restaurantNom}`;
     const choix = await ouvrirModale(elements.modale);
     if (choix === "annuler") {
+        // ni le COO ni PS7 n'ont encore d'opération d'annulation
         elements.notification.textContent = "L’annulation en ligne n’est pas encore disponible. Votre livraison reste active.";
     }
 });
 
-actualiser();
-const minuterie = window.setInterval(actualiser, 5_000);
-document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) actualiser();
-});
-window.addEventListener("pagehide", () => window.clearInterval(minuterie), { once: true });
+if (!orderId) {
+    afficherErreur("Aucune commande à suivre. Retrouvez vos commandes dans l’onglet Commandes.");
+} else {
+    actualiser();
+    // la page relit l'état toutes les 5 s : c'est ainsi qu'on voit le livreur accepter
+    const minuterie = window.setInterval(actualiser, 5_000);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) actualiser();
+    });
+    window.addEventListener("pagehide", () => window.clearInterval(minuterie), { once: true });
+}

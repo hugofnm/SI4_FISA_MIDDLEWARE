@@ -4,8 +4,7 @@
 .suivi__carte-secours[hidden],
 .suivi__livreur[hidden],
 .suivi__information[hidden],
-.suivi__annuler[hidden],
-.suivi__simulation[hidden] {
+.suivi__annuler[hidden] {
     display: none;
 }
 
@@ -159,7 +158,6 @@
     display: none;
 }
 
-.suivi__simulation,
 .suivi__precision {
     font-size: var(--taille-menu);
 }
