@@ -19,7 +19,7 @@ namespace Gateway.Tests;
 
 public record RequeteRecue(string Methode, string CheminEtQuery, Dictionary<string, string> EnTetes, string Corps);
 
-// un vrai petit serveur HTTP sur un port libre : YARP doit relayer par le réseau, comme vers le vrai COO
+// vrai serveur sur un port libre pour que YARP passe par le réseau
 public sealed class FauxServeur : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -65,7 +65,6 @@ public sealed class FauxServeur : IAsyncDisposable
     }
 }
 
-// COO en mémoire : alice et bob, une commande chacun
 public static class FauxCoo
 {
     public static readonly Guid Alice = Guid.Parse("6f1d3b2a-8c4e-4a7f-9b10-2e5c7d9a1a11");
@@ -92,7 +91,7 @@ public static class FauxCoo
         });
         app.MapGet("/api/users/{userId}/orders", () => Array.Empty<object>());
         app.MapGet("/api/restaurants", () => new[] { new { id = "la-tavola", name = "La Tavola" } });
-        // HttpRequest et pas HttpContext : sinon le lambda est pris comme RequestDelegate et le résultat est perdu
+        // HttpRequest et pas HttpContext sinon c'est pris pour un RequestDelegate
         app.MapPost("/api/orders", async (HttpRequest request) =>
             Results.Json(await request.ReadFromJsonAsync<Dictionary<string, object>>(), statusCode: StatusCodes.Status201Created));
         app.MapGet("/api/orders/{orderId}", (string orderId) =>
@@ -120,7 +119,6 @@ public sealed class FauxPs7 : IPs7Client
     public static readonly Guid JobConnu = Guid.Parse("6f1c2a3b-0000-4000-8000-000000000001");
     public static readonly Guid QuoteConnu = Guid.Parse("a2b4c6d8-0000-4000-8000-000000000002");
 
-    // exception levée par tous les appels, pour simuler un service arrêté ou trop lent
     public Exception? Panne { get; set; }
 
     public DeliveryJob GetJob(Guid jobId)
@@ -164,7 +162,7 @@ public sealed class FauxPs7 : IPs7Client
         },
         Price = 7.45m,
         Distance = 1830.5,
-        // comme après un aller-retour SOAP : l'heure est en UTC mais le Kind est perdu
+        // Kind perdu comme après SOAP
         Deadline = new DateTime(2026, 11, 18, 12, 41, 0, DateTimeKind.Unspecified),
         Status = JobStatus.ACCEPTED,
         DriverId = Guid.NewGuid(),
@@ -172,7 +170,7 @@ public sealed class FauxPs7 : IPs7Client
     };
 }
 
-// remplace la session Keycloak dans les tests : l'utilisateur est donné par des en-têtes de test
+// user donné par les headers X-Test-*
 public sealed class AuthTest(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {

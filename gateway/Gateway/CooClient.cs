@@ -7,15 +7,13 @@ public record CompteCoo(Guid Id, string Username, string? CampusStatus);
 
 public record Proprietaire(Guid? UserId, int Statut, string? Corps, string? TypeContenu);
 
-// appels de la passerelle elle-même au COO : lien entre le compte Keycloak et le compte COO, propriétaire d'une commande
 public sealed class CooClient(HttpClient http, IMemoryCache cache)
 {
     private static readonly string[] StatutsCampus = ["STUDENT", "STAFF", "NONE"];
-    // le client HTTP typé est recréé à chaque requête, le verrou doit être partagé
+    // static car le client typé est recréé à chaque requête
     private static readonly SemaphoreSlim Verrou = new(1, 1);
 
-    // le COO génère ses propres identifiants : on retrouve le compte par son nom, et on le crée s'il n'existe pas.
-    // Cache court parce qu'en stockage mémoire le COO change d'identifiants à chaque redémarrage
+    // on retrouve le compte COO par le username, sinon on le crée
     public async Task<CompteCoo> CompteAsync(ClaimsPrincipal user, CancellationToken ct)
     {
         var username = user.Identity?.Name;
@@ -52,7 +50,6 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         }
     }
 
-    // le propriétaire d'une commande ne change jamais, on peut le garder plus longtemps
     public async Task<Proprietaire> ProprietaireAsync(string orderId, CancellationToken ct)
     {
         var cle = "commande:" + orderId;
@@ -62,7 +59,6 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         using var reponse = await http.GetAsync($"/api/orders/{Uri.EscapeDataString(orderId)}", ct);
         if (!reponse.IsSuccessStatusCode)
         {
-            // erreur du COO (400 identifiant invalide, 404 commande inconnue...) renvoyée telle quelle
             return new Proprietaire(null, (int)reponse.StatusCode, await reponse.Content.ReadAsStringAsync(ct),
                 reponse.Content.Headers.ContentType?.ToString());
         }

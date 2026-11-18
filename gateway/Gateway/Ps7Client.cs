@@ -5,7 +5,6 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Gateway;
 
-// les appels SOAP vers Polyveroo, derrière une interface pour tester les routes sans lancer les services
 public interface IPs7Client
 {
     DeliveryJob GetJob(Guid jobId);
@@ -15,7 +14,7 @@ public interface IPs7Client
     DeliveryJob AcceptQuote(Guid quoteId);
 }
 
-// comme QuoteDependencies : les factories vivent avec la passerelle, chaque appel ferme son canal
+// même principe que QuoteDependencies
 public sealed class Ps7Client : IPs7Client
 {
     private readonly ChannelFactory<IQuoteService> _quotes;

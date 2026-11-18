@@ -100,7 +100,6 @@ public class Ps7Tests(PasserelleFixture passerelle)
         var vide = await client.PostAsync("/api/ps7/quotes", new StringContent("pas du json", System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, vide.StatusCode);
 
-        // la validation est faite par QuoteService : sa faute devient un 400 avec son message
         var invalide = await client.PostAsJsonAsync("/api/ps7/quotes", new { itemCount = 0 });
         Assert.Equal(HttpStatusCode.BadRequest, invalide.StatusCode);
         Assert.Contains("ItemCount", (await invalide.Content.ReadFromJsonAsync<ErreurApi>())!.Message);

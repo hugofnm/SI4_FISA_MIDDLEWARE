@@ -26,7 +26,6 @@ public class AccesTests(PasserelleFixture passerelle)
     public async Task OwnOrders_AreRelayed_WithVerifiedIdentityHeaders()
     {
         var client = passerelle.Client("alice");
-        // un client ne doit pas pouvoir se faire passer pour un autre
         client.DefaultRequestHeaders.Add("X-User-Id", FauxCoo.Bob.ToString());
         client.DefaultRequestHeaders.Add("Cookie", "polymiam.session=xyz");
 
@@ -61,7 +60,6 @@ public class AccesTests(PasserelleFixture passerelle)
         Assert.Equal(HttpStatusCode.Forbidden, autre.StatusCode);
         Assert.Null(passerelle.Coo.Derniere($"/api/orders/{FauxCoo.CommandeBob}/payment"));
 
-        // l'erreur du COO arrive telle quelle
         var inconnue = await alice.GetAsync($"/api/coo/orders/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, inconnue.StatusCode);
         Assert.Equal("commande inconnue", (await inconnue.Content.ReadFromJsonAsync<ErreurApi>())!.Message);

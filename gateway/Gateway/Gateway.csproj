@@ -4,7 +4,6 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <!-- le secret du client Keycloak est dans les user-secrets, jamais dans appsettings.json -->
         <UserSecretsId>polymiam-gateway-6c1f0d2e-8b7a-4f3e-9d51-2a4c7e9b0f13</UserSecretsId>
     </PropertyGroup>
 

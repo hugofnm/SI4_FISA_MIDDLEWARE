@@ -4,14 +4,13 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Gateway;
 
-// /api/ps7/... en JSON, traduit en appels SOAP vers les services Polyveroo
 public static class Ps7Endpoints
 {
     public static RouteGroupBuilder MapPs7(this IEndpointRouteBuilder app)
     {
         var ps7 = app.MapGroup("/api/ps7");
 
-        // identifiants en string + Guid.TryParse : une contrainte {id:guid} donnerait un 404 au lieu d'un 400
+        // string + TryParse pour avoir un 400 et pas un 404
         ps7.MapGet("/jobs/{jobId}", (string jobId, IPs7Client ps7Client) =>
             AvecId(jobId, id => EnUtc(ps7Client.GetJob(id))));
 
@@ -40,7 +39,6 @@ public static class Ps7Endpoints
         ps7.MapPost("/quotes/{quoteId}/acceptance", (string quoteId, IPs7Client ps7Client) =>
             AvecId(quoteId, id => EnUtc(ps7Client.AcceptQuote(id))));
 
-        // pas d'opération d'annulation côté PS7 pour l'instant
         ps7.MapPost("/jobs/{jobId}/cancellation", (string jobId) =>
             Erreurs.Resultat(StatusCodes.Status501NotImplemented, "L'annulation d'une mission n'existe pas encore côté PS7."));
 
@@ -54,7 +52,7 @@ public static class Ps7Endpoints
         return Appeler(() => appel(id));
     }
 
-    // FaultException hérite de CommunicationException : elle doit être attrapée avant
+    // FaultException avant CommunicationException (elle en hérite)
     private static IResult Appeler(Func<object> appel)
     {
         try
@@ -67,7 +65,6 @@ public static class Ps7Endpoints
         }
         catch (FaultException e) when (e.Code is { IsReceiverFault: true })
         {
-            // erreur interne du service, pas une erreur de la requête
             return Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service PS7 a rencontré une erreur interne.");
         }
         catch (FaultException e)
@@ -84,7 +81,7 @@ public static class Ps7Endpoints
         }
     }
 
-    // après l'aller-retour SOAP la deadline peut revenir en Unspecified : on force l'UTC pour avoir le Z en JSON
+    // le Kind se perd avec SOAP, on remet Utc pour avoir le Z
     private static DeliveryJob EnUtc(DeliveryJob job)
     {
         job.Deadline = job.Deadline.Kind == DateTimeKind.Local

@@ -16,7 +16,6 @@ public class RelaisTests(PasserelleFixture passerelle)
         Assert.Equal(HttpStatusCode.OK, accueil.StatusCode);
         Assert.Contains("accueil", await accueil.Content.ReadAsStringAsync());
 
-        // une page inconnue garde la 404.html du front
         var inconnue = await client.GetAsync("/pages/inconnue/");
         Assert.Equal(HttpStatusCode.NotFound, inconnue.StatusCode);
         Assert.Equal("text/html", inconnue.Content.Headers.ContentType?.MediaType);

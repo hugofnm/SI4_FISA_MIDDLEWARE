@@ -29,18 +29,16 @@ app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Job}, Key
     options.FrontUrl, options.CooUrl, options.JobServiceUrl, options.Oidc.Authority);
 
 app.UseVerificationOrigine();
-// traite aussi les retours de Keycloak (/signin-oidc, /signout-callback-oidc) avant le routage
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapAuthentification();
 app.MapPs7().RequireAuthorization(Acces.Connecte);
 
-// une URL d'API inconnue ne doit pas tomber sur le front, qui répondrait avec sa page 404.html
+// sinon le front renvoie sa 404.html
 app.Map("/api/{**reste}", (HttpContext context) =>
     Erreurs.Resultat(StatusCodes.Status404NotFound, $"Aucune route {context.Request.Path}."));
 
-// COO (liste blanche, droits vérifiés par ControleAcces) et front
 app.MapReverseProxy(proxy =>
 {
     proxy.UseMiddleware<ErreursRelais>();
