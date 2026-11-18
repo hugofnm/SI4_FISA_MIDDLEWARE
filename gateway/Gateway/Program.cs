@@ -11,8 +11,8 @@ builder.Services.AddOptions<GatewayOptions>()
 var app = builder.Build();
 
 var options = app.Services.GetRequiredService<IOptions<GatewayOptions>>().Value;
-app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Ps7}",
-    options.FrontUrl, options.CooUrl, options.Ps7Url);
+app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Job}, Keycloak {Keycloak}",
+    options.FrontUrl, options.CooUrl, options.JobServiceUrl, options.Oidc.Authority);
 
 app.Run(context =>
 {
