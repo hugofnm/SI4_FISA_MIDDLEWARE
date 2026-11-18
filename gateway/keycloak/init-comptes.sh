@@ -1,9 +1,5 @@
 #!/bin/sh
-# À lancer une fois Keycloak démarré (docker compose up -d dans le dossier gateway) :
-#   KC_ADMIN_PASSWORD=... POLYMIAM_TEST_PASSWORD=... ./keycloak/init-comptes.sh
-# - donne le mot de passe POLYMIAM_TEST_PASSWORD aux comptes de test (aucun mot de passe n'est dans le repo)
-# - range le secret du client polymiam-gateway dans les user-secrets de la passerelle
-# - avec PASSERELLE_PORT=8090 (par exemple), autorise aussi la passerelle sur ce port
+# mots de passe des comptes de test + secret du client dans les user-secrets (appelé par launch.sh)
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -14,7 +10,6 @@ kcadm() {
     docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"
 }
 
-# Keycloak met quelques secondes à démarrer
 essais=0
 until kcadm config credentials --server http://localhost:8080 --realm master \
         --user admin --password "$KC_ADMIN_PASSWORD" >/dev/null 2>&1; do
@@ -33,7 +28,7 @@ done
 
 client=$(kcadm get clients -r polymiam -q clientId=polymiam-gateway --fields id --format csv --noquotes | tr -d '\r')
 
-# le realm n'accepte que la passerelle sur 8080 : on ajoute l'autre port si PASSERELLE_PORT est changé
+# si la passerelle n'est pas sur 8080 il faut l'ajouter dans les redirect uris
 port=${PASSERELLE_PORT:-8080}
 if [ "$port" != 8080 ]; then
     kcadm update "clients/$client" -r polymiam \
