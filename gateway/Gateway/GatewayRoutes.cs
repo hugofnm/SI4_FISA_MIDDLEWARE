@@ -115,14 +115,16 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 
         if (context.Route.ClusterId == Coo)
         {
-            // /api/coo/xxx -> /api/xxx
             context.AddRequestTransform(transform =>
             {
-                transform.Path = "/api" + transform.Path.Value![PrefixeCoo.Length..];
+                transform.Path = CheminCoo(transform.Path);
                 return ValueTask.CompletedTask;
             });
         }
     }
+
+    // /api/coo/xxx -> /api/xxx
+    public static string CheminCoo(PathString chemin) => "/api" + chemin.Value![PrefixeCoo.Length..];
 
     private static ClusterConfig Cluster(string id, string url) => new()
     {

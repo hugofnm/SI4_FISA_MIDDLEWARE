@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.ServiceModel;
 using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Contracts;
@@ -73,8 +74,11 @@ public sealed class Ps7Client : IPs7Client
             new EndpointAddress(url));
     }
 
-    private static TResult Call<T, TResult>(ChannelFactory<T> factory, Func<T, TResult> action) where T : class
+    private static TResult Call<T, TResult>(ChannelFactory<T> factory, Func<T, TResult> action,
+        [CallerMemberName] string operation = "") where T : class
     {
+        // IJobService -> JobService.GetJob
+        Trace.Ajouter("ps7", $"{typeof(T).Name[1..]}.{operation}");
         var client = factory.CreateChannel();
         var channel = (IClientChannel)client;
         try
@@ -90,10 +94,11 @@ public sealed class Ps7Client : IPs7Client
         }
     }
 
-    private static void Call<T>(ChannelFactory<T> factory, Action<T> action) where T : class =>
+    private static void Call<T>(ChannelFactory<T> factory, Action<T> action,
+        [CallerMemberName] string operation = "") where T : class =>
         Call(factory, client =>
         {
             action(client);
             return true;
-        });
+        }, operation);
 }

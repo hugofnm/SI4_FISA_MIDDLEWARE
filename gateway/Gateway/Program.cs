@@ -1,6 +1,7 @@
 using Gateway;
 using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Model;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,7 +17,7 @@ builder.Services.AddHttpClient<CooClient>((services, http) =>
 {
     http.BaseAddress = new Uri(services.GetRequiredService<IOptions<GatewayOptions>>().Value.CooUrl);
     http.Timeout = TimeSpan.FromSeconds(10);
-});
+}).AddHttpMessageHandler(() => new TraceCoo());
 builder.Services.AddSingleton<IPs7Client, Ps7Client>();
 builder.Services.AddSingleton<Livreurs>();
 builder.Services.AddSingleton<LiensCommandes>();
@@ -30,6 +31,7 @@ var options = app.Services.GetRequiredService<IOptions<GatewayOptions>>().Value;
 app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Job}, Keycloak {Keycloak}",
     options.FrontUrl, options.CooUrl, options.JobServiceUrl, options.Oidc.Authority);
 
+app.UseTrace();
 app.UseVerificationOrigine();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -47,6 +49,12 @@ app.MapReverseProxy(proxy =>
 {
     proxy.UseMiddleware<ErreursRelais>();
     proxy.UseMiddleware<ControleAcces>();
+    proxy.Use((context, next) =>
+    {
+        if (context.GetReverseProxyFeature().Route.Config.ClusterId == GatewayRoutes.Coo)
+            Trace.Ajouter("coo", $"{context.Request.Method} {GatewayRoutes.CheminCoo(context.Request.Path)}");
+        return next(context);
+    });
     proxy.UseLoadBalancing();
 });
 
