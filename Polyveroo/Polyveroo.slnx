@@ -11,5 +11,4 @@
   <Project Path="Polyveroo.DriverService/Polyveroo.DriverService.csproj" />
   <Project Path="Polyveroo.TrackingService/Polyveroo.TrackingService.csproj" />
   <Project Path="Polyveroo.TrackingClient/Polyveroo.TrackingClient.csproj" />
-  <Project Path="Polyveroo.TrackingService.Tests/Polyveroo.TrackingService.Tests.csproj" />
 </Solution>

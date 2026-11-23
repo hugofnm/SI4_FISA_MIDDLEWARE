@@ -69,6 +69,13 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         return new Proprietaire(commande.UserId, StatusCodes.Status200OK, null, null);
     }
 
+    // statut actuel de la commande (pas en cache, il change)
+    public async Task<string?> StatutCommandeAsync(Guid orderId, CancellationToken ct)
+    {
+        var commande = await http.GetFromJsonAsync<StatutCoo>($"/api/orders/{orderId}", ct);
+        return commande?.Status;
+    }
+
     // statuts envoyés un par un, le COO ignore ceux qui ne suivent pas la séquence
     public async Task StatutsLivraisonAsync(Guid orderId, IEnumerable<string> statuts, ILogger logger)
     {
@@ -103,4 +110,6 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
     }
 
     private record CommandeCoo(Guid UserId);
+
+    private record StatutCoo(string? Status);
 }

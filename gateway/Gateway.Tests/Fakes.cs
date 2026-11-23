@@ -71,6 +71,8 @@ public static class FauxCoo
     public static readonly Guid Bob = Guid.Parse("0c8e5f47-1d2b-4e93-a6c8-7b4f2e9d0b22");
     public static readonly Guid CommandeAlice = Guid.Parse("3f2b8c1e-5d47-4a9e-9c21-7b6e0d4a2841");
     public static readonly Guid CommandeBob = Guid.Parse("a91d4e07-2c6b-4f18-8e3a-c5f9b2d12842");
+    // jamais annulée par les tests
+    public static readonly Guid CommandeAliceEnCours = Guid.Parse("5b7c9d1e-3f2a-4b6c-8d0e-1f2a3b4c5d6e");
 
     public static void Routes(WebApplication app)
     {
@@ -79,7 +81,8 @@ public static class FauxCoo
             ["alice"] = new { id = Alice, username = "alice", campusStatus = "STUDENT" },
             ["bob"] = new { id = Bob, username = "bob", campusStatus = "STAFF" },
         };
-        var commandes = new Dictionary<Guid, Guid> { [CommandeAlice] = Alice, [CommandeBob] = Bob };
+        var commandes = new Dictionary<Guid, Guid> { [CommandeAlice] = Alice, [CommandeBob] = Bob, [CommandeAliceEnCours] = Alice };
+        var annulees = new ConcurrentDictionary<Guid, bool>();
 
         app.MapGet("/api/users", () => comptes.Values);
         app.MapPost("/api/users", async (HttpContext context) =>
@@ -96,9 +99,14 @@ public static class FauxCoo
             Results.Json(await request.ReadFromJsonAsync<Dictionary<string, object>>(), statusCode: StatusCodes.Status201Created));
         app.MapGet("/api/orders/{orderId}", (string orderId) =>
             Guid.TryParse(orderId, out var id) && commandes.TryGetValue(id, out var proprietaire)
-                ? Results.Ok(new { id, userId = proprietaire, status = "DRAFT" })
+                ? Results.Ok(new { id, userId = proprietaire, status = annulees.ContainsKey(id) ? "CANCELLED" : "REGISTERED" })
                 : Results.Json(new { status = 404, message = "commande inconnue" }, statusCode: StatusCodes.Status404NotFound));
         app.MapPost("/api/orders/{orderId}/payment", () => Results.Ok(new { paid = true }));
+        app.MapPost("/api/orders/{orderId}/cancellation", (Guid orderId) =>
+        {
+            annulees[orderId] = true;
+            return Results.Ok(new { id = orderId, status = "CANCELLED" });
+        });
         app.MapGet("/api/admin/alerts", () => Array.Empty<object>());
         app.MapPost("/api/deliveries/{orderId}/status", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/api/restaurants/{restaurantId}/schedules/{date}", (string restaurantId, string date) =>
@@ -126,9 +134,19 @@ public sealed class FauxPs7 : IPs7Client
     {
         if (Panne is not null)
             throw Panne;
+        if (Missions.TryGetValue(jobId, out var mission))
+            return mission;
         if (jobId != JobConnu)
             throw new FaultException($"La mission {jobId} est introuvable.");
         return Mission(jobId);
+    }
+
+    public void CancelJob(Guid jobId)
+    {
+        var mission = Missions[jobId];
+        if (mission.Status == JobStatus.PICKED_UP)
+            throw new FaultException("Le livreur a déjà récupéré le repas, la livraison ne peut plus être annulée.");
+        mission.Status = JobStatus.CANCELLED;
     }
 
     public DeliveryStatus GetDeliveryStatus(Guid followId) =>

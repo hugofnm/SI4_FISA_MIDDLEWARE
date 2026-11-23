@@ -35,6 +35,7 @@ public class QuoteRecord
             Pickup = new Position(Request.Pickup.Latitude, Request.Pickup.Longitude, Request.Pickup.Name),
             Dropoff = new Position(Request.Dropoff.Latitude, Request.Dropoff.Longitude, Request.Dropoff.Name),
             ItemCount = Request.ItemCount,
+            Weight = Request.Weight,
             Urgency = Request.Urgency
         },
         Price = Price,

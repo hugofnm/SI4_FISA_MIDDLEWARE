@@ -54,6 +54,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
         new("validation", "POST", "/orders/{orderId}/validation", Acces.Connecte, Controles.Commande),
         new("paiement", "POST", "/orders/{orderId}/payment", Acces.Connecte, Controles.Commande),
         new("suivi-livraison", "GET", "/orders/{orderId}/delivery", Acces.Connecte, Controles.Commande),
+        new("annulation", "POST", "/orders/{orderId}/cancellation", Acces.Connecte, Controles.Commande),
 
         new("alertes", "GET", "/admin/alerts", Acces.Admin),
         new("seuils", "GET,PUT", "/admin/monitoring/thresholds", Acces.Admin),

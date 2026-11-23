@@ -1,12 +1,13 @@
 import { ErreurApi } from "/utils/api/client.js";
 import { lireCompte } from "/utils/api/compte.js";
 import {
-    ajouterPlat, choisirHeure, choisirLieu, creerCommande, lireCommande, lireHeuresLivraison, lireRestaurant,
+    ajouterPlat, choisirHeure, choisirLieu, creerCommande, lireCarte, lireCommande, lireHeuresLivraison, lireRestaurant,
     payerCommande, validerCommande
 } from "/utils/api/coo.js";
 import { accepterDevisLivraison, demanderDevisLivraison } from "/utils/api/ps7.js";
 import { formaterDate, formaterHeure, formaterPrix } from "/utils/format.js";
 import { LIEUX_LIVRAISON, lieuParId, positionLivraison, positionRetrait } from "/utils/lieux.js";
+import { formaterPoids, poidsPanier } from "/utils/poids.js";
 import { PAGES } from "/utils/site.js";
 import { choisirLieuPrefere, CLES, ecrire, enregistrerMission, lire, lirePanier, nombreArticles, supprimer, viderPanier } from "/utils/stockage.js";
 
@@ -23,6 +24,7 @@ const boutonApprouver = document.getElementById("bouton-approuver");
 
 let panier = null;
 let restaurant = null;
+let carte = [];
 let commande = null;
 let devisLivraison = null;
 let commandeValidee = false;
@@ -99,6 +101,7 @@ function demandeLivraison() {
         pickup: positionRetrait(restaurant),
         dropoff: positionLivraison(lieuChoisi()),
         itemCount: nombreArticles(panier),
+        weight: poidsPanier(panier.lignes, carte),
         urgency: "NORMAL"
     };
 }
@@ -298,6 +301,8 @@ async function preparerDevis() {
     try {
         await lireCompte();
         restaurant = await lireRestaurant(panier.restaurantId);
+        // sans la carte on prend un poids moyen par plat
+        carte = await lireCarte(panier.restaurantId).catch(() => []);
         commande = await preparerBrouillon();
     } catch (cause) {
         if (!(cause instanceof ErreurApi && cause.statut === 401)) {
@@ -314,6 +319,7 @@ async function preparerDevis() {
     }));
     document.getElementById("nom-restaurant").textContent = commande.restaurantName ?? restaurant.name;
     afficherArticles();
+    document.getElementById("poids-livraison").textContent = formaterPoids(poidsPanier(panier.lignes, carte));
     afficherPrix();
     chargement.hidden = true;
     formulaire.hidden = false;

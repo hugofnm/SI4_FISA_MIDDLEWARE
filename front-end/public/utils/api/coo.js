@@ -59,6 +59,11 @@ export function validerCommande(orderId) {
     return appelerApi(commande(orderId, "/validation"), { methode: "POST" });
 }
 
+// remboursée par le COO, refusée (409) plus de 5 s après le paiement
+export function annulerCommande(orderId) {
+    return appelerApi(commande(orderId, "/cancellation"), { methode: "POST" });
+}
+
 export function payerCommande(orderId) {
     return appelerApi(commande(orderId, "/payment"), { methode: "POST" });
 }

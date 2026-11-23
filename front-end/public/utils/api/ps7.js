@@ -12,6 +12,11 @@ export function accepterDevisLivraison(quoteId, orderId) {
     return appelerApi(`${PREFIXE}/quotes/${encodeURIComponent(quoteId)}/acceptance${requete}`, { methode: "POST" });
 }
 
+export function annulerMission(jobId, orderId) {
+    return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}/cancellation?orderId=${encodeURIComponent(orderId)}`,
+        { methode: "POST" });
+}
+
 export function lireMission(jobId) {
     return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}`);
 }

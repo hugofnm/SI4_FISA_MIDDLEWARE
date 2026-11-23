@@ -14,6 +14,7 @@ public interface IPs7Client
     Driver GetDriver(Guid driverId);
     Quote RequestQuote(DeliveryRequest request);
     DeliveryJob AcceptQuote(Guid quoteId);
+    void CancelJob(Guid jobId);
 
     // côté livreur
     List<Driver> GetDrivers();
@@ -52,6 +53,7 @@ public sealed class Ps7Client : IPs7Client
     public Driver GetDriver(Guid driverId) => Call(_drivers, client => client.GetDriver(driverId));
     public Quote RequestQuote(DeliveryRequest request) => Call(_quotes, client => client.RequestQuote(request));
     public DeliveryJob AcceptQuote(Guid quoteId) => Call(_quotes, client => client.AcceptQuote(quoteId));
+    public void CancelJob(Guid jobId) => Call(_jobs, client => client.CancelJob(jobId));
 
     public List<Driver> GetDrivers() => Call(_drivers, client => client.GetDrivers());
     public Driver CreateDriver(Driver driver) => Call(_drivers, client => client.CreateDriver(driver));
@@ -70,7 +72,9 @@ public sealed class Ps7Client : IPs7Client
     {
         return new ChannelFactory<T>(
             // 30 s pour GetJobDetails qui appelle le routage
-            new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(30), OpenTimeout = TimeSpan.FromSeconds(10) },
+            // 4 Mo : JobDetails contient les tracés ORS
+            new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(30), OpenTimeout = TimeSpan.FromSeconds(10),
+                MaxReceivedMessageSize = 4 * 1024 * 1024 },
             new EndpointAddress(url));
     }
 

@@ -55,7 +55,8 @@ export class Plan {
         this.reperes.set(cle, { repere, type, libelle });
     }
 
-    tracer(cle, positions) {
+    // suitLaRoute : trait plein (tracé ORS), sinon pointillés (ligne droite entre les étapes)
+    tracer(cle, positions, suitLaRoute = false) {
         if (!this.carte) return;
         this.trajets.get(cle)?.remove();
         const points = positions.filter(positionValide).map(coordonnees);
@@ -63,7 +64,9 @@ export class Plan {
             this.trajets.delete(cle);
             return;
         }
-        this.trajets.set(cle, window.L.polyline(points, { color: couleurTrajet(), weight: 4, opacity: 0.7, dashArray: "6 8" }).addTo(this.carte));
+        this.trajets.set(cle, window.L.polyline(points, {
+            color: couleurTrajet(), weight: 4, opacity: suitLaRoute ? 0.85 : 0.7, dashArray: suitLaRoute ? null : "6 8"
+        }).addTo(this.carte));
     }
 
     // enlève tout ce qui n'est pas dans cles

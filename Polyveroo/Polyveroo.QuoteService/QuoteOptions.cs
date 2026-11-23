@@ -11,4 +11,5 @@ public sealed class QuoteOptions
     public decimal BasePrice { get; set; } = 3m;
     public decimal PricePerKilometer { get; set; } = 1.20m;
     public decimal PricePerItem { get; set; } = 0.75m;
+    public decimal PricePerKilogram { get; set; } = 1.00m;
 }

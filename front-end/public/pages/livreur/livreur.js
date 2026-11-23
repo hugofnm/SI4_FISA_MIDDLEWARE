@@ -11,7 +11,7 @@ import { lire, ecrire } from "/utils/stockage.js";
 
 // pour la démo : un trajet prend 3 s, peu importe la distance
 const DUREE_TRAJET = 3_000;
-const POINTS_TRAJET = 10;
+const POINTS_TRAJET = 20;
 const ACTUALISATION = 2_000;
 // en dessous on considère que le livreur est arrivé
 const DISTANCE_ARRIVEE = 25;
@@ -54,6 +54,7 @@ let course = null;
 let enAttente = [];
 let missionOuverte = null;
 // trajets calculés par le RoutingService, gardés pour l'animation après l'acceptation
+// { points, suitLaRoute } : le tracé ORS s'il y en a un, sinon les étapes reliées en ligne droite
 const trajets = new Map();
 let occupe = false;
 
@@ -211,7 +212,7 @@ function afficherCarte() {
     }
     const trajet = trajets.get((course ?? missionOuverte?.job)?.id);
     if (trajet) {
-        plan.tracer("trajet", trajet);
+        plan.tracer("trajet", trajet.points, trajet.suitLaRoute);
         cles.add("trajet");
     }
     plan.garder(cles);
@@ -288,7 +289,10 @@ async function ouvrirMission(job) {
         const details = await lireDetailsMission(job.id);
         if (missionOuverte?.job.id !== job.id) return;
         missionOuverte.details = details;
-        trajets.set(job.id, [job.request.pickup, ...(details.route?.steps ?? []).map(step => step.position), job.request.dropoff]);
+        const chemin = details.route?.path ?? [];
+        trajets.set(job.id, chemin.length >= 2
+            ? { points: chemin, suitLaRoute: true }
+            : { points: [job.request.pickup, ...(details.route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false });
         elements.infosDetails.replaceChildren();
         ajouterInfo("Rémunération", formaterPrix(job.price));
         ajouterInfo("Trajet", `${Math.round(details.route?.distance ?? job.distance)} m · ${minutes(details.route?.duration) ?? "?"} min`);
@@ -379,7 +383,7 @@ async function faireEtape() {
             notifier("Repas récupéré, le client est prévenu.");
         } else if (etape === 2) {
             const trajet = trajets.get(course.id);
-            await rouler(trajet ? [moi.position, ...trajet.slice(1)] : [moi.position, dropoff], dropoff.name);
+            await rouler(trajet ? [moi.position, ...trajet.points.slice(1)] : [moi.position, dropoff], dropoff.name);
             notifier(`Arrivé à ${nomLieu(dropoff, "chez le client")}.`);
         } else {
             await confirmerLivraison(course.followId);

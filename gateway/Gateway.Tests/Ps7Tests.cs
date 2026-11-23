@@ -106,10 +106,71 @@ public class Ps7Tests(PasserelleFixture passerelle)
     }
 
     [Fact]
-    public async Task Cancellation_IsNotImplementedYet()
+    public async Task Cancellation_BeforePickup_CancelsTheJob()
     {
-        var reponse = await passerelle.Client("alice").PostAsync($"/api/ps7/jobs/{FauxPs7.JobConnu}/cancellation", null);
+        var alice = passerelle.Client("alice");
+        var jobId = await MissionPour(alice, FauxCoo.CommandeAlice);
 
-        Assert.Equal(HttpStatusCode.NotImplemented, reponse.StatusCode);
+        await alice.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
+        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation?orderId={FauxCoo.CommandeAlice}", null);
+
+        Assert.Equal(HttpStatusCode.OK, annulation.StatusCode);
+        Assert.Equal("CANCELLED", (await annulation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+        // le lien suffit, l'orderId n'est pas obligatoire
+        var encore = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
+        Assert.Equal(HttpStatusCode.OK, encore.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancellation_OfSomeoneElsesJob_IsForbidden()
+    {
+        var jobId = await MissionPour(passerelle.Client("alice"), FauxCoo.CommandeAlice);
+
+        var bob = passerelle.Client("bob");
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await bob.PostAsync($"/api/ps7/jobs/{jobId}/cancellation?orderId={FauxCoo.CommandeBob}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await bob.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancellation_AfterPickup_Gives409()
+    {
+        var alice = passerelle.Client("alice");
+        var jobId = await MissionPour(alice, FauxCoo.CommandeAlice);
+        passerelle.Ps7.Missions[Guid.Parse(jobId)].Status = Polyveroo.SharedLibrary.Models.Enums.JobStatus.PICKED_UP;
+        await alice.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
+
+        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, annulation.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancellation_WhileTheOrderIsNotCancelled_Gives409()
+    {
+        var alice = passerelle.Client("alice");
+        var jobId = await MissionPour(alice, FauxCoo.CommandeAliceEnCours);
+
+        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, annulation.StatusCode);
+        Assert.Equal("PENDING", passerelle.Ps7.Missions[Guid.Parse(jobId)].Status.ToString());
+    }
+
+    [Fact]
+    public async Task OrderCancellation_IsForwardedToTheCoo()
+    {
+        var reponse = await passerelle.Client("alice").PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        Assert.NotNull(passerelle.Coo.Derniere($"/api/orders/{FauxCoo.CommandeAlice}/cancellation"));
+    }
+
+    private static async Task<string> MissionPour(HttpClient client, Guid orderId)
+    {
+        var acceptation = await client.PostAsync($"/api/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance?orderId={orderId}", null);
+        return (await acceptation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
     }
 }

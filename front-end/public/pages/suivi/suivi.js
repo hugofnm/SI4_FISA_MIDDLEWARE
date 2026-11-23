@@ -1,7 +1,7 @@
 import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { lireCommande, lireRestaurant, suivreLivraison } from "/utils/api/coo.js";
-import { lireLivreur, lireMission, lireSuiviLivraison } from "/utils/api/ps7.js";
+import { annulerCommande, lireCommande, lireRestaurant, suivreLivraison } from "/utils/api/coo.js";
+import { annulerMission, lireLivreur, lireMission, lireSuiviLivraison } from "/utils/api/ps7.js";
 import { formaterHeure } from "/utils/format.js";
 import { lieuParTitre, positionLivraison, positionRetrait } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
@@ -58,6 +58,15 @@ let statutPrecedent = null;
 let actualisationEnCours = false;
 let carteCadree = false;
 let erreurActualisation = false;
+
+// même délai que le COO (DeliveryService.CANCELLATION_WINDOW), c'est lui qui tranche
+const DELAI_ANNULATION = 5_000;
+
+function encoreAnnulable(mission) {
+    const payeeLe = new Date(mission.creeLe).getTime();
+    return ["PENDING", "ACCEPTED"].includes(mission.statut)
+        && Number.isFinite(payeeLe) && Date.now() - payeeLe < DELAI_ANNULATION;
+}
 
 document.getElementById("lien-retour").href = PAGES.commandes;
 
@@ -252,7 +261,7 @@ function afficherMission(mission) {
     elements.livreur.hidden = !mission.livreur;
     elements.attente.hidden = !enAttente;
     elements.attenteCarte.hidden = !enAttente;
-    elements.annuler.hidden = enAttente || livree || annulee;
+    elements.annuler.hidden = !encoreAnnulable(mission);
     elements.etiquetteCarte.textContent = mission.livreur ? "● Position du livreur" : "Carte de la livraison";
     afficherEtapes(mission);
     elements.chargement.hidden = true;
@@ -295,13 +304,27 @@ async function actualiser() {
 
 elements.annuler.addEventListener("click", async () => {
     if (!missionCourante) return;
-    elements.texteAnnulation.textContent = missionCourante.livreur
-        ? `La livraison est déjà prise en charge par ${missionCourante.livreur.nom}. Des frais peuvent s’appliquer selon l’état de préparation.`
-        : "Des frais peuvent s’appliquer selon l’état de préparation.";
+    elements.texteAnnulation.textContent = "Vous pouvez encore changer d’avis : la commande n’est pas encore partie en cuisine.";
     elements.recapitulatif.textContent = `Commande n° ${missionCourante.numero} · ${missionCourante.restaurantNom}`;
     const choix = await ouvrirModale(elements.modale);
-    if (choix === "annuler") {
-        elements.notification.textContent = "L’annulation en ligne n’est pas encore disponible. Votre livraison reste active.";
+    if (choix !== "annuler") return;
+
+    elements.annuler.disabled = true;
+    try {
+        // d'abord la commande : le COO refuse si les 5 s sont passées, la mission suit
+        await annulerCommande(orderId);
+        const jobId = lireMissionLocale(orderId)?.jobId;
+        if (jobId) {
+            await annulerMission(jobId, orderId);
+        }
+        elements.notification.textContent = "Commande annulée, votre paiement est remboursé.";
+        await actualiser();
+    } catch (cause) {
+        elements.notification.textContent = cause instanceof ErreurApi
+            ? `Annulation impossible : ${cause.message}`
+            : "Annulation impossible, réessayez.";
+    } finally {
+        elements.annuler.disabled = false;
     }
 });
 

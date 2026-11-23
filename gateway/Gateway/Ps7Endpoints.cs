@@ -71,8 +71,51 @@ public static class Ps7Endpoints
             });
         });
 
-        ps7.MapPost("/jobs/{jobId}/cancellation", (string jobId) =>
-            Erreurs.Resultat(StatusCodes.Status501NotImplemented, "L'annulation d'une mission n'existe pas encore côté PS7."));
+        // le client annule d'abord sa commande (/api/coo/orders/{orderId}/cancellation, le COO vérifie le délai de 5 s),
+        // puis la mission : elle n'est annulée que si la commande l'est déjà
+        ps7.MapPost("/jobs/{jobId}/cancellation", async (string jobId, string? orderId, HttpContext context,
+            IPs7Client ps7Client, CooClient coo, LiensCommandes liens) =>
+        {
+            if (!Guid.TryParse(jobId, out var id))
+                return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {jobId} » n'est pas valide.");
+
+            // la commande liée à la mission, sinon celle donnée (lien perdu si la passerelle a redémarré)
+            var lien = liens.Commande(id);
+            Guid? commande = lien;
+            if (!string.IsNullOrEmpty(orderId))
+            {
+                if (!Guid.TryParse(orderId, out var idCommande))
+                    return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"La commande « {orderId} » n'est pas valide.");
+                if (lien is not null && lien != idCommande)
+                    return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette mission n'est pas celle de la commande.");
+                commande = idCommande;
+            }
+            if (commande is null)
+                return Erreurs.Resultat(StatusCodes.Status400BadRequest, "La commande de la mission est obligatoire (?orderId=).");
+
+            if (!context.User.IsInRole(Acces.Admin))
+            {
+                try
+                {
+                    var compte = await coo.CompteAsync(context.User, context.RequestAborted);
+                    var proprietaire = await coo.ProprietaireAsync(commande.Value.ToString(), context.RequestAborted);
+                    if (proprietaire.UserId != compte.Id)
+                        return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette commande appartient à un autre utilisateur.");
+                    if (await coo.StatutCommandeAsync(commande.Value, context.RequestAborted) != "CANCELLED")
+                        return Erreurs.Resultat(StatusCodes.Status409Conflict, "Annulez d'abord la commande.");
+                }
+                catch (Exception e) when (CooClient.EstPanne(e, context))
+                {
+                    return CooClient.Erreur(e);
+                }
+            }
+
+            return Appeler(() =>
+            {
+                ps7Client.CancelJob(id);
+                return EnUtc(ps7Client.GetJob(id));
+            });
+        });
 
         return ps7;
     }
@@ -101,6 +144,9 @@ public static class Ps7Endpoints
     {
         FaultException f when f.Message.Contains("introuvable", StringComparison.OrdinalIgnoreCase)
             => Erreurs.Resultat(StatusCodes.Status404NotFound, f.Message),
+        FaultException f when f.Message.Contains("ne peut plus", StringComparison.OrdinalIgnoreCase)
+            || f.Message.Contains("déjà terminée", StringComparison.OrdinalIgnoreCase)
+            => Erreurs.Resultat(StatusCodes.Status409Conflict, f.Message),
         FaultException { Code.IsReceiverFault: true }
             => Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service PS7 a rencontré une erreur interne."),
         FaultException f => Erreurs.Resultat(StatusCodes.Status400BadRequest, f.Message),

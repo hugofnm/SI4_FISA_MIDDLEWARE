@@ -44,15 +44,21 @@ public class OrsClient
         {
             coordinates = new[] { ToLonLat(from), ToLonLat(to) },
             preference = "fastest",
-            instructions = false,
-            geometry = false
+            instructions = false
         };
-        var response = Post<OrsDirectionsResponse>($"v2/directions/{profile}", body);
+        // en geojson pour avoir le tracé en clair, sans décoder de polyline
+        var response = Post<OrsGeoJsonResponse>($"v2/directions/{profile}/geojson", body);
 
         // si départ == arrivée ORS renvoie un summary vide {}, du coup Distance et Duration restent à 0
-        if (response.Routes.Count == 0)
+        if (response.Features.Count == 0)
             return new OrsSummary();
-        return response.Routes[0].Summary;
+        var feature = response.Features[0];
+        var summary = feature.Properties.Summary;
+        summary.Path = feature.Geometry.Coordinates
+            .Where(c => c.Length >= 2)
+            .Select(c => new Position(c[1], c[0]))
+            .ToList();
+        return summary;
     }
 
     public OrsTour Optimize(Position start, List<DeliveryJob> jobs)
@@ -93,7 +99,9 @@ public class OrsClient
     private T Post<T>(string path, object body)
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
-            throw new OrsException("OpenRouteService:ApiKey n'est pas configurée (dotnet user-secrets set \"OpenRouteService:ApiKey\" <clé>).");
+            // pas de clé : on se rabat sur le vol d'oiseau comme pour une panne
+            throw new OrsException("OpenRouteService:ApiKey n'est pas configurée (dotnet user-secrets set \"OpenRouteService:ApiKey\" <clé>).",
+                unavailable: true);
 
         if (DateTime.UtcNow < _pausedUntil)
             throw new OrsException("ORS en pause après une erreur", unavailable: true);
@@ -146,6 +154,34 @@ public class OrsClient
         {
             return json; // pas le format attendu, on renvoie la réponse brute
         }
+    }
+
+    // polyline encodée de Google (celle de vroom), précision 5 : https://developers.google.com/maps/documentation/utilities/polylinealgorithm
+    public static List<Position> DecodePolyline(string? encoded)
+    {
+        var points = new List<Position>();
+        if (string.IsNullOrEmpty(encoded))
+            return points;
+        int index = 0, lat = 0, lon = 0;
+        while (index < encoded.Length)
+        {
+            lat += NextValue(encoded, ref index);
+            lon += NextValue(encoded, ref index);
+            points.Add(new Position(lat / 1e5, lon / 1e5));
+        }
+        return points;
+    }
+
+    private static int NextValue(string encoded, ref int index)
+    {
+        int result = 0, shift = 0, b;
+        do
+        {
+            b = encoded[index++] - 63;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+        } while (b >= 0x20 && index < encoded.Length);
+        return (result & 1) != 0 ? ~(result >> 1) : result >> 1;
     }
 
     // attention ORS veut [longitude, latitude], pas l'inverse
