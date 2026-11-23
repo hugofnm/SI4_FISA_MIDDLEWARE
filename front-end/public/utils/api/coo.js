@@ -27,6 +27,15 @@ export function lireCarte(restaurantId) {
     return appelerApi(`${PREFIXE}/restaurants/${encodeURIComponent(restaurantId)}/menu`);
 }
 
+// adresses des photos, à mettre dans le src d'une <img>
+export function photoRestaurant(restaurantId) {
+    return `${PREFIXE}/restaurants/${encodeURIComponent(restaurantId)}/image`;
+}
+
+export function photoPlat(dishId) {
+    return `${PREFIXE}/dishes/${encodeURIComponent(dishId)}/image`;
+}
+
 /* ---------- Prise de commande ---------- */
 
 // le userId est mis par la passerelle

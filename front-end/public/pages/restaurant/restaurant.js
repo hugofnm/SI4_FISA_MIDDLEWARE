@@ -1,6 +1,6 @@
 import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { lireCarte, lireRestaurant } from "/utils/api/coo.js";
+import { lireCarte, lireRestaurant, photoPlat, photoRestaurant } from "/utils/api/coo.js";
 import { formaterPrix } from "/utils/format.js";
 import { CATEGORIES, GAMMES_DE_PRIX } from "/utils/libelles.js";
 import { NOM_SITE, PAGES } from "/utils/site.js";
@@ -68,8 +68,8 @@ function afficherRestaurant() {
     }
     infos.replaceChildren(...morceaux);
 
-    if (restaurant.image) {
-        photo.src = restaurant.image;
+    if (restaurant.imageUrl) {
+        photo.src = photoRestaurant(restaurant.id);
         photo.hidden = false;
         bandeau.classList.add("bandeau-restaurant--photo");
     }
@@ -147,6 +147,13 @@ function creerCartePlat(plat) {
     }
 
     carte.querySelector(".carte-plat__prix").textContent = formaterPrix(plat.price);
+
+    const photoCarte = carte.querySelector(".carte-plat__photo");
+    if (plat.imageUrl) {
+        photoCarte.src = photoPlat(plat.id);
+    } else {
+        photoCarte.remove();
+    }
 
     const ajouter = carte.querySelector(".carte-plat__ajouter");
     ajouter.setAttribute("aria-label", `Ajouter ${plat.name} au panier`);
@@ -277,6 +284,12 @@ function creerOption(supplement) {
 async function ouvrirPlat(plat) {
     platOuvert = plat;
     quantite = 1;
+
+    const photoModale = document.getElementById("photo-plat");
+    photoModale.hidden = !plat.imageUrl;
+    if (plat.imageUrl) {
+        photoModale.src = photoPlat(plat.id);
+    }
 
     document.getElementById("titre-plat").textContent = plat.name;
     document.getElementById("prix-plat").textContent = formaterPrix(plat.price);

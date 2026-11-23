@@ -43,6 +43,19 @@ public class RelaisTests(PasserelleFixture passerelle)
         Assert.Equal("/api/restaurants?cuisine=Italien&cuisine=Japonais", recue.CheminEtQuery);
     }
 
+    [Theory]
+    [InlineData("/api/coo/restaurants/la-tavola/image", "/api/restaurants/la-tavola/image")]
+    [InlineData("/api/coo/dishes/rigatoni/image", "/api/dishes/rigatoni/image")]
+    public async Task Photos_AreRelayedWithoutLogin(string chemin, string cheminCoo)
+    {
+        var reponse = await passerelle.Client().GetAsync(chemin);
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        Assert.Equal("image/jpeg", reponse.Content.Headers.ContentType?.MediaType);
+        Assert.Equal([0xFF, 0xD8, 0xFF], await reponse.Content.ReadAsByteArrayAsync());
+        Assert.NotNull(passerelle.Coo.Derniere(cheminCoo));
+    }
+
     [Fact]
     public async Task DeliveryCallback_IsNeverExposed()
     {

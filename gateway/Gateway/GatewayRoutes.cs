@@ -39,6 +39,8 @@ public sealed class GatewayRoutes : IProxyConfigProvider
         new("restaurants", "GET", "/restaurants", Acces.Public),
         new("restaurant", "GET", "/restaurants/{restaurantId}", Acces.Public),
         new("carte", "GET", "/restaurants/{restaurantId}/menu", Acces.Public),
+        new("photo-restaurant", "GET", "/restaurants/{restaurantId}/image", Acces.Public),
+        new("photo-plat", "GET", "/dishes/{dishId}/image", Acces.Public),
         new("horaires", "GET,PUT", "/restaurants/{restaurantId}/schedules/{date}", Acces.Restaurateur, Controles.Restaurant),
 
         new("utilisateurs", "GET,POST", "/users", Acces.Admin),

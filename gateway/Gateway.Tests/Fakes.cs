@@ -94,6 +94,8 @@ public static class FauxCoo
         });
         app.MapGet("/api/users/{userId}/orders", () => Array.Empty<object>());
         app.MapGet("/api/restaurants", () => new[] { new { id = "la-tavola", name = "La Tavola" } });
+        app.MapGet("/api/restaurants/{restaurantId}/image", () => Results.Bytes([0xFF, 0xD8, 0xFF], "image/jpeg"));
+        app.MapGet("/api/dishes/{dishId}/image", () => Results.Bytes([0xFF, 0xD8, 0xFF], "image/jpeg"));
         // HttpRequest et pas HttpContext sinon c'est pris pour un RequestDelegate
         app.MapPost("/api/orders", async (HttpRequest request) =>
             Results.Json(await request.ReadFromJsonAsync<Dictionary<string, object>>(), statusCode: StatusCodes.Status201Created));

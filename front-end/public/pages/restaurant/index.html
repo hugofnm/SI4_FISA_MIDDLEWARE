@@ -57,10 +57,12 @@
                 <p class="carte-plat__prix"></p>
             </div>
             <button class="carte-plat__ajouter" type="button"><span aria-hidden="true">+</span></button>
+            <img class="carte-plat__photo" alt="" loading="lazy">
         </li>
     </template>
 
     <dialog class="modale modale-plat" id="modale-plat" aria-labelledby="titre-plat" aria-describedby="description-plat">
+        <img class="modale-plat__photo" id="photo-plat" alt="" hidden>
         <form class="modale__contenu modale-plat__contenu" method="dialog">
             <div class="modale-plat__entete">
                 <h2 class="modale__titre" id="titre-plat"></h2>

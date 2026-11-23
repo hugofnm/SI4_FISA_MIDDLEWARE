@@ -124,7 +124,19 @@
 }
 
 .carte-plat__texte {
+    flex: 1;
     min-width: 0;
+}
+
+/* Photo du plat à droite de la carte, comme sur la maquette. */
+.carte-plat__photo {
+    flex-shrink: 0;
+    width: 150px;
+    height: 128px;
+    margin: -10px -10px -10px 0;
+    object-fit: cover;
+    border-radius: var(--arrondi-bouton);
+    background: var(--couleur-neutre-clair);
 }
 
 .carte-plat__nom {
@@ -241,6 +253,18 @@
 
 .modale-plat__contenu {
     gap: var(--espace-s);
+}
+
+/* Photo du plat en haut de la modale, bord à bord. */
+.modale-plat__photo {
+    display: block;
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
+}
+
+.modale-plat__photo[hidden] {
+    display: none;
 }
 
 .modale-plat__entete {
@@ -410,6 +434,15 @@
 
     .carte-plat {
         gap: var(--espace-m);
+    }
+
+    .carte-plat__photo {
+        width: 96px;
+        height: 96px;
+    }
+
+    .modale-plat__photo {
+        height: 180px;
     }
 
     .panier-restaurant {

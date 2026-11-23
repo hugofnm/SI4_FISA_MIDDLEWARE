@@ -1,4 +1,4 @@
-import { listerRestaurants } from "/utils/api/coo.js";
+import { listerRestaurants, photoRestaurant } from "/utils/api/coo.js";
 import { ErreurApi } from "/utils/api/client.js";
 import { GAMMES_DE_PRIX } from "/utils/libelles.js";
 import { NOM_SITE, PAGES } from "/utils/site.js";
@@ -52,6 +52,13 @@ function creerCarte(restaurant) {
     lien.textContent = restaurant.name;
 
     carte.querySelector(".carte-restaurant__infos").textContent = infosRestaurant(restaurant);
+
+    const photo = carte.querySelector(".carte-restaurant__photo");
+    if (restaurant.imageUrl) {
+        photo.src = photoRestaurant(restaurant.id);
+    } else {
+        photo.remove();
+    }
     return carte;
 }
 

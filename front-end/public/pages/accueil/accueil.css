@@ -47,8 +47,23 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--espace-s);
     transition: border-color var(--duree-transition);
+}
+
+/* Photo en haut de la carte, bord à bord comme sur la maquette. */
+.carte-restaurant__photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    object-fit: cover;
+    background: var(--couleur-neutre-clair);
+}
+
+.carte-restaurant__texte {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+    padding: 16px 18px 24px;
 }
 
 .carte-restaurant:hover {
