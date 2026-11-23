@@ -1,6 +1,6 @@
 namespace Gateway;
 
-// même format que les erreurs du COO : { "status": 404, "message": "..." }, lu par client.js
+// même format que les erreurs du COO
 public record ErreurApi(int Status, string Message);
 
 public static class Erreurs

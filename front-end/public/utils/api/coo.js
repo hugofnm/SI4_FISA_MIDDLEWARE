@@ -1,6 +1,5 @@
 import { appelerApi } from "./client.js";
 
-// Service de commande du COO, via la passerelle (/api/coo/... -> /api/...).
 const PREFIXE = "/api/coo";
 
 function commande(orderId, suite = "") {
@@ -29,9 +28,8 @@ export function lireCarte(restaurantId) {
 }
 
 /* ---------- Prise de commande ---------- */
-// Ordre imposé par le COO : créer, ajouter les plats, lieu, heure, validation (prix figé), paiement.
 
-// le userId est ajouté par la passerelle, c'est celui de la session
+// le userId est mis par la passerelle
 export function creerCommande(restaurantId) {
     return appelerApi(`${PREFIXE}/orders`, { methode: "POST", corps: { restaurantId } });
 }
@@ -40,7 +38,6 @@ export function lireCommande(orderId) {
     return appelerApi(commande(orderId));
 }
 
-// un appel ajoute un exemplaire du plat ; renvoie { order, suggestions }
 export function ajouterPlat(orderId, dishId) {
     return appelerApi(commande(orderId, "/dishes"), { methode: "POST", corps: { dishId } });
 }
@@ -49,7 +46,6 @@ export function choisirLieu(orderId, titre, adresse) {
     return appelerApi(commande(orderId, "/delivery-location"), { methode: "PUT", corps: { title: titre, location: adresse } });
 }
 
-// heures au format du COO, sans fuseau : "2026-11-18T12:45:00"
 export async function lireHeuresLivraison(orderId) {
     const reponse = await appelerApi(commande(orderId, "/delivery-times"));
     return reponse?.times ?? [];
@@ -63,19 +59,21 @@ export function validerCommande(orderId) {
     return appelerApi(commande(orderId, "/validation"), { methode: "POST" });
 }
 
-// renvoie { paid, order } ; 402 si le paiement est refusé
+// remboursée par le COO, refusée (409) plus de 5 s après le paiement
+export function annulerCommande(orderId) {
+    return appelerApi(commande(orderId, "/cancellation"), { methode: "POST" });
+}
+
 export function payerCommande(orderId) {
     return appelerApi(commande(orderId, "/payment"), { methode: "POST" });
 }
 
 /* ---------- Commandes passées et suivi ---------- */
 
-// commandes payées, de la plus récente à la plus ancienne (OrderSummary)
 export function listerCommandes(userId) {
     return appelerApi(`${PREFIXE}/users/${encodeURIComponent(userId)}/orders`);
 }
 
-// DeliveryTrackingDto : statut, heure demandée, arrivée estimée
 export function suivreLivraison(orderId) {
     return appelerApi(commande(orderId, "/delivery"));
 }

@@ -1,0 +1,82 @@
+.plan {
+    position: relative;
+    min-width: 0;
+    min-height: 34rem;
+    overflow: hidden;
+    border-radius: var(--arrondi-carte);
+    background: var(--couleur-neutre-clair);
+}
+
+.plan__canvas {
+    min-height: 34rem;
+    height: 100%;
+    z-index: 0;
+}
+
+.plan__etiquette {
+    position: absolute;
+    z-index: 500;
+    top: var(--espace-l);
+    left: var(--espace-l);
+    padding: var(--espace-s) var(--espace-l);
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-surface);
+    color: var(--couleur-vert);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    pointer-events: none;
+}
+
+.plan__secours {
+    position: absolute;
+    z-index: 500;
+    inset: auto var(--espace-l) var(--espace-l);
+    padding: var(--espace-m);
+    border-radius: var(--arrondi-bouton);
+    background: var(--couleur-surface);
+}
+
+.plan__secours[hidden] {
+    display: none;
+}
+
+.plan__repere {
+    display: block;
+    width: var(--espace-l);
+    height: var(--espace-l);
+    border: 3px solid var(--couleur-surface);
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-sombre);
+    box-shadow: 0 0.125rem 0.5rem var(--couleur-voile);
+}
+
+.plan__repere--destination {
+    background: var(--couleur-vert);
+}
+
+.plan__repere--livreur {
+    background: var(--couleur-danger);
+}
+
+.plan__repere--hors-ligne {
+    background: var(--couleur-texte-discret);
+}
+
+.plan__infobulle {
+    padding: var(--espace-xs) var(--espace-s);
+    border: 0;
+    border-radius: var(--arrondi-plein);
+    background: var(--couleur-surface);
+    color: var(--couleur-texte);
+    font-family: var(--police);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    box-shadow: 0 0.125rem 0.5rem var(--couleur-voile);
+}
+
+@media (max-width: 900px) {
+    .plan,
+    .plan__canvas {
+        min-height: 22rem;
+    }
+}

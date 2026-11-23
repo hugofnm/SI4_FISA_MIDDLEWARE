@@ -1,9 +1,5 @@
 #!/bin/sh
-# À lancer une fois Keycloak démarré (docker compose up -d dans le dossier gateway) :
-#   KC_ADMIN_PASSWORD=... POLYMIAM_TEST_PASSWORD=... ./keycloak/init-comptes.sh
-# - donne le mot de passe POLYMIAM_TEST_PASSWORD aux comptes de test (aucun mot de passe n'est dans le repo)
-# - range le secret du client polymiam-gateway dans les user-secrets de la passerelle
-# - avec PASSERELLE_PORT=8090 (par exemple), autorise aussi la passerelle sur ce port
+# mots de passe des comptes de test + secret du client dans les user-secrets (appelé par launch.sh)
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -14,7 +10,6 @@ kcadm() {
     docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"
 }
 
-# Keycloak met quelques secondes à démarrer
 essais=0
 until kcadm config credentials --server http://localhost:8080 --realm master \
         --user admin --password "$KC_ADMIN_PASSWORD" >/dev/null 2>&1; do
@@ -26,14 +21,29 @@ until kcadm config credentials --server http://localhost:8080 --realm master \
     sleep 2
 done
 
-for compte in alice bob chloe resto admin-campus; do
+# le realm n'est importé qu'une fois, donc on rajoute les livreurs à la main si keycloak tournait déjà avant
+if ! kcadm get roles/livreur -r polymiam >/dev/null 2>&1; then
+    kcadm create roles -r polymiam -s name=livreur -s 'description=Livreur PolyVeroo' >/dev/null 2>&1
+    echo "rôle livreur ajouté"
+fi
+for livreur in "leo Léo Livreur" "ines Inès Livreuse"; do
+    set -- $livreur
+    if [ -z "$(kcadm get users -r polymiam -q username="$1" -q exact=true --fields id --format csv --noquotes | tr -d '\r')" ]; then
+        kcadm create users -r polymiam -s username="$1" -s enabled=true -s firstName="$2" -s lastName="$3" \
+            -s email="$1@polymiam.test" -s emailVerified=true -s 'attributes.campus_status=["STUDENT"]' >/dev/null 2>&1
+        kcadm add-roles -r polymiam --uusername "$1" --rolename livreur
+        echo "livreur $1 ajouté"
+    fi
+done
+
+for compte in alice bob chloe resto admin-campus leo ines; do
     kcadm set-password -r polymiam --username "$compte" --new-password "$POLYMIAM_TEST_PASSWORD"
     echo "mot de passe posé pour $compte"
 done
 
 client=$(kcadm get clients -r polymiam -q clientId=polymiam-gateway --fields id --format csv --noquotes | tr -d '\r')
 
-# le realm n'accepte que la passerelle sur 8080 : on ajoute l'autre port si PASSERELLE_PORT est changé
+# si la passerelle n'est pas sur 8080 il faut l'ajouter dans les redirect uris
 port=${PASSERELLE_PORT:-8080}
 if [ "$port" != 8080 ]; then
     kcadm update "clients/$client" -r polymiam \

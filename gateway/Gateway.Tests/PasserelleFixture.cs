@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Xunit;
 
@@ -14,14 +15,18 @@ namespace Gateway.Tests;
 public sealed class PasserelleFactory(string frontUrl, string cooUrl, FauxPs7 ps7, string? surcharge = null)
     : WebApplicationFactory<Program>
 {
+    public JournalTest Journal { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.ConfigureLogging(logging => logging.AddProvider(Journal));
         builder.UseSetting("Gateway:FrontUrl", surcharge ?? frontUrl);
         builder.UseSetting("Gateway:CooUrl", cooUrl);
         builder.UseSetting("Gateway:QuoteServiceUrl", "http://127.0.0.1:1/QuoteService.svc");
         builder.UseSetting("Gateway:JobServiceUrl", "http://127.0.0.1:1/JobService.svc");
         builder.UseSetting("Gateway:DriverServiceUrl", "http://127.0.0.1:1/DriverService.svc");
         builder.UseSetting("Gateway:TrackingServiceUrl", "http://127.0.0.1:1/TrackingService.svc");
+        builder.UseSetting("Gateway:BrokerUrl", "");
         builder.UseSetting("Gateway:Oidc:Authority", "http://keycloak.test/realms/polymiam");
         builder.UseSetting("Gateway:Oidc:ClientId", "polymiam-gateway");
         builder.UseSetting("Gateway:Oidc:ClientSecret", "secret-de-test");
@@ -31,12 +36,11 @@ public sealed class PasserelleFactory(string frontUrl, string cooUrl, FauxPs7 ps
             services.RemoveAll<IPs7Client>();
             services.AddSingleton<IPs7Client>(ps7);
 
-            // l'utilisateur vient des en-têtes X-Test-*, le reste (401/403 en JSON) reste celui du cookie
             services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AuthTest>(AuthTest.Schema, _ => { });
             services.PostConfigure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme,
                 options => options.ForwardAuthenticate = AuthTest.Schema);
 
-            // pas de Keycloak dans les tests : configuration OIDC fixe
+            // pas de Keycloak dans les tests
             services.Configure<OpenIdConnectOptions>(Authentification.Oidc, options => options.Configuration = new OpenIdConnectConfiguration
             {
                 Issuer = "http://keycloak.test/realms/polymiam",
@@ -47,7 +51,6 @@ public sealed class PasserelleFactory(string frontUrl, string cooUrl, FauxPs7 ps
     }
 }
 
-// un COO et un front factices partagés par tous les tests de la collection
 public sealed class PasserelleFixture : IAsyncLifetime
 {
     public FauxServeur Coo { get; private set; } = null!;
@@ -86,4 +89,23 @@ public sealed class PasserelleFixture : IAsyncLifetime
 public sealed class PasserelleCollection : ICollectionFixture<PasserelleFixture>
 {
     public const string Nom = "passerelle";
+}
+
+// garde les messages de Gateway.Trace pour les tests
+public sealed class JournalTest : ILoggerProvider
+{
+    public System.Collections.Concurrent.ConcurrentQueue<string> Lignes { get; } = new();
+
+    public ILogger CreateLogger(string categorie) => new Enregistreur(categorie == "Gateway.Trace" ? Lignes : null);
+
+    public void Dispose() { }
+
+    private sealed class Enregistreur(System.Collections.Concurrent.ConcurrentQueue<string>? lignes) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => lignes is not null;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            lignes?.Enqueue(formatter(state, exception));
+    }
 }

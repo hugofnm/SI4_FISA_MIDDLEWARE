@@ -8,5 +8,7 @@ export const PAGES = {
     suivi: "/pages/suivi/",
     commandes: "/pages/commandes/",
     profil: "/pages/profil/",
-    connexion: "/pages/connexion/"
+    connexion: "/pages/connexion/",
+    livreur: "/pages/livreur/",
+    campus: "/pages/campus/"
 };

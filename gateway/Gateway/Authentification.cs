@@ -6,8 +6,6 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Gateway;
 
-// La passerelle est le client OIDC de Keycloak : le navigateur ne voit jamais de jeton,
-// il a seulement un cookie de session HttpOnly envoyé tout seul par fetch (même origine).
 public static class Authentification
 {
     public const string Oidc = "oidc";
@@ -18,11 +16,10 @@ public static class Authentification
 
     public static IServiceCollection AddAuthentificationKeycloak(this IServiceCollection services, IHostEnvironment environment)
     {
-        // en local tout est en http (passerelle et Keycloak)
+        // en local tout est en http
         var local = environment.IsDevelopment();
 
-        // cookie par défaut, même pour le challenge : une API sans session répond 401 en JSON,
-        // jamais un 302 vers Keycloak qu'un fetch ne saurait pas suivre. OIDC n'est lancé que par /auth/login
+        // challenge sur le cookie : 401 en JSON au lieu d'une redirection vers Keycloak
         services.AddAuthentication(options =>
             {
                 options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
@@ -34,7 +31,6 @@ public static class Authentification
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = local ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-                // comme la session SSO par défaut de Keycloak
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                 options.SlidingExpiration = true;
                 options.Events.OnRedirectToLogin = context =>
@@ -55,10 +51,9 @@ public static class Authentification
             options.ResponseType = OpenIdConnectResponseType.Code;
             options.ResponseMode = OpenIdConnectResponseMode.Query;
             options.UsePkce = true;
-            // id_token gardé pour la déconnexion Keycloak (id_token_hint)
+            // pour id_token_hint au logout
             options.SaveTokens = true;
 
-            // garder les noms de Keycloak (sub, preferred_username, roles) ; tout est dans l'ID token grâce aux mappers
             options.MapInboundClaims = false;
             options.GetClaimsFromUserInfoEndpoint = false;
             options.TokenValidationParameters.NameClaimType = ClaimNom;
@@ -68,7 +63,7 @@ public static class Authentification
             options.Scope.Add("profile");
             options.Scope.Add("email");
 
-            // sinon « Correlation failed » en http
+            // sinon "Correlation failed" en http
             options.CorrelationCookie.SameSite = SameSiteMode.Lax;
             options.NonceCookie.SameSite = SameSiteMode.Lax;
             if (local)
@@ -77,7 +72,6 @@ public static class Authentification
                 options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             }
 
-            // connexion annulée ou refusée : retour sur la page de connexion du front
             options.Events.OnRemoteFailure = context =>
             {
                 context.Response.Redirect("/pages/connexion/?erreur=connexion");
@@ -89,6 +83,7 @@ public static class Authentification
         services.AddAuthorizationBuilder()
             .AddPolicy(Acces.Connecte, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(Acces.Restaurateur, policy => policy.RequireRole(Acces.Restaurateur, Acces.Admin))
+            .AddPolicy(Acces.Livreur, policy => policy.RequireRole(Acces.Livreur, Acces.Admin))
             .AddPolicy(Acces.Admin, policy => policy.RequireRole(Acces.Admin));
 
         return services;
@@ -99,15 +94,12 @@ public static class Authentification
         app.MapGet("/auth/login", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
             Connecter(context, returnUrl, inscription: false, loggers));
 
-        // même chose, mais Keycloak ouvre directement son formulaire de création de compte
         app.MapGet("/auth/register", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
             Connecter(context, returnUrl, inscription: true, loggers));
 
-        // nom, e-mail et mot de passe se modifient dans la console du compte Keycloak
         app.MapGet("/auth/compte", (IOptions<GatewayOptions> options) =>
             Results.Redirect(options.Value.Oidc.Authority.TrimEnd('/') + "/account"));
 
-        // en POST pour qu'un lien ou une image d'un autre site ne puisse pas déconnecter l'utilisateur
         app.MapPost("/auth/logout", (HttpContext context) =>
         {
             if (context.User.Identity?.IsAuthenticated != true)
@@ -116,7 +108,6 @@ public static class Authentification
                 [CookieAuthenticationDefaults.AuthenticationScheme, Oidc]);
         });
 
-        // remplace /api/ps7/profil et la recherche de alice dans /api/users
         app.MapGet("/api/me", async (HttpContext context, CooClient coo) =>
         {
             CompteCoo compte;
@@ -159,13 +150,12 @@ public static class Authentification
         }
         catch (InvalidOperationException e) when (!context.Response.HasStarted)
         {
-            // la configuration OIDC n'a pas pu être lue : Keycloak est arrêté ou l'adresse est fausse
+            // Keycloak pas lancé
             loggers.CreateLogger("Gateway.Authentification").LogWarning("Keycloak injoignable : {Message}", e.Message);
             context.Response.Redirect("/pages/connexion/?erreur=keycloak");
         }
     }
 
-    // même règle que adresseDeRetour() de la page connexion : un chemin du site seulement
     public static string CheminLocal(string? chemin)
     {
         if (string.IsNullOrEmpty(chemin) || chemin[0] != '/')
@@ -175,7 +165,7 @@ public static class Authentification
         return chemin;
     }
 
-    // en plus du cookie SameSite=Lax : une requête qui modifie quelque chose doit venir de notre origine
+    // anti CSRF en plus du SameSite
     public static IApplicationBuilder UseVerificationOrigine(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         var requete = context.Request;

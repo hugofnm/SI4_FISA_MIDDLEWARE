@@ -1,6 +1,5 @@
 import { appelerApi, ErreurApi } from "./client.js";
 
-// Compte de l'utilisateur connecté, donné par la passerelle : { id (COO), username, campusStatus, name, email, roles }.
 let compte = null;
 
 export function lireCompte() {
@@ -11,7 +10,7 @@ export function lireCompte() {
     return compte;
 }
 
-// Pour les pages qui s'affichent aussi sans connexion : null au lieu de partir sur Keycloak.
+// null si pas connecté
 export async function lireCompteSiConnecte() {
     try {
         return await appelerApi("/api/me", { connexionSi401: false });

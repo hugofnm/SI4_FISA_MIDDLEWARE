@@ -5,6 +5,8 @@ namespace Polyveroo.SharedLibrary.Models;
 public class Route
 {
     public List<Step> Steps { get; set; } = new();
+    // tracé qui suit les rues (ORS) pour l'afficher sur une carte, vide si c'est une estimation à vol d'oiseau
+    public List<Position> Path { get; set; } = new();
     public double Distance { get; set; } // en mètres
     public TimeSpan Duration { get; set; }
 }

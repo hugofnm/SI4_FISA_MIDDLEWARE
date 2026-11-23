@@ -19,7 +19,7 @@ namespace Gateway.Tests;
 
 public record RequeteRecue(string Methode, string CheminEtQuery, Dictionary<string, string> EnTetes, string Corps);
 
-// un vrai petit serveur HTTP sur un port libre : YARP doit relayer par le réseau, comme vers le vrai COO
+// vrai serveur sur un port libre pour que YARP passe par le réseau
 public sealed class FauxServeur : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -65,13 +65,14 @@ public sealed class FauxServeur : IAsyncDisposable
     }
 }
 
-// COO en mémoire : alice et bob, une commande chacun
 public static class FauxCoo
 {
     public static readonly Guid Alice = Guid.Parse("6f1d3b2a-8c4e-4a7f-9b10-2e5c7d9a1a11");
     public static readonly Guid Bob = Guid.Parse("0c8e5f47-1d2b-4e93-a6c8-7b4f2e9d0b22");
     public static readonly Guid CommandeAlice = Guid.Parse("3f2b8c1e-5d47-4a9e-9c21-7b6e0d4a2841");
     public static readonly Guid CommandeBob = Guid.Parse("a91d4e07-2c6b-4f18-8e3a-c5f9b2d12842");
+    // jamais annulée par les tests
+    public static readonly Guid CommandeAliceEnCours = Guid.Parse("5b7c9d1e-3f2a-4b6c-8d0e-1f2a3b4c5d6e");
 
     public static void Routes(WebApplication app)
     {
@@ -80,7 +81,8 @@ public static class FauxCoo
             ["alice"] = new { id = Alice, username = "alice", campusStatus = "STUDENT" },
             ["bob"] = new { id = Bob, username = "bob", campusStatus = "STAFF" },
         };
-        var commandes = new Dictionary<Guid, Guid> { [CommandeAlice] = Alice, [CommandeBob] = Bob };
+        var commandes = new Dictionary<Guid, Guid> { [CommandeAlice] = Alice, [CommandeBob] = Bob, [CommandeAliceEnCours] = Alice };
+        var annulees = new ConcurrentDictionary<Guid, bool>();
 
         app.MapGet("/api/users", () => comptes.Values);
         app.MapPost("/api/users", async (HttpContext context) =>
@@ -92,15 +94,21 @@ public static class FauxCoo
         });
         app.MapGet("/api/users/{userId}/orders", () => Array.Empty<object>());
         app.MapGet("/api/restaurants", () => new[] { new { id = "la-tavola", name = "La Tavola" } });
-        // HttpRequest et pas HttpContext : sinon le lambda est pris comme RequestDelegate et le résultat est perdu
+        // HttpRequest et pas HttpContext sinon c'est pris pour un RequestDelegate
         app.MapPost("/api/orders", async (HttpRequest request) =>
             Results.Json(await request.ReadFromJsonAsync<Dictionary<string, object>>(), statusCode: StatusCodes.Status201Created));
         app.MapGet("/api/orders/{orderId}", (string orderId) =>
             Guid.TryParse(orderId, out var id) && commandes.TryGetValue(id, out var proprietaire)
-                ? Results.Ok(new { id, userId = proprietaire, status = "DRAFT" })
+                ? Results.Ok(new { id, userId = proprietaire, status = annulees.ContainsKey(id) ? "CANCELLED" : "REGISTERED" })
                 : Results.Json(new { status = 404, message = "commande inconnue" }, statusCode: StatusCodes.Status404NotFound));
         app.MapPost("/api/orders/{orderId}/payment", () => Results.Ok(new { paid = true }));
+        app.MapPost("/api/orders/{orderId}/cancellation", (Guid orderId) =>
+        {
+            annulees[orderId] = true;
+            return Results.Ok(new { id = orderId, status = "CANCELLED" });
+        });
         app.MapGet("/api/admin/alerts", () => Array.Empty<object>());
+        app.MapPost("/api/deliveries/{orderId}/status", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/api/restaurants/{restaurantId}/schedules/{date}", (string restaurantId, string date) =>
             Results.Ok(new { restaurantId, date }));
     }
@@ -120,29 +128,40 @@ public sealed class FauxPs7 : IPs7Client
     public static readonly Guid JobConnu = Guid.Parse("6f1c2a3b-0000-4000-8000-000000000001");
     public static readonly Guid QuoteConnu = Guid.Parse("a2b4c6d8-0000-4000-8000-000000000002");
 
-    // exception levée par tous les appels, pour simuler un service arrêté ou trop lent
     public Exception? Panne { get; set; }
 
     public DeliveryJob GetJob(Guid jobId)
     {
         if (Panne is not null)
             throw Panne;
+        if (Missions.TryGetValue(jobId, out var mission))
+            return mission;
         if (jobId != JobConnu)
             throw new FaultException($"La mission {jobId} est introuvable.");
         return Mission(jobId);
     }
 
+    public void CancelJob(Guid jobId)
+    {
+        var mission = Missions[jobId];
+        if (mission.Status == JobStatus.PICKED_UP)
+            throw new FaultException("Le livreur a déjà récupéré le repas, la livraison ne peut plus être annulée.");
+        mission.Status = JobStatus.CANCELLED;
+    }
+
     public DeliveryStatus GetDeliveryStatus(Guid followId) =>
         new() { FollowId = followId, Status = JobStatus.PICKED_UP, Position = new Position(48.8446, 2.3481) };
 
-    public Driver GetDriver(Guid driverId) =>
-        new() { Id = driverId, Name = "Tom", Status = DriverStatus.DELIVERING, Position = new Position(48.8446, 2.3481) };
+    public Driver GetDriver(Guid driverId) => Livreurs.TryGetValue(driverId, out var livreur)
+        ? livreur
+        : new() { Id = driverId, Name = "Tom", Status = DriverStatus.DELIVERING, Position = new Position(48.8446, 2.3481) };
 
     public Quote RequestQuote(DeliveryRequest request)
     {
         var erreurs = request.Validate();
         if (erreurs.Count > 0)
             throw new FaultException(string.Join(" ", erreurs));
+        DernierDevis = request;
         return new Quote { Request = request, Price = 7.45m, EstimatedTime = TimeSpan.FromMinutes(25), Distance = 1830.5 };
     }
 
@@ -150,8 +169,63 @@ public sealed class FauxPs7 : IPs7Client
     {
         if (quoteId != QuoteConnu)
             throw new FaultException("Devis introuvable ou déjà accepté.");
-        return Mission(Guid.NewGuid());
+        var mission = Mission(Guid.NewGuid());
+        // comme PS7 : la mission garde la demande du devis (et sa référence)
+        if (DernierDevis is not null)
+            mission.Request = DernierDevis;
+        mission.Status = JobStatus.PENDING;
+        mission.DriverId = null;
+        mission.FollowId = null;
+        Missions[mission.Id] = mission;
+        return mission;
     }
+
+    public DeliveryRequest? DernierDevis { get; set; }
+
+    // livreurs et missions en mémoire
+    public ConcurrentDictionary<Guid, Driver> Livreurs { get; } = new();
+    public ConcurrentDictionary<Guid, DeliveryJob> Missions { get; } = new();
+
+    public List<Driver> GetDrivers() => Livreurs.Values.ToList();
+
+    public Driver CreateDriver(Driver driver)
+    {
+        var cree = new Driver { Name = driver.Name, Position = driver.Position };
+        Livreurs[cree.Id] = cree;
+        return cree;
+    }
+
+    public void SetDriverStatus(Guid driverId, DriverStatus status) => Livreurs[driverId].Status = status;
+
+    public void UpdateDriverPosition(Guid driverId, Position position) => Livreurs[driverId].Position = position;
+
+    public List<DeliveryJob> GetPendingJobs() => Missions.Values.Where(j => j.Status == JobStatus.PENDING).ToList();
+
+    public List<DeliveryJob> GetDriverJobs(Guid driverId) =>
+        Missions.Values.Where(j => j.DriverId == driverId && j.Status is JobStatus.ACCEPTED or JobStatus.PICKED_UP).ToList();
+
+    public JobDetails GetJobDetails(Guid jobId, Guid driverId) => new() { Job = Missions[jobId], DeadlinesRespected = true };
+
+    public Guid AcceptJob(Guid jobId, Guid driverId)
+    {
+        var mission = Missions[jobId];
+        if (mission.Status != JobStatus.PENDING)
+            throw new FaultException($"La mission {jobId} n'est plus disponible.");
+        mission.Status = JobStatus.ACCEPTED;
+        mission.DriverId = driverId;
+        mission.FollowId = Guid.NewGuid();
+        return mission.FollowId.Value;
+    }
+
+    public DeliveryJob GetJobByFollowId(Guid followId) =>
+        Missions.Values.FirstOrDefault(j => j.FollowId == followId) ?? throw new FaultException($"Suivi {followId} introuvable.");
+
+    public void UpdateTrackingPosition(Guid followId, Position position) =>
+        Livreurs[GetJobByFollowId(followId).DriverId!.Value].Position = position;
+
+    public void ConfirmPickup(Guid followId) => GetJobByFollowId(followId).Status = JobStatus.PICKED_UP;
+
+    public void CompleteDelivery(Guid followId) => GetJobByFollowId(followId).Status = JobStatus.DELIVERED;
 
     private static DeliveryJob Mission(Guid id) => new()
     {
@@ -164,7 +238,7 @@ public sealed class FauxPs7 : IPs7Client
         },
         Price = 7.45m,
         Distance = 1830.5,
-        // comme après un aller-retour SOAP : l'heure est en UTC mais le Kind est perdu
+        // Kind perdu comme après SOAP
         Deadline = new DateTime(2026, 11, 18, 12, 41, 0, DateTimeKind.Unspecified),
         Status = JobStatus.ACCEPTED,
         DriverId = Guid.NewGuid(),
@@ -172,7 +246,7 @@ public sealed class FauxPs7 : IPs7Client
     };
 }
 
-// remplace la session Keycloak dans les tests : l'utilisateur est donné par des en-têtes de test
+// user donné par les headers X-Test-*
 public sealed class AuthTest(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {

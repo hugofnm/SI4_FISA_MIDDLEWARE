@@ -199,6 +199,29 @@ public class JobService : IJobService
             ReleaseDriver(driverId.Value);
     }
 
+    public void CancelJob(Guid jobId)
+    {
+        Guid? driverId;
+        bool driverStillBusy;
+        using (var db = _dbFactory.CreateDbContext())
+        {
+            var job = FindById(db.Jobs, jobId);
+            if (job.Status == JobStatus.CANCELLED) return;
+            if (job.Status == JobStatus.PICKED_UP)
+                throw new FaultException("Le livreur a déjà récupéré le repas, la livraison ne peut plus être annulée.");
+            if (job.Status == JobStatus.DELIVERED)
+                throw new FaultException("La livraison est déjà terminée.");
+            job.Status = JobStatus.CANCELLED;
+            Save(db, "La mission a changé d'état en même temps, réessayer.");
+            driverId = job.DriverId;
+            driverStillBusy = driverId is not null && ActiveJobsOf(db.Jobs, driverId.Value).Any();
+        }
+
+        // le livreur qui l'avait acceptée est libéré
+        if (driverId is not null && !driverStillBusy)
+            ReleaseDriver(driverId.Value);
+    }
+
     public void FlushPendingEvents()
     {
         lock (_flushSync)
@@ -305,6 +328,8 @@ public class JobService : IJobService
         Pickup = new Position(request.Pickup.Latitude, request.Pickup.Longitude, request.Pickup.Name),
         Dropoff = new Position(request.Dropoff.Latitude, request.Dropoff.Longitude, request.Dropoff.Name),
         ItemCount = request.ItemCount,
+        Weight = request.Weight,
+        Reference = request.Reference,
         Urgency = request.Urgency
     };
 

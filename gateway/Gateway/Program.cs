@@ -1,6 +1,7 @@
 using Gateway;
 using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Model;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,8 +17,10 @@ builder.Services.AddHttpClient<CooClient>((services, http) =>
 {
     http.BaseAddress = new Uri(services.GetRequiredService<IOptions<GatewayOptions>>().Value.CooUrl);
     http.Timeout = TimeSpan.FromSeconds(10);
-});
+}).AddHttpMessageHandler(() => new TraceCoo());
 builder.Services.AddSingleton<IPs7Client, Ps7Client>();
+builder.Services.AddSingleton<Livreurs>();
+builder.Services.AddHostedService<SuiviLivraisons>();
 
 builder.Services.AddReverseProxy().AddTransforms(GatewayRoutes.Transformations);
 builder.Services.AddSingleton<IProxyConfigProvider, GatewayRoutes>();
@@ -28,23 +31,30 @@ var options = app.Services.GetRequiredService<IOptions<GatewayOptions>>().Value;
 app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Job}, Keycloak {Keycloak}",
     options.FrontUrl, options.CooUrl, options.JobServiceUrl, options.Oidc.Authority);
 
+app.UseTrace();
 app.UseVerificationOrigine();
-// traite aussi les retours de Keycloak (/signin-oidc, /signout-callback-oidc) avant le routage
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapAuthentification();
 app.MapPs7().RequireAuthorization(Acces.Connecte);
+app.MapLivreur().RequireAuthorization(Acces.Livreur);
+app.MapCampus().RequireAuthorization(Acces.Admin);
 
-// une URL d'API inconnue ne doit pas tomber sur le front, qui répondrait avec sa page 404.html
+// sinon le front renvoie sa 404.html
 app.Map("/api/{**reste}", (HttpContext context) =>
     Erreurs.Resultat(StatusCodes.Status404NotFound, $"Aucune route {context.Request.Path}."));
 
-// COO (liste blanche, droits vérifiés par ControleAcces) et front
 app.MapReverseProxy(proxy =>
 {
     proxy.UseMiddleware<ErreursRelais>();
     proxy.UseMiddleware<ControleAcces>();
+    proxy.Use((context, next) =>
+    {
+        if (context.GetReverseProxyFeature().Route.Config.ClusterId == GatewayRoutes.Coo)
+            Trace.Ajouter("coo", $"{context.Request.Method} {GatewayRoutes.CheminCoo(context.Request.Path)}");
+        return next(context);
+    });
     proxy.UseLoadBalancing();
 });
 

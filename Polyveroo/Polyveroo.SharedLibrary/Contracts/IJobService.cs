@@ -33,4 +33,8 @@ public interface IJobService
 
     [OperationContract]
     void CompleteJob(Guid followId);
+
+    // le client annule tant que le colis n'est pas récupéré (PENDING ou ACCEPTED)
+    [OperationContract]
+    void CancelJob(Guid jobId);
 }

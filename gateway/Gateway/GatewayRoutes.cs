@@ -6,16 +6,15 @@ using Yarp.ReverseProxy.Transforms.Builder;
 
 namespace Gateway;
 
-// qui peut appeler une route (politiques d'autorisation, "Anonymous" est la valeur réservée de YARP)
 public static class Acces
 {
     public const string Public = "Anonymous";
     public const string Connecte = "connecte";
     public const string Restaurateur = "restaurateur";
+    public const string Livreur = "livreur";
     public const string Admin = "admin";
 }
 
-// contrôles faits par ControleAcces avant de relayer, selon la métadonnée "Controle" de la route
 public static class Controles
 {
     public const string Cle = "Controle";
@@ -26,7 +25,6 @@ public static class Controles
     public const string Restaurant = "restaurant";
 }
 
-// routes YARP construites en code depuis GatewayOptions, pour ne pas répéter les URL dans appsettings.json
 public sealed class GatewayRoutes : IProxyConfigProvider
 {
     public const string Front = "front";
@@ -35,8 +33,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 
     private record RouteCoo(string Id, string Methodes, string Chemin, string Acces, string Controle = Controles.Aucun);
 
-    // liste blanche : seules ces routes du COO sont joignables depuis le navigateur.
-    // POST /api/deliveries/{orderId}/status n'y est pas : c'est PS7 qui l'appelle, de serveur à serveur
+    // routes du COO autorisées depuis le navigateur
     private static readonly RouteCoo[] RoutesCoo =
     [
         new("restaurants", "GET", "/restaurants", Acces.Public),
@@ -57,6 +54,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
         new("validation", "POST", "/orders/{orderId}/validation", Acces.Connecte, Controles.Commande),
         new("paiement", "POST", "/orders/{orderId}/payment", Acces.Connecte, Controles.Commande),
         new("suivi-livraison", "GET", "/orders/{orderId}/delivery", Acces.Connecte, Controles.Commande),
+        new("annulation", "POST", "/orders/{orderId}/cancellation", Acces.Connecte, Controles.Commande),
 
         new("alertes", "GET", "/admin/alerts", Acces.Admin),
         new("seuils", "GET,PUT", "/admin/monitoring/thresholds", Acces.Admin),
@@ -77,7 +75,6 @@ public sealed class GatewayRoutes : IProxyConfigProvider
             Metadata = new Dictionary<string, string> { [Controles.Cle] = route.Controle },
         }).ToList();
 
-        // tout ce qui n'est pas sous /api ni /auth : pages, CSS, JS et images du front
         routes.Add(new RouteConfig
         {
             RouteId = Front,
@@ -94,7 +91,6 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 
     public static void Transformations(TransformBuilderContext context)
     {
-        // la session de la passerelle et les en-têtes d'identité envoyés par le client ne sortent pas
         context.AddRequestHeaderRemove("Cookie");
         context.AddRequestHeaderRemove("Authorization");
         context.AddRequestTransform(transform =>
@@ -106,13 +102,12 @@ public sealed class GatewayRoutes : IProxyConfigProvider
             foreach (var nom in aRetirer)
                 transform.ProxyRequest.Headers.Remove(nom);
 
-            // identité vérifiée par la passerelle (compte COO trouvé par ControleAcces), ignorée par le COO pour l'instant
             if (transform.HttpContext.Items[ControleAcces.CleCompte] is CompteCoo compte)
             {
                 var user = transform.HttpContext.User;
                 var roles = user.FindAll(Authentification.ClaimRoles).Select(claim => claim.Value);
                 transform.ProxyRequest.Headers.TryAddWithoutValidation("X-User-Id", compte.Id.ToString());
-                // un en-tête HTTP doit rester en ASCII
+                // header en ASCII
                 transform.ProxyRequest.Headers.TryAddWithoutValidation("X-User-Name", Uri.EscapeDataString(compte.Username));
                 transform.ProxyRequest.Headers.TryAddWithoutValidation("X-User-Roles", string.Join(',', roles));
             }
@@ -121,14 +116,16 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 
         if (context.Route.ClusterId == Coo)
         {
-            // /api/coo/restaurants -> /api/restaurants, la query string est gardée telle quelle
             context.AddRequestTransform(transform =>
             {
-                transform.Path = "/api" + transform.Path.Value![PrefixeCoo.Length..];
+                transform.Path = CheminCoo(transform.Path);
                 return ValueTask.CompletedTask;
             });
         }
     }
+
+    // /api/coo/xxx -> /api/xxx
+    public static string CheminCoo(PathString chemin) => "/api" + chemin.Value![PrefixeCoo.Length..];
 
     private static ClusterConfig Cluster(string id, string url) => new()
     {
@@ -138,7 +135,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
     };
 }
 
-// YARP répond 502 ou 504 sans corps quand un backend ne répond pas : on ajoute le JSON lu par client.js
+// YARP renvoie 502/504 sans corps, on ajoute le json
 public sealed class ErreursRelais(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context)

@@ -68,11 +68,14 @@ public class RoutingService : IRoutingService
                 () => Bike(pickup.Position, dropoff.Position),
                 () => Walk(dropoff.Position, to)
             };
-            foreach (var leg in legs)
+            var ends = new[] { (from, pickup.Position), (pickup.Position, dropoff.Position), (dropoff.Position, to) };
+            for (int i = 0; i < legs.Count; i++)
             {
-                var summary = leg();
+                var summary = legs[i]();
                 route.Distance += summary.Distance;
                 route.Duration += TimeSpan.FromSeconds(summary.Duration);
+                // une étape estimée à vol d'oiseau n'a pas de tracé : on met juste ses deux bouts
+                route.Path.AddRange(summary.Path.Count > 0 ? summary.Path : new List<Position> { ends[i].Item1, ends[i].Item2 });
                 // déjà plus lent qu'à pied, pas la peine de faire les appels ORS suivants
                 if (route.Duration >= maxDuration)
                     return null;
@@ -131,6 +134,8 @@ public class RoutingService : IRoutingService
         }
         route.Distance = tour.Distance;
         route.Duration = TimeSpan.FromSeconds(tour.Duration);
+        // vroom renvoie le tracé de la tournée, la version vol d'oiseau non
+        route.Path = OrsClient.DecodePolyline(tour.Geometry);
         return route;
     }
 
@@ -190,6 +195,7 @@ public class RoutingService : IRoutingService
         route.Steps.Add(NewStep("Arrivée", to));
         route.Distance = walk.Distance;
         route.Duration = TimeSpan.FromSeconds(walk.Duration);
+        route.Path = walk.Path;
         return route;
     }
 

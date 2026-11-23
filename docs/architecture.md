@@ -157,7 +157,7 @@ sequenceDiagram
 ## Politique tarifaire
 
 ```text
-prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem) × facteurDisponibilité × facteurUrgence
+prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem + Weight × PricePerKilogram) × facteurDisponibilité × facteurUrgence
 ```
 
 | Paramètre | Valeur | Justification |
@@ -165,14 +165,16 @@ prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem)
 | `BasePrice` | 3,00 € | prise en charge, même pour une petite course |
 | `PricePerKilometer` | 1,20 € | la distance est celle de l'itinéraire réel (ORS), pas à vol d'oiseau |
 | `PricePerItem` | 0,75 € | voir le choix du critère plus bas |
+| `PricePerKilogram` | 1,00 € | un colis lourd fatigue plus le livreur à pied ou à vélo ; `Weight` (kg) vaut 0 si le client ne le connait pas |
 | disponibilité | ×1,30 si aucun livreur libre, ×1,15 pour 1 ou 2, ×1 sinon | quand il y a peu de livreurs `AVAILABLE` dans un rayon de 10 km, la course est plus chère et plus longue. Les livreurs `DELIVERING` ne comptent pas : ils pourront peut-être regrouper la mission, mais pas tout de suite |
 | urgence | ×0,90 LOW, ×1 NORMAL, ×1,30 HIGH | une livraison urgente ne peut pas attendre un regroupement |
 
 Délai annoncé = durée du trajet + attente d'un livreur (20 min si aucun, 5 min pour 1 ou 2) + 3 min de préparation + 1 min par article
 + 2 min si l'urgence n'est pas HIGH. Ce délai devient l'**heure promise** de la mission (`DeliveryJob.Deadline`) à l'acceptation du devis.
 
-Critère choisi : le **nombre d'articles**. Le client le connaît toujours, alors qu'il ne sait pas peser ou mesurer son colis.
-À pied ou à vélo un livreur porte un sac, le nombre d'objets est donc ce qui limite le plus une tournée.
+Critères choisis : le **nombre d'articles** et le **poids**. Le nombre d'articles est toujours connu et c'est ce qui remplit le sac
+du livreur ; le poids est facultatif (0 par défaut) mais un repas lourd coûte plus à porter. PolyMiam estime le poids
+selon la catégorie des plats (`front-end/public/utils/poids.js`), le COO ne le donnant pas.
 Les valeurs sont dans `Polyveroo.QuoteService/appsettings.json`. Un devis reste valable 15 min et ne peut être accepté qu'une fois.
 
 ## Trajet le plus rapide et regroupement
@@ -180,6 +182,9 @@ Les valeurs sont dans `Polyveroo.QuoteService/appsettings.json`. Un devis reste 
 **Pourquoi OpenRouteService.** ORS fournit les itinéraires à pied (`foot-walking`) et à vélo (`cycling-regular`) sur le vrai réseau de rues,
 avec distance et durée, et une API d'optimisation de tournées (VROOM). Réécrire un calcul d'itinéraire n'apporterait rien au projet.
 Le backend garde les décisions métier : choix à pied ou à vélo, ordre des livraisons, regroupement, respect des heures promises.
+`Route.Path` contient le tracé ORS (GeoJSON pour un trajet, polyline VROOM décodée pour une tournée) que l'espace livreur dessine
+sur la carte ; il est vide quand on retombe sur le vol d'oiseau (ORS indisponible ou sans clé). Les clients SOAP qui reçoivent un
+`Route` acceptent 4 Mo de réponse, les 64 Ko par défaut ne suffisent pas pour un trajet de 10 km.
 
 **Trajet simple** (`RoutingService.ComputeFastestRoute`) : on compare la marche seule avec marche -> vélo JCDecaux -> marche
 (station avec un vélo la plus proche du départ, station avec une place la plus proche de l'arrivée) et on garde le plus rapide.
@@ -234,9 +239,20 @@ Pour éviter une information obsolète on joue sur la durée (courte pour ce qui
 
 QuoteService supprime aussi de sa base les devis expirés jamais acceptés à chaque nouveau devis.
 
+## Relier PS7 à un client (PolyMiam)
+
+`DeliveryRequest.Reference` (facultatif, 100 caractères max) est un identifiant du client, gardé avec le devis puis la mission.
+PolyMiam y met l'id de la commande COO : la passerelle vérifie que la commande appartient à l'utilisateur au moment du devis.
+La passerelle a un abonnement **durable** ActiveMQ (`polyveroo.delivery.tracking.>`, client `polymiam-gateway`) : pour chaque
+`JobAccepted`, `DeliveryPickedUp` et `DeliveryCompleted`, elle relit la mission, prend sa référence et envoie les statuts au COO
+(`ASSIGNED`, puis `AT_PICKUP`/`PICKED_UP`/`IN_TRANSIT`, puis `ARRIVED`/`DELIVERED`). Ça marche quel que soit le client qui fait
+avancer la livraison, et ce qui est publié pendant un arrêt de la passerelle arrive à son redémarrage. Un message n'est acquitté
+qu'une fois envoyé au COO.
+
 ## Limites connues
 
-- pas d'annulation ni de réattribution d'une mission (le statut `CANCELLED` existe mais n'est pas utilisé) ;
+- annulation par le client dans les 5 s après le paiement (PolyMiam), PS7 refuse ensuite après la récupération (`JobService.CancelJob`, mission `CANCELLED`, livreur libéré),
+  pas de réattribution d'une mission ;
 - l'optimisation de tournée se fait à pied, le vélo n'est utilisé que pour le trajet simple pickup -> dropoff ;
 - pas de migrations de base (`EnsureCreated`) : un changement du modèle demande de recréer la base ;
 - le broker et les appels SOAP ne sont pas dans une même transaction : les consommateurs doivent accepter les doublons ;

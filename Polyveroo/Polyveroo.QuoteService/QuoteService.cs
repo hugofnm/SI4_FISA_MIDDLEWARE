@@ -55,7 +55,8 @@ public sealed class QuoteService : IQuoteService
             _ => 1m
         };
         var price = (_options.BasePrice + (decimal)(route.Distance / 1000) * _options.PricePerKilometer
-            + snapshot.ItemCount * _options.PricePerItem) * scarcityFactor * urgencyFactor;
+            + snapshot.ItemCount * _options.PricePerItem + (decimal)snapshot.Weight * _options.PricePerKilogram)
+            * scarcityFactor * urgencyFactor;
 
         // Un délai d'attente est ajouté au temps ORS lorsque peu de livreurs sont libres.
         var availabilityDelay = available switch { 0 => 20, <= 2 => 5, _ => 0 };
@@ -161,6 +162,8 @@ public sealed class QuoteService : IQuoteService
         Pickup = Copy(request.Pickup),
         Dropoff = Copy(request.Dropoff),
         ItemCount = request.ItemCount,
+        Weight = request.Weight,
+        Reference = request.Reference,
         Urgency = request.Urgency
     };
 

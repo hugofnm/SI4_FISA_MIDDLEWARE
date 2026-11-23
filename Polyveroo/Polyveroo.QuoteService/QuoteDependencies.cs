@@ -28,7 +28,8 @@ public sealed class QuoteDependencies : IQuoteDependencies
     private static ChannelFactory<T> CreateFactory<T>(string url) where T : class
     {
         return new ChannelFactory<T>(
-            new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(10) },
+            // le Route renvoyé contient le tracé ORS, trop gros pour les 64 Ko par défaut
+            new BasicHttpBinding { SendTimeout = TimeSpan.FromSeconds(10), MaxReceivedMessageSize = 4 * 1024 * 1024 },
             new EndpointAddress(url));
     }
 

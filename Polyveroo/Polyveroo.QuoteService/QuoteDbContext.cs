@@ -35,6 +35,8 @@ public class QuoteRecord
             Pickup = new Position(Request.Pickup.Latitude, Request.Pickup.Longitude, Request.Pickup.Name),
             Dropoff = new Position(Request.Dropoff.Latitude, Request.Dropoff.Longitude, Request.Dropoff.Name),
             ItemCount = Request.ItemCount,
+            Weight = Request.Weight,
+            Reference = Request.Reference,
             Urgency = Request.Urgency
         },
         Price = Price,
@@ -64,6 +66,7 @@ public class QuoteDbContext : DbContext
             quote.OwnsOne(q => q.Request, request =>
             {
                 request.Property(r => r.Urgency).HasConversion<string>().HasMaxLength(10);
+                request.Property(r => r.Reference).HasMaxLength(100);
                 request.OwnsOne(r => r.Pickup);
                 request.OwnsOne(r => r.Dropoff);
                 request.Navigation(r => r.Pickup).IsRequired();

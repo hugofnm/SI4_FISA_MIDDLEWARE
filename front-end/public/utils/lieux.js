@@ -1,20 +1,20 @@
-// Le COO garde des adresses en texte, PS7 a besoin de coordonnées GPS.
-// On livre sur le campus des Templiers : quelques lieux connus, avec des positions approximatives.
+// PS7 veut des coordonnées GPS, le COO n'a que du texte
+// positions OpenStreetMap
 
-const CENTRE_CAMPUS = { latitude: 43.6155, longitude: 7.0718 };
+const CENTRE_CAMPUS = { latitude: 45.7820, longitude: 4.8700 };
 
 export const LIEUX_LIVRAISON = [
-    { id: "bu", titre: "BU", adresse: "Bibliothèque universitaire, campus des Templiers, Biot", position: { latitude: 43.6163, longitude: 7.0703 } },
-    { id: "templiers-ouest", titre: "Templiers Ouest", adresse: "Bâtiment Templiers Ouest, 930 route des Colles, Biot", position: { latitude: 43.6151, longitude: 7.0709 } },
-    { id: "templiers-est", titre: "Templiers Est", adresse: "Bâtiment Templiers Est, 930 route des Colles, Biot", position: { latitude: 43.6158, longitude: 7.0733 } },
-    { id: "residence", titre: "Résidence étudiante", adresse: "Résidence universitaire, route des Colles, Biot", position: { latitude: 43.6142, longitude: 7.0741 } }
+    { id: "bu", titre: "BU Sciences", adresse: "Bibliothèque universitaire Sciences, 20 avenue Gaston Berger, Villeurbanne", position: { latitude: 45.78197, longitude: 4.87049 } },
+    { id: "nautibus", titre: "Nautibus", adresse: "Bâtiment Nautibus, rue Ada Byron, Villeurbanne", position: { latitude: 45.78218, longitude: 4.86564 } },
+    { id: "insa", titre: "INSA Lyon", adresse: "INSA Lyon, avenue Albert Einstein, Villeurbanne", position: { latitude: 45.78309, longitude: 4.87599 } },
+    { id: "astree", titre: "Astrée", adresse: "Bâtiment Astrée, 6 avenue Gaston Berger, Villeurbanne", position: { latitude: 45.78339, longitude: 4.87042 } }
 ];
 
-// lieux de retrait des restaurants (pickupLocation du COO, ex. « Bâtiment E - comptoir »)
+// restaurants autour du campus (pickupLocation du COO)
 const RETRAITS = [
-    { debut: "Bâtiment Templiers", position: { latitude: 43.6157, longitude: 7.0722 } },
-    { debut: "Bâtiment E", position: { latitude: 43.6149, longitude: 7.0697 } },
-    { debut: "Bâtiment O", position: { latitude: 43.6166, longitude: 7.0727 } }
+    { debut: "Place Charles Hernu", position: { latitude: 45.77019, longitude: 4.86353 } },
+    { debut: "Part-Dieu", position: { latitude: 45.76133, longitude: 4.85590 } },
+    { debut: "Place de la Croix-Rousse", position: { latitude: 45.77489, longitude: 4.83208 } }
 ];
 
 export function lieuParId(id) {

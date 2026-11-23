@@ -39,7 +39,8 @@ public sealed class JobDependencies : IJobDependencies
 
     private static ChannelFactory<T> CreateFactory<T>(string url, TimeSpan? timeout = null) where T : class
     {
-        var binding = new BasicHttpBinding { SendTimeout = timeout ?? TimeSpan.FromSeconds(10) };
+        // 4 Mo : un Route contient le tracé ORS (des centaines de points), 64 Ko par défaut ça ne passe pas
+        var binding = new BasicHttpBinding { SendTimeout = timeout ?? TimeSpan.FromSeconds(10), MaxReceivedMessageSize = 4 * 1024 * 1024 };
         return new ChannelFactory<T>(binding, new EndpointAddress(url));
     }
 

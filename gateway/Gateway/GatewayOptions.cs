@@ -9,11 +9,13 @@ public class GatewayOptions
     public string FrontUrl { get; set; } = "";
     public string CooUrl { get; set; } = "";
 
-    // une adresse par service SOAP de Polyveroo, même nommage que dans les appsettings des services
     public string QuoteServiceUrl { get; set; } = "";
     public string JobServiceUrl { get; set; } = "";
     public string DriverServiceUrl { get; set; } = "";
     public string TrackingServiceUrl { get; set; } = "";
+
+    // ActiveMQ de PS7, pour renvoyer les statuts de livraison au COO (vide = désactivé)
+    public string BrokerUrl { get; set; } = "";
 
     public OidcOptions Oidc { get; set; } = new();
 }
@@ -22,7 +24,7 @@ public class OidcOptions
 {
     public string Authority { get; set; } = "";
     public string ClientId { get; set; } = "";
-    // dans les user-secrets : dotnet user-secrets set "Gateway:Oidc:ClientSecret" "..." --project gateway/Gateway
+    // dans les user-secrets
     public string ClientSecret { get; set; } = "";
 }
 

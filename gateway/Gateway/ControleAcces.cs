@@ -4,8 +4,7 @@ using Yarp.ReverseProxy.Model;
 
 namespace Gateway;
 
-// Le COO fait confiance au userId qu'on lui envoie : c'est ici qu'on empêche un utilisateur
-// de lire ou modifier les données d'un autre, avant de relayer la requête.
+// le COO fait confiance au userId, donc on vérifie ici que c'est bien le sien
 public sealed class ControleAcces(RequestDelegate next)
 {
     public const string CleCompte = "polymiam.compte-coo";
@@ -22,7 +21,6 @@ public sealed class ControleAcces(RequestDelegate next)
         try
         {
             var compte = await coo.CompteAsync(context.User, context.RequestAborted);
-            // relu par GatewayRoutes.Transformations pour les en-têtes X-User-*
             context.Items[CleCompte] = compte;
 
             var controle = route.Metadata?.GetValueOrDefault(Controles.Cle) ?? Controles.Aucun;
@@ -38,7 +36,7 @@ public sealed class ControleAcces(RequestDelegate next)
         await next(context);
     }
 
-    // true : on peut relayer ; false : la réponse est déjà écrite
+    // false = réponse déjà écrite
     private static async Task<bool> Verifier(string controle, HttpContext context, CompteCoo compte, CooClient coo)
     {
         var admin = context.User.IsInRole(Acces.Admin);
@@ -80,7 +78,6 @@ public sealed class ControleAcces(RequestDelegate next)
         }
     }
 
-    // POST /api/coo/orders : userId absent -> celui de la session ; userId d'un autre -> 403
     private static async Task<bool> ImposerUtilisateur(HttpContext context, CompteCoo compte)
     {
         JsonObject? corps;
@@ -110,7 +107,6 @@ public sealed class ControleAcces(RequestDelegate next)
         }
         corps["userId"] = compte.Id.ToString();
 
-        // YARP relaie Request.Body : on le remplace par le corps corrigé
         var octets = JsonSerializer.SerializeToUtf8Bytes(corps);
         context.Request.Body = new MemoryStream(octets);
         context.Request.ContentLength = octets.Length;

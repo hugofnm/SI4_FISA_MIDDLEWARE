@@ -1,3 +1,4 @@
+import { lireCompteSiConnecte } from "../../utils/api/compte.js";
 import { lieuParId } from "../../utils/lieux.js";
 import { NOM_SITE, PAGES } from "../../utils/site.js";
 import { CLES, EVENEMENT_LIEU, EVENEMENT_PANIER, lire, nombreArticles } from "../../utils/stockage.js";
@@ -6,6 +7,12 @@ const LIENS = [
     { cle: "decouvrir", libelle: "Découvrir", href: PAGES.accueil },
     { cle: "commandes", libelle: "Commandes", href: PAGES.commandes },
     { cle: "profil", libelle: "Profil", href: PAGES.profil }
+];
+
+// liens en plus selon le rôle keycloak
+const ESPACES = [
+    { cle: "livreur", role: "livreur", libelle: "Espace livreur", href: PAGES.livreur },
+    { cle: "campus", role: "admin", libelle: "Espace campus", href: PAGES.campus }
 ];
 
 const MODELE = `
@@ -56,25 +63,49 @@ class EnTete extends HTMLElement {
             formulaire.querySelector("input").value = new URLSearchParams(location.search).get("q") ?? "";
         }
 
-        const pageActive = this.getAttribute("page-active");
-        const menu = this.querySelector(".en-tete__menu");
-        for (const lien of LIENS) {
-            const element = document.createElement("a");
-            element.className = "en-tete__lien";
-            element.href = lien.href;
-            element.textContent = lien.libelle;
-            if (lien.cle === pageActive) {
-                element.setAttribute("aria-current", "page");
-            }
-            const item = document.createElement("li");
-            item.append(element);
-            menu.append(item);
+        this.pageActive = this.getAttribute("page-active");
+        this.menu = this.querySelector(".en-tete__menu");
+        // espace livreur ou campus : pas de panier ni d'adresse
+        const espace = ESPACES.find(e => e.cle === this.getAttribute("espace"));
+        if (espace) {
+            this.querySelector(".en-tete__adresse").hidden = true;
+            this.querySelector(".en-tete__panier").hidden = true;
+            logo.href = espace.href;
+            this.ajouterLien({ cle: espace.cle, libelle: espace.libelle, href: espace.href });
+            this.ajouterLien({ cle: "decouvrir", libelle: "Site client", href: PAGES.accueil });
+            this.ajouterLien(LIENS[2]);
+        } else {
+            LIENS.forEach(lien => this.ajouterLien(lien));
+            this.ajouterEspaces();
         }
 
         this.querySelector(".en-tete__panier").href = PAGES.panier;
         this.majCompteur = () => this.mettreAJourPanier();
         window.addEventListener(EVENEMENT_PANIER, this.majCompteur);
         this.mettreAJourPanier();
+    }
+
+    ajouterLien(lien, avant = null) {
+        const element = document.createElement("a");
+        element.className = "en-tete__lien";
+        element.href = lien.href;
+        element.textContent = lien.libelle;
+        if (lien.cle === this.pageActive) {
+            element.setAttribute("aria-current", "page");
+        }
+        const item = document.createElement("li");
+        item.append(element);
+        this.menu.insertBefore(item, avant);
+    }
+
+    async ajouterEspaces() {
+        const compte = await lireCompteSiConnecte().catch(() => null);
+        const roles = compte?.roles ?? [];
+        for (const espace of ESPACES) {
+            if (roles.includes(espace.role)) {
+                this.ajouterLien(espace, this.menu.lastElementChild);
+            }
+        }
     }
 
     disconnectedCallback() {

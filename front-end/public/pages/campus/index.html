@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Espace campus – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="/components/plan/plan.css">
+    <link rel="stylesheet" href="/pages/campus/campus.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/campus/campus.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete espace="campus" page-active="campus"></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur pile">
+        <div class="entete-page">
+            <p class="entete-page__sur-titre">Espace campus</p>
+            <h1 class="entete-page__titre">Livraisons sur le campus</h1>
+            <p class="entete-page__sous-titre" id="mise-a-jour">Chargement…</p>
+        </div>
+
+        <section class="carte pile campus__message" id="campus-erreur" aria-labelledby="titre-erreur" hidden>
+            <h2 class="carte__titre" id="titre-erreur">Tableau de bord indisponible</h2>
+            <p class="texte-discret" id="texte-erreur"></p>
+        </section>
+
+        <ul class="campus__chiffres" aria-label="Chiffres clés">
+            <li class="carte campus__chiffre"><span class="campus__valeur" id="chiffre-en-ligne">–</span><span class="texte-discret">livreurs disponibles</span></li>
+            <li class="carte campus__chiffre"><span class="campus__valeur" id="chiffre-livraison">–</span><span class="texte-discret">livraisons en cours</span></li>
+            <li class="carte campus__chiffre"><span class="campus__valeur" id="chiffre-attente">–</span><span class="texte-discret">missions sans livreur</span></li>
+            <li class="carte campus__chiffre" id="tuile-alertes"><span class="campus__valeur" id="chiffre-alertes">–</span><span class="texte-discret">alertes actives</span></li>
+        </ul>
+
+        <div class="colonnes">
+            <section class="plan" aria-label="Carte du campus">
+                <div class="plan__canvas" id="carte-campus" role="img" aria-label="Livreurs et missions sur le campus"></div>
+                <span class="plan__etiquette">● Livreurs en direct</span>
+                <p class="plan__secours" id="carte-secours" hidden>La carte n’est pas disponible pour le moment.</p>
+            </section>
+
+            <aside class="pile">
+                <section class="carte campus__bloc" aria-labelledby="titre-alertes">
+                    <h2 class="carte__titre" id="titre-alertes">Alertes</h2>
+                    <p class="texte-discret" id="vide-alertes">Aucune alerte, tout va bien.</p>
+                    <ul class="campus__liste" id="liste-alertes"></ul>
+                </section>
+
+                <form class="carte campus__bloc" id="formulaire-seuils" aria-labelledby="titre-seuils">
+                    <h2 class="carte__titre" id="titre-seuils">Seuils de surveillance</h2>
+                    <div class="champ">
+                        <label class="champ__libelle" for="seuil-taux">Taux d’échec déclenchant une alerte (%)</label>
+                        <input class="champ__saisie" id="seuil-taux" type="number" min="1" max="100" step="1" required>
+                    </div>
+                    <div class="champ">
+                        <label class="champ__libelle" for="seuil-echantillon">Sur les dernières livraisons</label>
+                        <input class="champ__saisie" id="seuil-echantillon" type="number" min="1" step="1" required>
+                        <p class="champ__aide" id="aide-retard"></p>
+                    </div>
+                    <button class="bouton bouton--principal bouton--large" type="submit">Enregistrer les seuils</button>
+                    <p class="texte-discret campus__retour" id="retour-seuils" role="status"></p>
+                </form>
+            </aside>
+        </div>
+
+        <div class="campus__bas">
+            <section class="carte campus__bloc" aria-labelledby="titre-livreurs">
+                <h2 class="carte__titre" id="titre-livreurs">Livreurs</h2>
+                <p class="texte-discret" id="vide-livreurs">Aucun livreur inscrit.</p>
+                <ul class="campus__liste" id="liste-livreurs"></ul>
+            </section>
+            <section class="carte campus__bloc" aria-labelledby="titre-attente">
+                <h2 class="carte__titre" id="titre-attente">Missions sans livreur</h2>
+                <p class="texte-discret" id="vide-attente">Toutes les missions ont un livreur.</p>
+                <ul class="campus__liste" id="liste-attente"></ul>
+            </section>
+        </div>
+    </main>
+</body>
+</html>

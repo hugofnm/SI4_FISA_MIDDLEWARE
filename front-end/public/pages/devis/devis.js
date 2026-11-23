@@ -1,17 +1,16 @@
 import { ErreurApi } from "/utils/api/client.js";
 import { lireCompte } from "/utils/api/compte.js";
 import {
-    ajouterPlat, choisirHeure, choisirLieu, creerCommande, lireCommande, lireHeuresLivraison, lireRestaurant,
+    ajouterPlat, choisirHeure, choisirLieu, creerCommande, lireCarte, lireCommande, lireHeuresLivraison, lireRestaurant,
     payerCommande, validerCommande
 } from "/utils/api/coo.js";
 import { accepterDevisLivraison, demanderDevisLivraison } from "/utils/api/ps7.js";
 import { formaterDate, formaterHeure, formaterPrix } from "/utils/format.js";
 import { LIEUX_LIVRAISON, lieuParId, positionLivraison, positionRetrait } from "/utils/lieux.js";
+import { formaterPoids, poidsPanier } from "/utils/poids.js";
 import { PAGES } from "/utils/site.js";
 import { choisirLieuPrefere, CLES, ecrire, enregistrerMission, lire, lirePanier, nombreArticles, supprimer, viderPanier } from "/utils/stockage.js";
 
-// Parcours : commande COO en brouillon (plats + lieu), heures proposées par le COO, devis de livraison PS7,
-// puis à l'approbation : heure, validation (prix figé), paiement, et acceptation du devis PS7 (création de la mission).
 
 const chargement = document.getElementById("devis-chargement");
 const erreur = document.getElementById("devis-erreur");
@@ -25,10 +24,10 @@ const boutonApprouver = document.getElementById("bouton-approuver");
 
 let panier = null;
 let restaurant = null;
+let carte = [];
 let commande = null;
 let devisLivraison = null;
 let commandeValidee = false;
-// ignore les réponses d'un ancien lieu si l'utilisateur en a choisi un autre entre-temps
 let version = 0;
 
 document.getElementById("lien-retour-erreur").href = PAGES.panier;
@@ -64,7 +63,7 @@ function signature(contenu) {
     return JSON.stringify([contenu.restaurantId, contenu.lignes.map(ligne => [ligne.dishId, ligne.quantity])]);
 }
 
-// on reprend le brouillon si le panier n'a pas changé (rechargement de la page), sinon on en crée un
+// on reprend le brouillon si le panier n'a pas bougé
 async function preparerBrouillon() {
     const brouillon = lire(CLES.brouillon);
     if (brouillon?.signature === signature(panier)) {
@@ -81,7 +80,7 @@ async function preparerBrouillon() {
     }
 
     let nouvelle = await creerCommande(panier.restaurantId);
-    // le COO ajoute un exemplaire par appel
+    // un appel = un exemplaire
     for (const ligne of panier.lignes) {
         for (let exemplaire = 0; exemplaire < ligne.quantity; exemplaire++) {
             nouvelle = (await ajouterPlat(nouvelle.id, ligne.dishId)).order;
@@ -102,7 +101,10 @@ function demandeLivraison() {
         pickup: positionRetrait(restaurant),
         dropoff: positionLivraison(lieuChoisi()),
         itemCount: nombreArticles(panier),
-        urgency: "NORMAL"
+        weight: poidsPanier(panier.lignes, carte),
+        urgency: "NORMAL",
+        // PS7 garde la commande avec la mission : la passerelle renvoie les statuts du livreur au COO
+        reference: commande.id
     };
 }
 
@@ -134,7 +136,6 @@ function heureChoisie() {
     return listeHeures.querySelector("input:checked")?.value ?? null;
 }
 
-// "00:25:00" -> 25 min
 function minutes(duree) {
     const [heures, minutesSeules] = String(duree ?? "").split(":").map(Number);
     return Number.isFinite(heures) && Number.isFinite(minutesSeules) ? heures * 60 + minutesSeules : null;
@@ -191,7 +192,7 @@ async function changerLieu() {
 
 /* ---------- Approbation ---------- */
 
-// le devis PS7 peut avoir expiré pendant que l'utilisateur hésitait : on en redemande un
+// le devis a pu expirer
 async function creerMission() {
     try {
         return await accepterDevisLivraison(devisLivraison.id);
@@ -240,7 +241,6 @@ formulaire.addEventListener("submit", async evenement => {
     choixLieu.disabled = true;
     let etape = "validation";
     try {
-        // après un paiement refusé la commande est déjà validée : on repasse directement au paiement
         if (!commandeValidee) {
             boutonApprouver.textContent = "Validation…";
             await choisirHeure(commande.id, heure);
@@ -301,9 +301,10 @@ async function preparerDevis() {
     }
 
     try {
-        // sans session, la passerelle répond 401 et on part sur la page de connexion
         await lireCompte();
         restaurant = await lireRestaurant(panier.restaurantId);
+        // sans la carte on prend un poids moyen par plat
+        carte = await lireCarte(panier.restaurantId).catch(() => []);
         commande = await preparerBrouillon();
     } catch (cause) {
         if (!(cause instanceof ErreurApi && cause.statut === 401)) {
@@ -320,6 +321,7 @@ async function preparerDevis() {
     }));
     document.getElementById("nom-restaurant").textContent = commande.restaurantName ?? restaurant.name;
     afficherArticles();
+    document.getElementById("poids-livraison").textContent = formaterPoids(poidsPanier(panier.lignes, carte));
     afficherPrix();
     chargement.hidden = true;
     formulaire.hidden = false;

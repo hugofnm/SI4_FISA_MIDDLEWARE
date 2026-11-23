@@ -7,7 +7,6 @@ const zoneDeconnecte = document.getElementById("zone-deconnecte");
 const zoneConnecte = document.getElementById("zone-connecte");
 const erreurConnexion = document.getElementById("erreur-connexion");
 
-// renvoyés par la passerelle quand la connexion Keycloak n'a pas abouti
 const ERREURS = {
     connexion: "La connexion a été annulée ou refusée. Réessayez.",
     keycloak: "Le service de connexion est indisponible pour le moment. Réessayez dans quelques instants."
