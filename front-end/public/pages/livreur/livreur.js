@@ -16,6 +16,11 @@ const ACTUALISATION = 2_000;
 // en dessous on considère que le livreur est arrivé
 const DISTANCE_ARRIVEE = 25;
 const CLE_DEPART = "polymiam.livreur-depart";
+// trajets gardés pour retrouver le tracé et les stations après un rechargement de la page
+const CLE_TRAJETS = "polymiam.livreur-trajets";
+// noms des étapes vélo donnés par le RoutingService
+const PRISE_VELO = "Prise vélo station ";
+const DEPOT_VELO = "Dépôt vélo station ";
 
 const elements = {
     chargement: document.getElementById("livreur-chargement"),
@@ -54,8 +59,37 @@ let course = null;
 let enAttente = [];
 let missionOuverte = null;
 // trajets calculés par le RoutingService, gardés pour l'animation après l'acceptation
-// { points, suitLaRoute } : le tracé ORS s'il y en a un, sinon les étapes reliées en ligne droite
-const trajets = new Map();
+// { points, suitLaRoute, velo } : le tracé ORS s'il y en a un, sinon les étapes reliées en ligne droite,
+// et les stations JCDecaux si le trajet se fait en Vélo'v
+const trajets = new Map(Object.entries(lire(CLE_TRAJETS) ?? {}));
+
+function garderTrajets() {
+    ecrire(CLE_TRAJETS, Object.fromEntries(trajets));
+}
+
+// "10006 - CHARPENNES" -> "CHARPENNES"
+function nomStation(etape, prefixe) {
+    return etape.name.slice(prefixe.length).replace(/^\d+\s*-\s*/, "");
+}
+
+function stationsVelo(route) {
+    const etapes = route?.steps ?? [];
+    const prise = etapes.find(etape => etape.name?.startsWith(PRISE_VELO));
+    const depot = etapes.find(etape => etape.name?.startsWith(DEPOT_VELO));
+    if (!prise || !depot) return null;
+    return {
+        prise: { nom: nomStation(prise, PRISE_VELO), position: prise.position },
+        depot: { nom: nomStation(depot, DEPOT_VELO), position: depot.position }
+    };
+}
+
+function trajetDepuis(job, route) {
+    const chemin = route?.path ?? [];
+    const velo = stationsVelo(route);
+    return chemin.length >= 2
+        ? { points: chemin, suitLaRoute: true, velo }
+        : { points: [job.request.pickup, ...(route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false, velo };
+}
 let occupe = false;
 
 /* ---------- Petits utilitaires ---------- */
@@ -157,9 +191,15 @@ function afficherCourse() {
     elements.etapes.replaceChildren();
     ajouterEtape(`Aller à ${nomLieu(pickup, "au restaurant")}`, etape > 0 ? "terminee" : "active");
     ajouterEtape("Récupérer le repas", etape > 1 ? "terminee" : etape === 1 ? "active" : "a-venir");
-    ajouterEtape(`Aller à ${nomLieu(dropoff, "chez le client")}`, etape > 2 ? "terminee" : etape === 2 ? "active" : "a-venir");
+    const velo = trajets.get(course.id)?.velo;
+    if (velo) {
+        ajouterEtape(`Prendre un Vélo'v à la station ${velo.prise.nom}`, etape > 2 ? "terminee" : etape === 2 ? "active" : "a-venir");
+        ajouterEtape(`Déposer le vélo à la station ${velo.depot.nom}`, etape > 2 ? "terminee" : "a-venir");
+    }
+    ajouterEtape(`Aller à ${nomLieu(dropoff, "chez le client")}`, etape > 2 ? "terminee" : etape === 2 && !velo ? "active" : "a-venir");
     ajouterEtape("Remettre la commande", etape === 3 ? "active" : "a-venir");
-    elements.boutonCourse.textContent = occupe ? "En route…" : ACTIONS[etape];
+    elements.boutonCourse.textContent = occupe ? (etape === 2 && velo ? "À vélo…" : "En route…")
+        : etape === 2 && velo ? "Partir vers le client en Vélo'v" : ACTIONS[etape];
     elements.boutonCourse.disabled = occupe;
     elements.boutonEchec.disabled = occupe;
 }
@@ -214,6 +254,12 @@ function afficherCarte() {
     if (trajet) {
         plan.tracer("trajet", trajet.points, trajet.suitLaRoute);
         cles.add("trajet");
+        if (trajet.velo) {
+            plan.placer("velo-prise", trajet.velo.prise.position, `Vélo'v · prise · ${trajet.velo.prise.nom}`, "station");
+            plan.placer("velo-depot", trajet.velo.depot.position, `Vélo'v · dépôt · ${trajet.velo.depot.nom}`, "station");
+            cles.add("velo-prise");
+            cles.add("velo-depot");
+        }
     }
     plan.garder(cles);
     plan.cadrer(points);
@@ -235,7 +281,7 @@ async function actualiser() {
         const mesMissions = await listerMesMissions();
         const avant = course?.id;
         course = mesMissions[0] ?? null;
-        if (course && course.id !== avant) plan.cadrer([moi.position, course.request.pickup, course.request.dropoff], true);
+        const nouvelleCourse = course && course.id !== avant;
         enAttente = moi.status !== "OFFLINE" && !course ? await listerMissionsEnAttente() : [];
         if (missionOuverte && !enAttente.some(job => job.id === missionOuverte.job.id)) {
             fermerMission();
@@ -247,6 +293,8 @@ async function actualiser() {
         elements.erreur.hidden = true;
         elements.contenu.hidden = false;
         plan.redimensionner();
+        // une fois la page affichée, sinon la carte fait 0 px et Leaflet zoome au maximum
+        if (nouvelleCourse) plan.cadrer([moi.position, course.request.pickup, course.request.dropoff], true);
     } catch (cause) {
         if (!moi) {
             elements.chargement.hidden = true;
@@ -289,12 +337,16 @@ async function ouvrirMission(job) {
         const details = await lireDetailsMission(job.id);
         if (missionOuverte?.job.id !== job.id) return;
         missionOuverte.details = details;
-        const chemin = details.route?.path ?? [];
-        trajets.set(job.id, chemin.length >= 2
-            ? { points: chemin, suitLaRoute: true }
-            : { points: [job.request.pickup, ...(details.route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false });
+        const trajet = trajetDepuis(job, details.route);
+        trajets.set(job.id, trajet);
+        garderTrajets();
         elements.infosDetails.replaceChildren();
         ajouterInfo("Rémunération", formaterPrix(job.price));
+        ajouterInfo("Mode", trajet.velo ? "Vélo'v (JCDecaux)" : "À pied");
+        if (trajet.velo) {
+            ajouterInfo("Prendre le vélo", `Station ${trajet.velo.prise.nom}`);
+            ajouterInfo("Déposer le vélo", `Station ${trajet.velo.depot.nom}`);
+        }
         ajouterInfo("Trajet", `${Math.round(details.route?.distance ?? job.distance)} m · ${minutes(details.route?.duration) ?? "?"} min`);
         ajouterInfo("Tournée complète", `${minutes(details.tour?.duration) ?? "?"} min`);
         ajouterInfo("À livrer avant", formaterHeure(job.deadline));
@@ -388,6 +440,7 @@ async function faireEtape() {
         } else {
             await confirmerLivraison(course.followId);
             trajets.delete(course.id);
+            garderTrajets();
             notifier("Livraison terminée, merci !");
         }
     });
@@ -431,6 +484,7 @@ elements.boutonEchec.addEventListener("click", async () => {
     await avecOccupation(async () => {
         await signalerEchec(course.followId);
         trajets.delete(course.id);
+        garderTrajets();
         notifier("Échec signalé. Vous êtes de nouveau disponible.");
     });
 });
