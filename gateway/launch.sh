@@ -75,6 +75,10 @@ Commandes :
   stop               arrête les services et les conteneurs Docker
   restart [--logs|--trace]
                      stop puis start
+  reset [--yes] [--logs|--trace]
+                     remise à zéro pour une démo propre : efface les bases (missions, devis, livreurs,
+                     messages ActiveMQ, comptes Keycloak inscrits, commandes du COO) puis relance tout.
+                     Garde gateway/.env (mots de passe). --yes : sans confirmation
   logs [service...]  affiche les journaux en couleur (Ctrl+C pour quitter)
                      services : $SERVICES (tous par défaut)
   logs --trace       suit chaque appel : page du front -> passerelle -> COO / PS7 / Keycloak
@@ -90,6 +94,7 @@ Variables :
 Exemples :
   ./gateway/launch.sh start --logs
   PASSERELLE_PORT=8090 ./gateway/launch.sh restart
+  ./gateway/launch.sh reset --yes
   ./gateway/launch.sh logs passerelle coo
   ./gateway/launch.sh logs --trace
 
@@ -188,6 +193,38 @@ stop() {
         fi
     fi
     info "Tout est arrêté"
+}
+
+# ---------- reset ----------
+
+# efface les volumes Docker puis relance : comptes de test, restaurants et plats de démo sont recréés au start
+reset() {
+    if [ "${1:-}" != "--yes" ]; then
+        printf 'Effacer missions, devis, livreurs, messages, comptes inscrits et commandes ? [o/N] '
+        read -r reponse
+        case $reponse in
+            o | O | oui | y | yes) ;;
+            *)
+                info "Rien n'a été effacé"
+                return 1
+                ;;
+        esac
+    fi
+    stop
+    docker info >/dev/null 2>&1 || erreur "Docker ne tourne pas, impossible d'effacer les bases."
+    charger_env
+    info "Effacement de PostgreSQL et ActiveMQ de Polyveroo"
+    compose_polyveroo down -v --remove-orphans
+    info "Effacement de Keycloak (le realm et les comptes de test sont recréés au démarrage)"
+    compose_keycloak down -v --remove-orphans
+    # COO en mémoire : il repart de ses données de démo à chaque lancement
+    if [ "$COO_STOCKAGE" = postgres ] && [ -f "$COO_DIR/docker-compose.yml" ]; then
+        info "Effacement de la base du COO"
+        compose_coo down -v --remove-orphans
+    fi
+    info "Bases effacées, relance"
+    start
+    attention "Le navigateur garde panier et suivi (localStorage) : navigation privée ou « Effacer les données du site » pour repartir de zéro."
 }
 
 # ---------- status ----------
@@ -402,6 +439,15 @@ case "$commande" in
     restart)
         stop
         start
+        suite_start "${1:-}"
+        ;;
+    reset)
+        oui=""
+        if [ "${1:-}" = "--yes" ]; then
+            oui="--yes"
+            shift
+        fi
+        reset "$oui" || exit 0
         suite_start "${1:-}"
         ;;
     logs) logs "$@" ;;

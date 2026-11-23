@@ -32,7 +32,7 @@ export class Plan {
         this.carte.setView([45.7820, 4.8700], 15);
     }
 
-    // type : "" (restaurant), "destination", "livreur", "hors-ligne"
+    // type : "" (restaurant), "destination", "livreur", "hors-ligne", "station" (Vélo'v)
     placer(cle, position, libelle, type = "") {
         if (!this.carte || !positionValide(position)) return;
         const existant = this.reperes.get(cle);
@@ -89,6 +89,9 @@ export class Plan {
         if (!this.carte || (this.dejaCadre && !forcer)) return;
         const points = positions.filter(positionValide).map(coordonnees);
         if (points.length === 0) return;
+        // la carte a pu changer de taille depuis sa création ; cachée elle fait 0 px, on cadrera plus tard
+        this.carte.invalidateSize();
+        if (this.carte.getSize().x === 0) return;
         if (points.length === 1) {
             this.carte.setView(points[0], 16);
         } else {
