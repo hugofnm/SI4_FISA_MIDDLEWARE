@@ -20,7 +20,8 @@ public static class Ps7Endpoints
         ps7.MapGet("/drivers/{driverId}", (string driverId, IPs7Client ps7Client) =>
             AvecId(driverId, id => ps7Client.GetDriver(id)));
 
-        ps7.MapPost("/quotes", async (HttpContext context, IPs7Client ps7Client) =>
+        // reference = la commande PolyMiam : PS7 la garde avec la mission, SuiviLivraisons s'en sert pour le COO
+        ps7.MapPost("/quotes", async (HttpContext context, IPs7Client ps7Client, CooClient coo) =>
         {
             DeliveryRequest? request;
             try
@@ -33,81 +34,40 @@ public static class Ps7Endpoints
             }
             if (request is null)
                 return Erreurs.Resultat(StatusCodes.Status400BadRequest, "Le corps doit être une demande de livraison en JSON.");
+
+            if (!string.IsNullOrEmpty(request.Reference))
+            {
+                if (!Guid.TryParse(request.Reference, out var commande))
+                    return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"La commande « {request.Reference} » n'est pas valide.");
+                var refus = await VerifierCommande(commande, context, coo);
+                if (refus is not null)
+                    return refus;
+            }
             return Appeler(() => ps7Client.RequestQuote(request));
         });
 
-        // orderId pour pouvoir renvoyer les statuts du livreur au COO
-        ps7.MapPost("/quotes/{quoteId}/acceptance", async (string quoteId, string? orderId, HttpContext context,
-            IPs7Client ps7Client, CooClient coo, LiensCommandes liens) =>
-        {
-            if (!Guid.TryParse(quoteId, out var id))
-                return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {quoteId} » n'est pas valide.");
-
-            Guid? commande = null;
-            if (!string.IsNullOrEmpty(orderId))
-            {
-                if (!Guid.TryParse(orderId, out var idCommande))
-                    return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"La commande « {orderId} » n'est pas valide.");
-                try
-                {
-                    var compte = await coo.CompteAsync(context.User, context.RequestAborted);
-                    var proprietaire = await coo.ProprietaireAsync(orderId, context.RequestAborted);
-                    if (proprietaire.UserId != compte.Id)
-                        return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette commande appartient à un autre utilisateur.");
-                }
-                catch (Exception e) when (CooClient.EstPanne(e, context))
-                {
-                    return CooClient.Erreur(e);
-                }
-                commande = idCommande;
-            }
-
-            return Appeler(() =>
-            {
-                var job = EnUtc(ps7Client.AcceptQuote(id));
-                if (commande is Guid lien)
-                    liens.Lier(job.Id, lien);
-                return job;
-            });
-        });
+        ps7.MapPost("/quotes/{quoteId}/acceptance", (string quoteId, IPs7Client ps7Client) =>
+            AvecId(quoteId, id => EnUtc(ps7Client.AcceptQuote(id))));
 
         // le client annule d'abord sa commande (/api/coo/orders/{orderId}/cancellation, le COO vérifie le délai de 5 s),
-        // puis la mission : elle n'est annulée que si la commande l'est déjà
-        ps7.MapPost("/jobs/{jobId}/cancellation", async (string jobId, string? orderId, HttpContext context,
-            IPs7Client ps7Client, CooClient coo, LiensCommandes liens) =>
+        // puis la mission : elle n'est annulée que si sa commande l'est déjà
+        ps7.MapPost("/jobs/{jobId}/cancellation", async (string jobId, HttpContext context, IPs7Client ps7Client,
+            CooClient coo) =>
         {
             if (!Guid.TryParse(jobId, out var id))
                 return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {jobId} » n'est pas valide.");
 
-            // la commande liée à la mission, sinon celle donnée (lien perdu si la passerelle a redémarré)
-            var lien = liens.Commande(id);
-            Guid? commande = lien;
-            if (!string.IsNullOrEmpty(orderId))
-            {
-                if (!Guid.TryParse(orderId, out var idCommande))
-                    return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"La commande « {orderId} » n'est pas valide.");
-                if (lien is not null && lien != idCommande)
-                    return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette mission n'est pas celle de la commande.");
-                commande = idCommande;
-            }
-            if (commande is null)
-                return Erreurs.Resultat(StatusCodes.Status400BadRequest, "La commande de la mission est obligatoire (?orderId=).");
-
             if (!context.User.IsInRole(Acces.Admin))
             {
-                try
-                {
-                    var compte = await coo.CompteAsync(context.User, context.RequestAborted);
-                    var proprietaire = await coo.ProprietaireAsync(commande.Value.ToString(), context.RequestAborted);
-                    if (proprietaire.UserId != compte.Id)
-                        return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette commande appartient à un autre utilisateur.");
-                    if (await coo.StatutCommandeAsync(commande.Value, context.RequestAborted) != "CANCELLED")
-                        return Erreurs.Resultat(StatusCodes.Status409Conflict, "Annulez d'abord la commande.");
-                }
-                catch (Exception e) when (CooClient.EstPanne(e, context))
-                {
-                    return CooClient.Erreur(e);
-                }
+                DeliveryJob? mission = null;
+                var lecture = Appeler(() => mission = ps7Client.GetJob(id));
+                if (mission is null)
+                    return lecture;
+                if (!Guid.TryParse(mission.Request?.Reference, out var commande))
+                    return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette mission n'est liée à aucune de vos commandes.");
+                var refus = await VerifierCommande(commande, context, coo, doitEtreAnnulee: true);
+                if (refus is not null)
+                    return refus;
             }
 
             return Appeler(() =>
@@ -118,6 +78,28 @@ public static class Ps7Endpoints
         });
 
         return ps7;
+    }
+
+    // null si la commande est bien à l'utilisateur, sinon l'erreur à renvoyer
+    private static async Task<IResult?> VerifierCommande(Guid commande, HttpContext context, CooClient coo,
+        bool doitEtreAnnulee = false)
+    {
+        if (context.User.IsInRole(Acces.Admin))
+            return null;
+        try
+        {
+            var compte = await coo.CompteAsync(context.User, context.RequestAborted);
+            var proprietaire = await coo.ProprietaireAsync(commande.ToString(), context.RequestAborted);
+            if (proprietaire.UserId != compte.Id)
+                return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette commande appartient à un autre utilisateur.");
+            if (doitEtreAnnulee && await coo.StatutCommandeAsync(commande, context.RequestAborted) != "CANCELLED")
+                return Erreurs.Resultat(StatusCodes.Status409Conflict, "Annulez d'abord la commande.");
+            return null;
+        }
+        catch (Exception e) when (CooClient.EstPanne(e, context))
+        {
+            return CooClient.Erreur(e);
+        }
     }
 
     internal static IResult AvecId(string valeur, Func<Guid, object> appel)

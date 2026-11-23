@@ -239,6 +239,16 @@ Pour éviter une information obsolète on joue sur la durée (courte pour ce qui
 
 QuoteService supprime aussi de sa base les devis expirés jamais acceptés à chaque nouveau devis.
 
+## Relier PS7 à un client (PolyMiam)
+
+`DeliveryRequest.Reference` (facultatif, 100 caractères max) est un identifiant du client, gardé avec le devis puis la mission.
+PolyMiam y met l'id de la commande COO : la passerelle vérifie que la commande appartient à l'utilisateur au moment du devis.
+La passerelle a un abonnement **durable** ActiveMQ (`polyveroo.delivery.tracking.>`, client `polymiam-gateway`) : pour chaque
+`JobAccepted`, `DeliveryPickedUp` et `DeliveryCompleted`, elle relit la mission, prend sa référence et envoie les statuts au COO
+(`ASSIGNED`, puis `AT_PICKUP`/`PICKED_UP`/`IN_TRANSIT`, puis `ARRIVED`/`DELIVERED`). Ça marche quel que soit le client qui fait
+avancer la livraison, et ce qui est publié pendant un arrêt de la passerelle arrive à son redémarrage. Un message n'est acquitté
+qu'une fois envoyé au COO.
+
 ## Limites connues
 
 - annulation par le client dans les 5 s après le paiement (PolyMiam), PS7 refuse ensuite après la récupération (`JobService.CancelJob`, mission `CANCELLED`, livreur libéré),

@@ -329,6 +329,7 @@ public class JobService : IJobService
         Dropoff = new Position(request.Dropoff.Latitude, request.Dropoff.Longitude, request.Dropoff.Name),
         ItemCount = request.ItemCount,
         Weight = request.Weight,
+        Reference = request.Reference,
         Urgency = request.Urgency
     };
 

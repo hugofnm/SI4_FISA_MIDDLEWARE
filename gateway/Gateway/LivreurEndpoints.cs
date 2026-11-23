@@ -46,10 +46,7 @@ public record ChangementStatut(DriverStatus Status);
 
 public static class LivreurEndpoints
 {
-    // ce qu'on envoie au COO à chaque étape (il veut toute la séquence)
-    private static readonly string[] Acceptation = ["ASSIGNED"];
-    private static readonly string[] Recuperation = ["AT_PICKUP", "PICKED_UP", "IN_TRANSIT"];
-    private static readonly string[] Livraison = ["ARRIVED", "DELIVERED"];
+    // les autres statuts partent des événements PS7 (SuiviLivraisons), PS7 n'a pas d'état "échec"
     private static readonly string[] Echec = ["FAILED"];
 
     public static RouteGroupBuilder MapLivreur(this IEndpointRouteBuilder app)
@@ -89,21 +86,8 @@ public static class LivreurEndpoints
                 return details;
             }));
 
-        livreur.MapPost("/jobs/{jobId}/acceptance", async (string jobId, HttpContext context, Livreurs livreurs,
-            IPs7Client ps7, CooClient coo, LiensCommandes liens, ILoggerFactory loggers) =>
-        {
-            if (!Guid.TryParse(jobId, out var id))
-                return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {jobId} » n'est pas valide.");
-            Guid followId = Guid.Empty;
-            var resultat = Ps7Endpoints.Appeler(() =>
-            {
-                followId = ps7.AcceptJob(id, livreurs.Moi(context.User).Id);
-                return new { jobId = id, followId };
-            });
-            if (followId != Guid.Empty)
-                await PrevenirCoo(liens.Commande(id), Acceptation, coo, loggers);
-            return resultat;
-        });
+        livreur.MapPost("/jobs/{jobId}/acceptance", (string jobId, HttpContext context, Livreurs livreurs, IPs7Client ps7) =>
+            Ps7Endpoints.AvecId(jobId, id => new { jobId = id, followId = ps7.AcceptJob(id, livreurs.Moi(context.User).Id) }));
 
         livreur.MapPost("/tracking/{followId}/position", (string followId, Position position, HttpContext context,
             Livreurs livreurs, IPs7Client ps7) =>
@@ -114,17 +98,26 @@ public static class LivreurEndpoints
             }));
 
         livreur.MapPost("/tracking/{followId}/pickup", (string followId, HttpContext context, Livreurs livreurs,
-            IPs7Client ps7, CooClient coo, LiensCommandes liens, ILoggerFactory loggers) =>
-            Etape(followId, context, livreurs, ps7, coo, liens, loggers, Recuperation, ps7.ConfirmPickup));
+            IPs7Client ps7) =>
+            AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, ps7.ConfirmPickup)));
 
         livreur.MapPost("/tracking/{followId}/delivery", (string followId, HttpContext context, Livreurs livreurs,
-            IPs7Client ps7, CooClient coo, LiensCommandes liens, ILoggerFactory loggers) =>
-            Etape(followId, context, livreurs, ps7, coo, liens, loggers, Livraison, ps7.CompleteDelivery));
+            IPs7Client ps7) =>
+            AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, ps7.CompleteDelivery)));
 
-        // PS7 n'a pas d'état "échec" : on termine la mission pour libérer le livreur, et le COO reçoit FAILED
-        livreur.MapPost("/tracking/{followId}/failure", (string followId, HttpContext context, Livreurs livreurs,
-            IPs7Client ps7, CooClient coo, LiensCommandes liens, ILoggerFactory loggers) =>
-            Etape(followId, context, livreurs, ps7, coo, liens, loggers, Echec, ps7.CompleteDelivery));
+        // PS7 n'a pas d'état "échec" : le COO reçoit FAILED d'abord, puis on termine la mission pour libérer
+        // le livreur (le DELIVERED de l'événement qui suit est ignoré par le COO, FAILED est final)
+        livreur.MapPost("/tracking/{followId}/failure", async (string followId, HttpContext context, Livreurs livreurs,
+            IPs7Client ps7, CooClient coo, ILoggerFactory loggers) =>
+        {
+            DeliveryJob? mission = null;
+            var verification = AvecMission(followId, context, livreurs, ps7, job => mission = job);
+            if (mission is null)
+                return verification;
+            if (Guid.TryParse(mission.Request?.Reference, out var orderId))
+                await coo.StatutsLivraisonAsync(orderId, Echec, loggers.CreateLogger("Gateway.Livreur"));
+            return AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, ps7.CompleteDelivery));
+        });
 
         return livreur;
     }
@@ -146,19 +139,10 @@ public static class LivreurEndpoints
         return campus;
     }
 
-    private static async Task<IResult> Etape(string followId, HttpContext context, Livreurs livreurs, IPs7Client ps7,
-        CooClient coo, LiensCommandes liens, ILoggerFactory loggers, string[] statutsCoo, Action<Guid> action)
+    private static DeliveryJob Etape(IPs7Client ps7, DeliveryJob job, Action<Guid> action)
     {
-        DeliveryJob? mission = null;
-        var resultat = AvecMission(followId, context, livreurs, ps7, job =>
-        {
-            action(job.FollowId!.Value);
-            mission = Ps7Endpoints.EnUtc(ps7.GetJobByFollowId(job.FollowId!.Value));
-            return mission;
-        });
-        if (mission is not null)
-            await PrevenirCoo(liens.Commande(mission.Id), statutsCoo, coo, loggers);
-        return resultat;
+        action(job.FollowId!.Value);
+        return Ps7Endpoints.EnUtc(ps7.GetJobByFollowId(job.FollowId!.Value));
     }
 
     // seulement le livreur de la mission (ou un admin)
@@ -180,9 +164,4 @@ public static class LivreurEndpoints
         });
         return refus ?? resultat;
     }
-
-    private static Task PrevenirCoo(Guid? orderId, string[] statuts, CooClient coo, ILoggerFactory loggers) =>
-        orderId is Guid commande
-            ? coo.StatutsLivraisonAsync(commande, statuts, loggers.CreateLogger("Gateway.Livreur"))
-            : Task.CompletedTask;
 }

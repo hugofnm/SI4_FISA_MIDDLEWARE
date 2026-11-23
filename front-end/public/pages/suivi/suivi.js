@@ -315,7 +315,7 @@ elements.annuler.addEventListener("click", async () => {
         await annulerCommande(orderId);
         const jobId = lireMissionLocale(orderId)?.jobId;
         if (jobId) {
-            await annulerMission(jobId, orderId);
+            await annulerMission(jobId);
         }
         elements.notification.textContent = "Commande annulée, votre paiement est remboursé.";
         await actualiser();

@@ -161,6 +161,7 @@ public sealed class FauxPs7 : IPs7Client
         var erreurs = request.Validate();
         if (erreurs.Count > 0)
             throw new FaultException(string.Join(" ", erreurs));
+        DernierDevis = request;
         return new Quote { Request = request, Price = 7.45m, EstimatedTime = TimeSpan.FromMinutes(25), Distance = 1830.5 };
     }
 
@@ -169,12 +170,17 @@ public sealed class FauxPs7 : IPs7Client
         if (quoteId != QuoteConnu)
             throw new FaultException("Devis introuvable ou déjà accepté.");
         var mission = Mission(Guid.NewGuid());
+        // comme PS7 : la mission garde la demande du devis (et sa référence)
+        if (DernierDevis is not null)
+            mission.Request = DernierDevis;
         mission.Status = JobStatus.PENDING;
         mission.DriverId = null;
         mission.FollowId = null;
         Missions[mission.Id] = mission;
         return mission;
     }
+
+    public DeliveryRequest? DernierDevis { get; set; }
 
     // livreurs et missions en mémoire
     public ConcurrentDictionary<Guid, Driver> Livreurs { get; } = new();

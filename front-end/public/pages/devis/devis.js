@@ -102,7 +102,9 @@ function demandeLivraison() {
         dropoff: positionLivraison(lieuChoisi()),
         itemCount: nombreArticles(panier),
         weight: poidsPanier(panier.lignes, carte),
-        urgency: "NORMAL"
+        urgency: "NORMAL",
+        // PS7 garde la commande avec la mission : la passerelle renvoie les statuts du livreur au COO
+        reference: commande.id
     };
 }
 
@@ -193,10 +195,10 @@ async function changerLieu() {
 // le devis a pu expirer
 async function creerMission() {
     try {
-        return await accepterDevisLivraison(devisLivraison.id, commande.id);
+        return await accepterDevisLivraison(devisLivraison.id);
     } catch {
         devisLivraison = await demanderDevisLivraison(demandeLivraison());
-        return accepterDevisLivraison(devisLivraison.id, commande.id);
+        return accepterDevisLivraison(devisLivraison.id);
     }
 }
 

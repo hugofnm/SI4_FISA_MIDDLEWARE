@@ -77,7 +77,8 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
     }
 
     // statuts envoyés un par un, le COO ignore ceux qui ne suivent pas la séquence
-    public async Task StatutsLivraisonAsync(Guid orderId, IEnumerable<string> statuts, ILogger logger)
+    // false si le COO est injoignable (on pourra réessayer)
+    public async Task<bool> StatutsLivraisonAsync(Guid orderId, IEnumerable<string> statuts, ILogger logger)
     {
         foreach (var statut in statuts)
         {
@@ -89,11 +90,11 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
-                // la livraison continue côté PS7 même si le COO ne répond pas
                 logger.LogWarning("Statut {Statut} pas envoyé au COO pour {OrderId} : {Message}", statut, orderId, e.Message);
-                return;
+                return false;
             }
         }
+        return true;
     }
 
     public static bool EstPanne(Exception e, HttpContext context) =>

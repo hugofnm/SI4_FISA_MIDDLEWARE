@@ -14,6 +14,9 @@ public class GatewayOptions
     public string DriverServiceUrl { get; set; } = "";
     public string TrackingServiceUrl { get; set; } = "";
 
+    // ActiveMQ de PS7, pour renvoyer les statuts de livraison au COO (vide = désactivé)
+    public string BrokerUrl { get; set; } = "";
+
     public OidcOptions Oidc { get; set; } = new();
 }
 

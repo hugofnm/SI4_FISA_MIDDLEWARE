@@ -112,11 +112,10 @@ public class Ps7Tests(PasserelleFixture passerelle)
         var jobId = await MissionPour(alice, FauxCoo.CommandeAlice);
 
         await alice.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
-        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation?orderId={FauxCoo.CommandeAlice}", null);
+        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
 
         Assert.Equal(HttpStatusCode.OK, annulation.StatusCode);
         Assert.Equal("CANCELLED", (await annulation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
-        // le lien suffit, l'orderId n'est pas obligatoire
         var encore = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
         Assert.Equal(HttpStatusCode.OK, encore.StatusCode);
     }
@@ -128,8 +127,6 @@ public class Ps7Tests(PasserelleFixture passerelle)
 
         var bob = passerelle.Client("bob");
         Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await bob.PostAsync($"/api/ps7/jobs/{jobId}/cancellation?orderId={FauxCoo.CommandeBob}", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await bob.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null)).StatusCode);
     }
@@ -160,6 +157,19 @@ public class Ps7Tests(PasserelleFixture passerelle)
     }
 
     [Fact]
+    public async Task Quote_ForSomeoneElsesOrder_IsForbidden()
+    {
+        var reponse = await passerelle.Client("alice").PostAsJsonAsync("/api/ps7/quotes", new
+        {
+            pickup = new { latitude = 48.8428, longitude = 2.3496 },
+            dropoff = new { latitude = 48.8483, longitude = 2.3448 },
+            reference = FauxCoo.CommandeBob.ToString(),
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, reponse.StatusCode);
+    }
+
+    [Fact]
     public async Task OrderCancellation_IsForwardedToTheCoo()
     {
         var reponse = await passerelle.Client("alice").PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
@@ -168,9 +178,17 @@ public class Ps7Tests(PasserelleFixture passerelle)
         Assert.NotNull(passerelle.Coo.Derniere($"/api/orders/{FauxCoo.CommandeAlice}/cancellation"));
     }
 
-    private static async Task<string> MissionPour(HttpClient client, Guid orderId)
+    // devis avec la commande en référence, puis acceptation
+    internal static async Task<string> MissionPour(HttpClient client, Guid orderId)
     {
-        var acceptation = await client.PostAsync($"/api/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance?orderId={orderId}", null);
+        var devis = await client.PostAsJsonAsync("/api/ps7/quotes", new
+        {
+            pickup = new { latitude = 48.8428, longitude = 2.3496, name = "La Tavola" },
+            dropoff = new { latitude = 48.8483, longitude = 2.3448, name = "12 rue des Écoles" },
+            reference = orderId.ToString(),
+        });
+        Assert.Equal(HttpStatusCode.OK, devis.StatusCode);
+        var acceptation = await client.PostAsync($"/api/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance", null);
         return (await acceptation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
     }
 }

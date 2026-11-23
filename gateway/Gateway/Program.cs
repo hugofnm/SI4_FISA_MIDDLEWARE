@@ -20,7 +20,7 @@ builder.Services.AddHttpClient<CooClient>((services, http) =>
 }).AddHttpMessageHandler(() => new TraceCoo());
 builder.Services.AddSingleton<IPs7Client, Ps7Client>();
 builder.Services.AddSingleton<Livreurs>();
-builder.Services.AddSingleton<LiensCommandes>();
+builder.Services.AddHostedService<SuiviLivraisons>();
 
 builder.Services.AddReverseProxy().AddTransforms(GatewayRoutes.Transformations);
 builder.Services.AddSingleton<IProxyConfigProvider, GatewayRoutes>();

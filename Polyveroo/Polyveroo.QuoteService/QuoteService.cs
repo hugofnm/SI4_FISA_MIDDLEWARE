@@ -163,6 +163,7 @@ public sealed class QuoteService : IQuoteService
         Dropoff = Copy(request.Dropoff),
         ItemCount = request.ItemCount,
         Weight = request.Weight,
+        Reference = request.Reference,
         Urgency = request.Urgency
     };
 

@@ -30,6 +30,7 @@ public class JobDbContext : DbContext
             job.OwnsOne(j => j.Request, request =>
             {
                 request.Property(r => r.Urgency).HasConversion<string>().HasMaxLength(10);
+                request.Property(r => r.Reference).HasMaxLength(100);
                 request.OwnsOne(r => r.Pickup);
                 request.OwnsOne(r => r.Dropoff);
                 request.Navigation(r => r.Pickup).IsRequired();

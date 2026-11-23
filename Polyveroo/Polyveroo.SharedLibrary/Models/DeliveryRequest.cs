@@ -8,6 +8,8 @@ public class DeliveryRequest
     public Position Dropoff { get; set; } = new();
     public int ItemCount { get; set; } = 1;
     public double Weight { get; set; } // en kg, 0 si le client ne le connait pas
+    // identifiant côté client (ex : la commande PolyMiam), gardé avec la mission pour relier les événements
+    public string? Reference { get; set; }
     public Urgency Urgency { get; set; } = Urgency.NORMAL;
 
     public List<string> Validate()
@@ -33,6 +35,9 @@ public class DeliveryRequest
 
         if (!double.IsFinite(Weight) || Weight < 0)
             errors.Add("Weight doit être un poids positif en kg.");
+
+        if (Reference is { Length: > 100 })
+            errors.Add("Reference ne doit pas dépasser 100 caractères.");
 
         if (!Enum.IsDefined(Urgency))
             errors.Add("Urgency est invalide.");

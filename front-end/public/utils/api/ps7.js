@@ -6,15 +6,13 @@ export function demanderDevisLivraison(demande) {
     return appelerApi(`${PREFIXE}/quotes`, { methode: "POST", corps: demande });
 }
 
-// orderId : la passerelle renvoie ensuite les étapes du livreur au COO
-export function accepterDevisLivraison(quoteId, orderId) {
-    const requete = orderId ? `?orderId=${encodeURIComponent(orderId)}` : "";
-    return appelerApi(`${PREFIXE}/quotes/${encodeURIComponent(quoteId)}/acceptance${requete}`, { methode: "POST" });
+export function accepterDevisLivraison(quoteId) {
+    return appelerApi(`${PREFIXE}/quotes/${encodeURIComponent(quoteId)}/acceptance`, { methode: "POST" });
 }
 
-export function annulerMission(jobId, orderId) {
-    return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}/cancellation?orderId=${encodeURIComponent(orderId)}`,
-        { methode: "POST" });
+// la commande de la mission doit déjà être annulée côté COO
+export function annulerMission(jobId) {
+    return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}/cancellation`, { methode: "POST" });
 }
 
 export function lireMission(jobId) {
