@@ -29,7 +29,7 @@ export class Plan {
         });
         tuiles.addTo(this.carte);
         if (secours) tuiles.on("tileerror", () => { secours.hidden = false; });
-        this.carte.setView([43.6155, 7.0718], 16);
+        this.carte.setView([45.7820, 4.8700], 15);
     }
 
     // type : "" (restaurant), "destination", "livreur", "hors-ligne"
