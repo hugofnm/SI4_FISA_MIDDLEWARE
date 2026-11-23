@@ -58,6 +58,13 @@
     background: var(--couleur-danger);
 }
 
+/* station Vélo'v : carré pour la distinguer des lieux */
+.plan__repere--station {
+    border-color: var(--couleur-vert);
+    border-radius: var(--espace-xs);
+    background: var(--couleur-surface);
+}
+
 .plan__repere--hors-ligne {
     background: var(--couleur-texte-discret);
 }
