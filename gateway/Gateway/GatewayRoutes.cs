@@ -37,8 +37,10 @@ public sealed class GatewayRoutes : IProxyConfigProvider
     private static readonly RouteCoo[] RoutesCoo =
     [
         new("restaurants", "GET", "/restaurants", Acces.Public),
+        new("creation-restaurant", "POST", "/restaurants", Acces.Admin),
         new("restaurant", "GET", "/restaurants/{restaurantId}", Acces.Public),
         new("carte", "GET", "/restaurants/{restaurantId}/menu", Acces.Public),
+        new("creation-plat", "POST", "/restaurants/{restaurantId}/dishes", Acces.Restaurateur, Controles.Restaurant),
         new("photo-restaurant", "GET", "/restaurants/{restaurantId}/image", Acces.Public),
         new("photo-plat", "GET", "/dishes/{dishId}/image", Acces.Public),
         new("horaires", "GET,PUT", "/restaurants/{restaurantId}/schedules/{date}", Acces.Restaurateur, Controles.Restaurant),
