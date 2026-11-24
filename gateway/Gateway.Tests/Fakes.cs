@@ -113,6 +113,11 @@ public static class FauxCoo
         app.MapPost("/api/deliveries/{orderId}/status", () => Results.Ok(new { status = "ok" }));
         app.MapGet("/api/restaurants/{restaurantId}/schedules/{date}", (string restaurantId, string date) =>
             Results.Ok(new { restaurantId, date }));
+        // renvoient le corps reçu, pour vérifier qu'il est relayé tel quel
+        app.MapPost("/api/restaurants", async (HttpRequest request) =>
+            Results.Json(await request.ReadFromJsonAsync<Dictionary<string, object>>(), statusCode: StatusCodes.Status201Created));
+        app.MapPost("/api/restaurants/{restaurantId}/dishes", async (HttpRequest request) =>
+            Results.Json(await request.ReadFromJsonAsync<Dictionary<string, object>>(), statusCode: StatusCodes.Status201Created));
     }
 }
 

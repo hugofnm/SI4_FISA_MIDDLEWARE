@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Xunit;
 
 namespace Gateway.Tests;
@@ -41,6 +42,24 @@ public class RelaisTests(PasserelleFixture passerelle)
         var recue = passerelle.Coo.Derniere("/api/restaurants?");
         Assert.NotNull(recue);
         Assert.Equal("/api/restaurants?cuisine=Italien&cuisine=Japonais", recue.CheminEtQuery);
+    }
+
+    [Fact]
+    public async Task RestaurantAndDishCreation_AreRelayedWithTheirBody()
+    {
+        var admin = passerelle.Client("alice", "admin");
+
+        var restaurant = await admin.PostAsJsonAsync("/api/coo/restaurants",
+            new { name = "Crêpes du campus", pickupLocation = "Hall B", imageUrl = "http://localhost:8082/images/burger.jpg" });
+        var plat = await admin.PostAsJsonAsync("/api/coo/restaurants/la-tavola/dishes",
+            new { name = "Rigatoni", description = "Rigatoni arrabbiata", price = 12.5, category = "PLAT_CHAUD" });
+
+        Assert.Equal(HttpStatusCode.Created, restaurant.StatusCode);
+        Assert.Equal("Crêpes du campus", (await restaurant.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("name").GetString());
+        Assert.NotNull(passerelle.Coo.Requetes.LastOrDefault(r => r.Methode == "POST" && r.CheminEtQuery == "/api/restaurants"));
+        Assert.Equal(HttpStatusCode.Created, plat.StatusCode);
+        Assert.Equal(12.5, (await plat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("price").GetDouble());
+        Assert.NotNull(passerelle.Coo.Derniere("/api/restaurants/la-tavola/dishes"));
     }
 
     [Theory]
