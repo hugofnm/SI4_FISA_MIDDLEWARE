@@ -46,10 +46,11 @@ public sealed class QuoteService : IQuoteService
 
         var drivers = CallService("DriverService", () => _dependencies.GetAvailableDrivers(snapshot.Pickup))
             ?? throw new FaultException("La disponibilité des livreurs est indisponible.");
-        // DriverService renvoie aussi les livreurs DELIVERING (ils peuvent regrouper une mission),
-        // mais pour le prix et le délai seuls ceux qui sont vraiment libres comptent
-        var available = drivers.Count(d => d.Status == DriverStatus.AVAILABLE);
-        var scarcityFactor = available switch { 0 => 1.30m, <= 2 => 1.15m, _ => 1m };
+        // DriverService renvoie les livreurs en ligne du rayon, AVAILABLE ou DELIVERING (ils peuvent regrouper la mission) :
+        // sans aucun, personne ne pourrait livrer, on refuse plutôt que de promettre une heure intenable
+        if (drivers.Count == 0)
+            throw new FaultException("Aucun livreur disponible pour le moment, revenez plus tard.");
+
         var urgencyFactor = snapshot.Urgency switch
         {
             Urgency.LOW => 0.90m,
@@ -58,17 +59,15 @@ public sealed class QuoteService : IQuoteService
         };
         var price = (_options.BasePrice + (decimal)(route.Distance / 1000) * _options.PricePerKilometer
             + snapshot.ItemCount * _options.PricePerItem + (decimal)snapshot.Weight * _options.PricePerKilogram)
-            * scarcityFactor * urgencyFactor;
+            * urgencyFactor;
 
-        // Un délai d'attente est ajouté au temps ORS lorsque peu de livreurs sont libres.
-        var availabilityDelay = available switch { 0 => 20, <= 2 => 5, _ => 0 };
         var handlingMinutes = 3 + snapshot.ItemCount + (snapshot.Urgency == Urgency.HIGH ? 0 : 2);
         var now = DateTime.UtcNow;
         var quote = new Quote
         {
             Request = snapshot,
             Price = decimal.Round(price, 2, MidpointRounding.AwayFromZero),
-            EstimatedTime = route.Duration + TimeSpan.FromMinutes(availabilityDelay + handlingMinutes),
+            EstimatedTime = route.Duration + TimeSpan.FromMinutes(handlingMinutes),
             Distance = route.Distance,
             ExpiresAt = now + _options.Validity
         };
