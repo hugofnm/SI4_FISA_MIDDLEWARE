@@ -1,0 +1,31 @@
+.entete-page {
+    margin-bottom: 30px;
+}
+
+.entete-page__sur-titre {
+    color: var(--couleur-vert);
+    font-size: var(--taille-sur-titre);
+    font-weight: var(--graisse-forte);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.entete-page__titre {
+    font-size: var(--taille-titre-page);
+    font-weight: var(--graisse-forte);
+    line-height: 1.25;
+}
+
+.entete-page__sous-titre {
+    color: var(--couleur-texte-discret);
+}
+
+.titre-section {
+    font-size: var(--taille-titre-section);
+    font-weight: var(--graisse-forte);
+    line-height: 1.25;
+}
+
+.texte-discret {
+    color: var(--couleur-texte-discret);
+}

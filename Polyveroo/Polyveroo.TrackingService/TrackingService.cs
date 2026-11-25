@@ -25,7 +25,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
             if (job.DriverId is null || job.DriverId == Guid.Empty)
                 throw new FaultException("Aucun livreur n'est associé à cette mission.");
             var driver = dependencies.GetDriver(job.DriverId.Value);
-            result = new DeliveryStatus { FollowId = followId, Status = job.Status, Position = driver.Position };
+            result = new DeliveryStatus { FollowId = followId, Status = job.Status, Position = driver.Position, DriverName = driver.Name };
         });
         return result!;
     }
@@ -79,6 +79,20 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
             // La publication précède la transition pour permettre une nouvelle tentative en cas d'échec.
             publisher.Publish(followId, new DeliveryCompleted { FollowId = followId });
             dependencies.CompleteJob(followId);
+        });
+    }
+
+    public void ReportFailure(Guid followId, FailureReason reason)
+    {
+        if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
+        if (!Enum.IsDefined(reason)) throw new FaultException("Le motif de l'échec est invalide.");
+        WithDriverLock(followId, job =>
+        {
+            if (job.Status == JobStatus.FAILED) return;
+            EnsureActive(job);
+            // comme pour la fin : publication puis changement d'état, pour pouvoir retenter
+            publisher.Publish(followId, new DeliveryFailed { FollowId = followId, Reason = reason });
+            dependencies.FailJob(followId, reason);
         });
     }
 

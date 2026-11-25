@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Guide du socle – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/components/modale/modale.css">
+    <link rel="stylesheet" href="/pages/guide/guide.css">
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/guide/guide.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete recherche></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur pile">
+        <div class="entete-page">
+            <p class="entete-page__sur-titre">Socle commun</p>
+            <h1 class="entete-page__titre">Guide des éléments</h1>
+            <p class="entete-page__sous-titre">Les couleurs, textes et blocs à réutiliser sur toutes les pages.</p>
+        </div>
+
+        <section class="pile" aria-labelledby="titre-couleurs">
+            <h2 class="titre-section" id="titre-couleurs">Couleurs</h2>
+            <ul class="guide__nuancier" id="nuancier"></ul>
+        </section>
+
+        <section class="pile" aria-labelledby="titre-textes">
+            <h2 class="titre-section" id="titre-textes">Textes</h2>
+            <div class="carte pile">
+                <p class="entete-page__sur-titre">Sur-titre · 12 px</p>
+                <p class="entete-page__titre">Titre de page · 38 px</p>
+                <p class="titre-section">Titre de section · 27 px</p>
+                <p class="carte__titre">Titre de carte · 23 px</p>
+                <p>Texte courant · 16 px</p>
+                <p class="texte-discret">Texte discret · 16 px</p>
+            </div>
+        </section>
+
+        <section class="pile" aria-labelledby="titre-boutons">
+            <h2 class="titre-section" id="titre-boutons">Boutons et puces</h2>
+            <div class="guide__ligne">
+                <button class="bouton bouton--principal" type="button">Approuver le devis</button>
+                <button class="bouton bouton--secondaire" type="button">Modifier mes informations</button>
+                <button class="bouton bouton--principal" type="button" disabled>Indisponible</button>
+                <button class="bouton bouton--danger" type="button">Annuler la livraison</button>
+            </div>
+            <div class="puces" role="group" aria-label="Filtres d'exemple">
+                <button class="puce" type="button" aria-pressed="true">Tout voir</button>
+                <button class="puce" type="button" aria-pressed="false">Italien</button>
+                <button class="puce" type="button" aria-pressed="false">Burgers</button>
+                <button class="puce" type="button" aria-pressed="false">Japonais</button>
+            </div>
+            <div class="guide__ligne">
+                <span class="badge"><span class="badge__point" aria-hidden="true"></span>En livraison</span>
+                <span class="badge">✓ Tarif fixé avant validation</span>
+                <span class="badge badge--neutre">Programmé</span>
+            </div>
+        </section>
+
+        <section class="colonnes" aria-label="Carte, champs et modale">
+            <form class="carte pile" id="formulaire-exemple" novalidate>
+                <h2 class="carte__titre">Vos informations de livraison</h2>
+                <div class="champ">
+                    <label class="champ__libelle" for="adresse">Adresse</label>
+                    <input class="champ__saisie" id="adresse" name="adresse" autocomplete="street-address" placeholder="12 rue des Écoles, 75005 Paris">
+                </div>
+                <div class="champ">
+                    <label class="champ__libelle" for="instructions">Instructions pour le livreur</label>
+                    <textarea class="champ__saisie" id="instructions" name="instructions" placeholder="Code porte, étage, indications…"></textarea>
+                    <p class="champ__aide">Facultatif.</p>
+                </div>
+            </form>
+            <div class="carte pile">
+                <h2 class="carte__titre">Prix de votre commande</h2>
+                <p class="carte__ligne"><span>Repas</span><span id="prix-repas"></span></p>
+                <p class="carte__ligne"><span>Frais de livraison</span><span id="prix-livraison"></span></p>
+                <hr class="carte__separateur">
+                <p class="carte__ligne"><strong>Total à approuver</strong><strong id="prix-total"></strong></p>
+                <button class="bouton bouton--secondaire bouton--large" type="button" id="ajouter-panier">Ajouter un plat au panier</button>
+                <button class="bouton bouton--principal bouton--large" type="button" id="ouvrir-modale">Ouvrir la modale</button>
+                <p class="texte-discret" id="resultat-modale" role="status"></p>
+            </div>
+        </section>
+    </main>
+
+    <dialog class="modale" id="modale-exemple" aria-labelledby="titre-modale">
+        <form class="modale__contenu" method="dialog">
+            <h2 class="modale__titre" id="titre-modale">Annuler cette livraison ?</h2>
+            <p class="texte-discret">La livraison est déjà prise en charge par Tom. Des frais peuvent s'appliquer selon l'état de préparation.</p>
+            <div class="modale__actions">
+                <button class="bouton bouton--principal" value="conserver" autofocus>Conserver la livraison</button>
+                <button class="bouton bouton--secondaire" value="annuler">Poursuivre l'annulation</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

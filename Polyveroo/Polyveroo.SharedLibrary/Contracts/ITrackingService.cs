@@ -1,5 +1,6 @@
 using System.ServiceModel;
 using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
@@ -17,4 +18,8 @@ public interface ITrackingService
 
     [OperationContract]
     void CompleteDelivery(Guid followId);
+
+    // échec signalé par le livreur : publie DeliveryFailed puis passe la mission FAILED
+    [OperationContract]
+    void ReportFailure(Guid followId, FailureReason reason);
 }

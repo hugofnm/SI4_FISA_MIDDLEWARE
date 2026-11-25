@@ -160,4 +160,7 @@ _NCrunch*
 # Rider local state (Polyveroo/.idea/.idea.Polyveroo)
 **/.idea/**/.name
 **/.idea/**/encodings.xml
-
+# variables locales de la passerelle (mot de passe admin de Keycloak)
+gateway/.env
+# journaux de gateway/lancer-tout.sh
+gateway/logs/

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Restaurant – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/components/modale/modale.css">
+    <link rel="stylesheet" href="/pages/restaurant/restaurant.css">
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/restaurant/restaurant.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete page-active="decouvrir"></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur restaurant">
+        <header class="bandeau-restaurant" id="bandeau-restaurant">
+            <img class="bandeau-restaurant__photo" id="photo-restaurant" alt="" hidden>
+            <a class="bandeau-restaurant__retour" id="lien-retour" href="/"><span aria-hidden="true">←</span> Tous les restaurants</a>
+            <div>
+                <h1 class="bandeau-restaurant__nom" id="nom-restaurant">Chargement du restaurant…</h1>
+                <ul class="bandeau-restaurant__infos" id="infos-restaurant" role="list"></ul>
+            </div>
+        </header>
+
+        <div class="restaurant__corps" id="corps-restaurant">
+            <section class="menu-restaurant" aria-labelledby="titre-carte">
+                <h2 class="titre-section menu-restaurant__titre" id="titre-carte">La carte</h2>
+                <div class="puces menu-restaurant__filtres" id="filtres-carte" role="group" aria-label="Filtrer la carte par catégorie" hidden></div>
+                <div id="zone-carte">
+                    <p class="texte-discret">Chargement de la carte…</p>
+                </div>
+            </section>
+
+            <aside class="carte panier-restaurant" aria-labelledby="titre-panier">
+                <div>
+                    <h2 class="carte__titre" id="titre-panier">Votre panier</h2>
+                    <p class="texte-discret panier-restaurant__restaurant" id="panier-nom" hidden></p>
+                </div>
+                <div class="panier-restaurant__contenu" id="panier-contenu"></div>
+                <a class="bouton bouton--principal bouton--large panier-restaurant__bouton" id="lien-panier" href="/pages/panier/" hidden>Voir le panier</a>
+            </aside>
+        </div>
+
+        <p class="visuellement-cache" id="message-page" role="status"></p>
+    </main>
+
+    <template id="modele-plat">
+        <li class="carte carte-plat">
+            <div class="carte-plat__texte">
+                <h3 class="carte-plat__nom"><button class="carte-plat__details" type="button" aria-haspopup="dialog"></button></h3>
+                <p class="carte-plat__description"></p>
+                <p class="carte-plat__prix"></p>
+            </div>
+            <button class="carte-plat__ajouter" type="button"><span aria-hidden="true">+</span></button>
+            <img class="carte-plat__photo" alt="" loading="lazy">
+        </li>
+    </template>
+
+    <dialog class="modale modale-plat" id="modale-plat" aria-labelledby="titre-plat" aria-describedby="description-plat">
+        <img class="modale-plat__photo" id="photo-plat" alt="" hidden>
+        <form class="modale__contenu modale-plat__contenu" method="dialog">
+            <div class="modale-plat__entete">
+                <h2 class="modale__titre" id="titre-plat"></h2>
+                <button class="modale-plat__fermer" type="submit" value="fermee" aria-label="Fermer"><span aria-hidden="true">×</span></button>
+            </div>
+            <p class="modale-plat__prix" id="prix-plat"></p>
+            <p class="texte-discret modale-plat__description" id="description-plat"></p>
+
+            <div class="modale-plat__personnaliser" id="bloc-supplements">
+                <hr class="carte__separateur">
+                <fieldset class="modale-plat__supplements" aria-describedby="aide-supplements">
+                    <legend class="modale-plat__legende">Personnaliser votre plat</legend>
+                    <p class="modale-plat__aide" id="aide-supplements">Choisissez vos suppléments (facultatif)</p>
+                    <div class="modale-plat__options" id="options-plat"></div>
+                </fieldset>
+            </div>
+
+            <div class="modale-plat__actions">
+                <div class="quantite" role="group" aria-label="Quantité">
+                    <button class="quantite__bouton" id="quantite-moins" type="button" aria-label="Retirer une portion"><span aria-hidden="true">−</span></button>
+                    <output class="quantite__valeur" id="quantite-plat" aria-live="polite">1</output>
+                    <button class="quantite__bouton" id="quantite-plus" type="button" aria-label="Ajouter une portion"><span aria-hidden="true">+</span></button>
+                </div>
+                <button class="bouton bouton--principal modale-plat__ajouter" id="bouton-ajouter-plat" type="submit" value="ajouter">Ajouter au panier</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="modale" id="modale-remplacer" aria-labelledby="titre-remplacer" aria-describedby="texte-remplacer">
+        <form class="modale__contenu" method="dialog">
+            <h2 class="modale__titre" id="titre-remplacer">Commencer un nouveau panier ?</h2>
+            <p class="texte-discret" id="texte-remplacer"></p>
+            <div class="modale__actions">
+                <button class="bouton bouton--principal" value="garder" autofocus>Garder mon panier</button>
+                <button class="bouton bouton--secondaire" value="remplacer">Vider et ajouter ce plat</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

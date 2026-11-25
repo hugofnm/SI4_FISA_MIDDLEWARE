@@ -21,8 +21,8 @@ public class HaversineEstimator
         return Estimate(from, to, BikeSpeed);
     }
 
-    // plus proche voisin : on va toujours au point le plus proche parmi les pickups pas encore faits
-    // et les dropoffs des colis qu'on a déjà
+    // ordre de la tournée au plus proche voisin : on va toujours au point le plus proche parmi les pickups
+    // pas encore faits et les dropoffs des colis qu'on a déjà
     public OrsTour Tour(Position start, List<DeliveryJob> jobs)
     {
         var tour = new OrsTour();
@@ -55,24 +55,18 @@ public class HaversineEstimator
                 }
             }
 
-            Position target;
             if (pickedUp[bestJob])
             {
-                target = jobs[bestJob].Request.Dropoff;
+                current = jobs[bestJob].Request.Dropoff;
                 delivered[bestJob] = true;
                 tour.Steps.Add(new OrsTourStep { Type = "delivery", Id = bestJob });
             }
             else
             {
-                target = jobs[bestJob].Request.Pickup;
+                current = jobs[bestJob].Request.Pickup;
                 pickedUp[bestJob] = true;
                 tour.Steps.Add(new OrsTourStep { Type = "pickup", Id = bestJob });
             }
-
-            var leg = Walk(current, target);
-            tour.Distance += leg.Distance;
-            tour.Duration += leg.Duration;
-            current = target;
         }
         return tour;
     }

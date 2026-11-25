@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Découvrir les restaurants – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/pages/accueil/accueil.css">
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/accueil/accueil.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete page-active="decouvrir" recherche></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur accueil">
+        <section class="accueil__categories" aria-labelledby="titre-accueil">
+            <h1 class="accueil__titre" id="titre-accueil">Qu'est-ce qui vous ferait plaisir ?</h1>
+            <div class="puces" role="group" aria-label="Filtrer les restaurants">
+                <button class="puce" type="button" data-filtre="tout" aria-pressed="true">Tout voir</button>
+                <button class="puce" type="button" data-filtre="italienne" data-cuisine="Italienne" aria-pressed="false">Italienne</button>
+                <button class="puce" type="button" data-filtre="japonaise" data-cuisine="Japonaise" aria-pressed="false">Japonaise</button>
+                <button class="puce" type="button" data-filtre="francaise" data-cuisine="Française" aria-pressed="false">Française</button>
+                <button class="puce" type="button" data-filtre="petits-prix" data-gamme="LOW" aria-pressed="false">Petits prix</button>
+            </div>
+        </section>
+
+        <section class="accueil__restaurants" aria-labelledby="titre-restaurants">
+            <div class="accueil__entete-section">
+                <h2 class="titre-section" id="titre-restaurants">Restaurants du campus</h2>
+                <a class="accueil__lien-tout" id="lien-tout" href="/">Voir tous les restaurants <span aria-hidden="true">→</span></a>
+            </div>
+            <p class="visuellement-cache" id="message-resultats" role="status"></p>
+            <div id="zone-restaurants">
+                <p class="texte-discret">Chargement des restaurants…</p>
+            </div>
+        </section>
+    </main>
+
+    <template id="modele-restaurant">
+        <li class="carte carte--sans-marge carte-restaurant">
+            <img class="carte-restaurant__photo" alt="" loading="lazy">
+            <div class="carte-restaurant__texte">
+                <div class="carte-restaurant__haut">
+                    <h3 class="carte-restaurant__nom"><a class="carte-restaurant__lien"></a></h3>
+                </div>
+                <p class="carte-restaurant__infos"></p>
+            </div>
+        </li>
+    </template>
+</body>
+</html>

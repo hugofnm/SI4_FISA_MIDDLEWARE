@@ -1,0 +1,45 @@
+.connexion {
+    background: var(--couleur-surface);
+}
+
+.connexion__contenu {
+    display: grid;
+    place-items: center;
+}
+
+/* Largeur du formulaire de la maquette (environ 580 px sur 1440 px) */
+.connexion__boite {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-xl);
+    width: 100%;
+    max-width: calc(var(--largeur-max) / 2.5);
+}
+
+.connexion__entete {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+}
+
+.connexion__titre {
+    font-size: var(--taille-titre-modale);
+}
+
+.connexion__deconnecte,
+.connexion__connecte {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-m);
+}
+
+.connexion__deconnecte[hidden],
+.connexion__connecte[hidden] {
+    display: none;
+}
+
+.connexion__note {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-menu);
+    text-align: center;
+}

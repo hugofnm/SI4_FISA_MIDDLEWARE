@@ -9,5 +9,7 @@ public enum JobStatus
     ACCEPTED,
     PICKED_UP,
     DELIVERED,
+    // le livreur n'a pas pu livrer, le motif est dans DeliveryJob.FailureReason
+    FAILED,
     CANCELLED,
 }

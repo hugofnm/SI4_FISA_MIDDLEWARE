@@ -64,7 +64,7 @@ une nouvelle mission doit arriver à tous les livreurs, et une livraison peut ê
 |---|---|---|---|
 | `polyveroo.delivery.jobs.new` | `NewDeliveryJob { JobId }` | JobService, à la création de la mission | les livreurs (`TrackingClient -- --drivers`) |
 | `polyveroo.delivery.jobs.accepted` | `JobAccepted { JobId, DriverId, FollowId }` | JobService, à l'acceptation | le client qui attend sa mission (`TrackingClient -- --job <jobId>`) |
-| `polyveroo.delivery.tracking.<followId>` | `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp`, `DeliveryCompleted` | JobService puis TrackingService | le client de suivi (abonnement durable) |
+| `polyveroo.delivery.tracking.<followId>` | `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp`, `DeliveryCompleted`, `DeliveryFailed` | JobService puis TrackingService | le client de suivi (abonnement durable) |
 
 - Les messages sont du JSON (texte), persistants, avec le type d'événement dans `NMSType`.
 - Le topic de suivi est propre à chaque livraison (scénario 4). Il est créé par ActiveMQ au premier message, publié par JobService à l'acceptation.
@@ -81,7 +81,7 @@ Les services qui ont des données à garder les enregistrent dans PostgreSQL, av
 | Base | Service | Tables | Ce qui est gardé |
 |---|---|---|---|
 | `polyveroo_quotes` | QuoteService | `quotes` | devis (demande, prix, délai, distance, expiration) ; un devis accepté garde l'id de sa mission |
-| `polyveroo_jobs` | JobService | `jobs`, `pending_events` | missions (demande, prix, distance, heure promise, statut, livreur, followId) et événements pas encore publiés |
+| `polyveroo_jobs` | JobService | `jobs`, `pending_events` | missions (demande, prix, distance, heure promise, heure de proposition aux livreurs, statut, motif d'un échec, livreur, followId) et événements pas encore publiés |
 | `polyveroo_drivers` | DriverService | `drivers` | livreurs (nom, statut, dernière position) |
 
 - **une base par service** dans le même serveur PostgreSQL : chaque service est le seul à lire et écrire ses tables, les autres passent par
@@ -104,11 +104,12 @@ Les services qui ont des données à garder les enregistrent dans PostgreSQL, av
 | Scénario | Appel | Ce qui se passe |
 |---|---|---|
 | 1. Devis | `QuoteService.RequestQuote(request)` | distance et durée via RoutingService, livreurs disponibles via DriverService, calcul du prix et du délai |
-| 2. Acceptation du devis | `QuoteService.AcceptQuote(quoteId)` | JobService crée la mission (id, distance, prix, heure promise) et publie `NewDeliveryJob`. Le client attend l'acceptation par un livreur avec `JobService.GetJob(jobId)` ou en écoutant `JobAccepted` |
+| 2. Acceptation du devis | `QuoteService.AcceptQuote(quoteId)` | JobService crée la mission (id, distance, prix, heure promise) et publie `NewDeliveryJob`. Rejouable : un devis déjà accepté renvoie la même mission. Le client attend l'acceptation par un livreur avec `JobService.GetJob(jobId)` ou en écoutant `JobAccepted` |
 | 3. Consultation par un livreur | `JobService.GetPendingJobs()` puis `JobService.GetJobDetails(jobId, driverId)` | trajet le plus rapide (à pied ou vélo), tournée avec les missions en cours du livreur, missions en attente regroupables, respect des heures promises |
-| 4. Acceptation par un livreur | `JobService.AcceptJob(jobId, driverId)` | génère le `followId`, publie `JobAccepted` (topic global + topic de la livraison), passe le livreur `DELIVERING` |
+| 4. Acceptation par un livreur | `JobService.AcceptJob(jobId, driverId)` | recalcule la tournée du livreur et repousse à sa fin estimée les heures promises qu'elle ne tient plus, puis génère le `followId`, publie `JobAccepted` (topic global + topic de la livraison), passe le livreur `DELIVERING` |
 | 5. Position du livreur | `TrackingService.UpdatePosition(followId, position)` (et `ConfirmPickup(followId)`) | met à jour le livreur dans DriverService, publie `PositionUpdated` (et `DeliveryPickedUp`) |
 | 6. Fin et nettoyage | `TrackingService.CompleteDelivery(followId)` | publie `DeliveryCompleted`, mission `DELIVERED`, livreur remis `AVAILABLE` s'il n'a plus rien, voir [Nettoyage](#nettoyage-scénario-6) |
+| Échec | `TrackingService.ReportFailure(followId, reason)` | publie `DeliveryFailed`, mission `FAILED` avec son motif (`CUSTOMER_UNAVAILABLE`, `DROPOFF_INACCESSIBLE`, `DRIVER_UNABLE`), jamais `DELIVERED` ; livreur libéré comme à la fin |
 
 À tout moment, `TrackingService.GetDeliveryStatus(followId)` donne le statut et la position actuelle sans passer par le broker.
 
@@ -157,7 +158,7 @@ sequenceDiagram
 ## Politique tarifaire
 
 ```text
-prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem) × facteurDisponibilité × facteurUrgence
+prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem + Weight × PricePerKilogram) × facteurDisponibilité × facteurUrgence
 ```
 
 | Paramètre | Valeur | Justification |
@@ -165,21 +166,45 @@ prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem)
 | `BasePrice` | 3,00 € | prise en charge, même pour une petite course |
 | `PricePerKilometer` | 1,20 € | la distance est celle de l'itinéraire réel (ORS), pas à vol d'oiseau |
 | `PricePerItem` | 0,75 € | voir le choix du critère plus bas |
+| `PricePerKilogram` | 1,00 € | un colis lourd fatigue plus le livreur à pied ou à vélo ; `Weight` (kg) vaut 0 si le client ne le connait pas |
 | disponibilité | ×1,30 si aucun livreur libre, ×1,15 pour 1 ou 2, ×1 sinon | quand il y a peu de livreurs `AVAILABLE` dans un rayon de 10 km, la course est plus chère et plus longue. Les livreurs `DELIVERING` ne comptent pas : ils pourront peut-être regrouper la mission, mais pas tout de suite |
 | urgence | ×0,90 LOW, ×1 NORMAL, ×1,30 HIGH | une livraison urgente ne peut pas attendre un regroupement |
 
 Délai annoncé = durée du trajet + attente d'un livreur (20 min si aucun, 5 min pour 1 ou 2) + 3 min de préparation + 1 min par article
-+ 2 min si l'urgence n'est pas HIGH. Ce délai devient l'**heure promise** de la mission (`DeliveryJob.Deadline`) à l'acceptation du devis.
++ 2 min si l'urgence n'est pas HIGH. Sans heure demandée, ce délai donne l'**heure promise** de la mission (`DeliveryJob.Deadline`)
+à l'acceptation du devis ; voir [Heure promise](#heure-promise-livraison-immédiate-ou-programmée) pour une heure demandée par le client.
 
-Critère choisi : le **nombre d'articles**. Le client le connaît toujours, alors qu'il ne sait pas peser ou mesurer son colis.
-À pied ou à vélo un livreur porte un sac, le nombre d'objets est donc ce qui limite le plus une tournée.
+Critères choisis : le **nombre d'articles** et le **poids**. Le nombre d'articles est toujours connu et c'est ce qui remplit le sac
+du livreur ; le poids est facultatif (0 par défaut) mais un repas lourd coûte plus à porter. Le COO l'estime selon la catégorie
+des plats (`Ps7Places` dans son adaptateur PS7), avec les positions GPS du restaurant et du lieu de livraison.
 Les valeurs sont dans `Polyveroo.QuoteService/appsettings.json`. Un devis reste valable 15 min et ne peut être accepté qu'une fois.
+
+## Heure promise (livraison immédiate ou programmée)
+
+Choix retenu : **PS7 reçoit l'heure promise par le client** (`DeliveryRequest.DeliverAt`, en UTC) et l'utilise de bout en bout,
+plutôt que de laisser le COO déclencher la mission plus tard (le devis, valable 15 min, aurait expiré et son prix aurait pu changer).
+
+- au devis, QuoteService refuse une heure plus proche que maintenant + délai estimé : PS7 ne promet jamais une heure qu'il ne peut pas tenir ;
+- à l'acceptation, la mission prend cette heure comme `Deadline`, et n'est proposée aux livreurs (`GetPendingJobs`,
+  `GetJobDetails`, `AcceptJob`) qu'à partir de `AvailableFrom = Deadline - 1 h 30` (`Job:OfferWindow`, ou le délai estimé s'il
+  est plus long) : une livraison prévue dans 3 h n'est pas prise maintenant, alors que le premier créneau de PolyMiam
+  (préparation + trajet, moins d'1 h 30) est proposé tout de suite ;
+- sans `DeliverAt` (autre client de PS7), rien ne change : `Deadline = acceptation + délai estimé`, proposée tout de suite.
+
+Côté PolyMiam l'heure choisie dans le COO est envoyée telle quelle (convertie en UTC), et le COO garde l'heure retenue
+par PS7 (`estimatedArrivalTime`) : les deux restent égales pour une livraison immédiate comme programmée.
 
 ## Trajet le plus rapide et regroupement
 
 **Pourquoi OpenRouteService.** ORS fournit les itinéraires à pied (`foot-walking`) et à vélo (`cycling-regular`) sur le vrai réseau de rues,
 avec distance et durée, et une API d'optimisation de tournées (VROOM). Réécrire un calcul d'itinéraire n'apporterait rien au projet.
 Le backend garde les décisions métier : choix à pied ou à vélo, ordre des livraisons, regroupement, respect des heures promises.
+`JobDetails.Approach` est le trajet du livreur jusqu'au restaurant, calculé comme le trajet restaurant -> client
+(`ComputeFastestRoute` : à pied, ou en Vélo'v si c'est plus rapide). Le client, lui, ne voit que le trajet restaurant -> chez lui (`GET /api/ps7/jobs/{jobId}/route`
+dans la passerelle, réservé au client de la commande) et la position du livreur seulement après la récupération du repas.
+`Route.Path` contient le tracé ORS (GeoJSON de chaque trajet, mis bout à bout pour une tournée) que l'espace livreur dessine
+sur la carte ; il est vide quand on retombe sur le vol d'oiseau (ORS indisponible ou sans clé). Les clients SOAP qui reçoivent un
+`Route` acceptent 4 Mo de réponse, les 64 Ko par défaut ne suffisent pas pour un trajet de 10 km.
 
 **Trajet simple** (`RoutingService.ComputeFastestRoute`) : on compare la marche seule avec marche -> vélo JCDecaux -> marche
 (station avec un vélo la plus proche du départ, station avec une place la plus proche de l'arrivée) et on garde le plus rapide.
@@ -189,10 +214,15 @@ Si ORS est indisponible (quota, panne, timeout) on retombe sur une estimation à
 
 1. le livreur doit être connu, pas `OFFLINE`, et avoir envoyé sa position ;
 2. `Route` : trajet le plus rapide pickup -> dropoff (à pied ou vélo) ;
-3. `Tour` : tournée depuis la position du livreur avec **ses missions en cours** + la mission consultée, optimisée par ORS
-   (pickup avant dropoff pour chaque colis, un colis déjà récupéré n'a plus que son dropoff) ;
+3. `Tour` : tournée depuis la position du livreur avec **ses missions en cours** + la mission consultée : ordre des arrêts
+   optimisé par ORS (pickup avant dropoff pour chaque colis, un colis déjà récupéré n'a plus que son dropoff), puis chaque
+   étape à pied ou en Vélo'v selon le plus rapide ;
 4. `DeadlinesRespected` : la tournée doit se terminer avant l'heure promise de chacune de ses missions.
-   C'est ce qui permet à un livreur déjà en livraison d'ajouter la mission seulement si les délais le permettent ;
+   C'est ce qui permet à un livreur déjà en livraison d'ajouter la mission seulement si les délais le permettent.
+   Ce n'est qu'une information : `AcceptJob` accepte toujours, refait le calcul (position et missions en cours ont pu
+   changer) et repousse l'heure promise (`Deadline`) des missions que la tournée ne tient plus à la fin estimée de la
+   tournée. Le client la relit avec `GetJob` (PolyMiam : `estimatedArrivalTime`), PS7 ne le rappelle pas. Un verrou
+   par livreur garde ce calcul juste quand il accepte deux missions en même temps (dans une instance de JobService) ;
 5. regroupement : on essaie d'ajouter une par une les missions en attente dont le pickup est à moins de 1 km de celui de la mission
    (2 au maximum), et on garde celles qui ne font dépasser aucune heure promise. Leurs identifiants sont dans `GroupedJobIds`,
    le livreur les accepte ensuite avec `AcceptJob` comme les autres.
@@ -234,10 +264,61 @@ Pour éviter une information obsolète on joue sur la durée (courte pour ce qui
 
 QuoteService supprime aussi de sa base les devis expirés jamais acceptés à chaque nouveau devis.
 
+## Relier PS7 à un client (PolyMiam)
+
+PS7 reste autonome : il ne connaît ni les classes ni la base du COO et ne l'appelle jamais. C'est **le COO qui initie
+tous les échanges de livraison**, par la passerelle, qui les adapte en appels SOAP :
+
+```mermaid
+sequenceDiagram
+    actor C as Client (navigateur)
+    participant COO
+    participant G as Passerelle (/api/service/ps7)
+    participant Q as QuoteService
+    participant J as JobService
+    participant T as TrackingService
+    C->>COO: POST /orders/{id}/delivery-quote
+    COO->>G: POST /quotes (référence = commande, deliverAt)
+    G->>Q: RequestQuote
+    C->>COO: POST /orders/{id}/payment
+    COO->>G: POST /quotes/{quoteId}/acceptance
+    G->>Q: AcceptQuote (rejouable)
+    loop toutes les 5 s et à chaque suivi
+        COO->>G: GET /jobs/{jobId} puis /tracking/{followId}
+        G->>J: GetJob
+        G->>T: GetDeliveryStatus
+    end
+    C->>COO: POST /orders/{id}/cancellation
+    COO->>G: POST /jobs/{jobId}/cancellation
+    G->>J: CancelJob
+```
+
+- `/api/service/ps7/*` est un accès **de service à service** : pas de session navigateur, mais la clé partagée
+  `Gateway:CleServiceCoo` (en-tête `X-Service-Key`, mise par `launch.sh`), et seulement devis, acceptation, lecture et annulation.
+- `DeliveryRequest.Reference` (100 caractères max) garde l'id de la commande COO avec le devis puis la mission : la même
+  référence, le même prix et le même délai se retrouvent dans les journaux du COO (`[livraison] devis ...`), de la passerelle
+  (`TRACE coo (service) -> passerelle ...`) et de QuoteService (`Devis ... pour ...`).
+- au paiement, le COO enregistre d'abord la livraison (`REQUESTED`), puis accepte le devis. Sans réponse, elle reste
+  `REQUESTED` (jamais « acceptée » sans mission) et le COO réessaie ; `AcceptQuote` étant rejouable, une réponse perdue ne crée
+  pas de 2e mission. Si PS7 ne répond toujours pas à l'heure promise, la commande est annulée et remboursée.
+- le COO garde le `jobId` et le `followId` avec la livraison de la commande et relit l'état PS7 lui-même : acceptation par un
+  livreur, récupération, fin, échec et son motif (qui décide du remboursement). Un appel raté ne change rien, l'état réel est
+  relu au passage suivant. Il n'y a **aucun rappel HTTP de la passerelle vers le COO** pour la livraison ; les seuls appels de
+  la passerelle au COO servent aux comptes et au contrôle d'accès.
+- l'annulation est demandée au COO, qui annule d'abord la mission PS7 : la commande n'est remboursée que si PS7 confirme, refusée
+  si le repas est déjà récupéré, et terminée au passage suivant si PS7 ne répondait pas.
+- le navigateur ne parle plus à PS7 que pour le tracé restaurant -> client de la page de suivi ; l'espace livreur reste un client
+  de PS7 à part entière (`/api/ps7/driver`).
+
 ## Limites connues
 
-- pas d'annulation ni de réattribution d'une mission (le statut `CANCELLED` existe mais n'est pas utilisé) ;
-- l'optimisation de tournée se fait à pied, le vélo n'est utilisé que pour le trajet simple pickup -> dropoff ;
+- annulation par le client dans les 5 s après le paiement (PolyMiam), PS7 refuse ensuite après la récupération (`JobService.CancelJob`, mission `CANCELLED`, livreur libéré),
+  pas de réattribution d'une mission ni d'une mission en échec ;
+- le verrou de `AcceptJob` est dans le processus : avec plusieurs instances de JobService, deux acceptations simultanées
+  par le même livreur sur deux instances ne seraient pas sérialisées ;
+- l'heure repoussée est la fin de toute la tournée, pour chaque mission en retard (Route n'a pas les heures de passage) :
+  plus tardive que nécessaire pour une mission livrée en premier ;
+- l'ordre de la tournée est optimisé à pied ; chaque étape passe ensuite en Vélo'v si c'est plus rapide ;
 - pas de migrations de base (`EnsureCreated`) : un changement du modèle demande de recréer la base ;
 - le broker et les appels SOAP ne sont pas dans une même transaction : les consommateurs doivent accepter les doublons ;
 - pas d'authentification des appelants, le projet tourne en local.

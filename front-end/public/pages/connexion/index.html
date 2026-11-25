@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/pages/connexion/connexion.css">
+    <script type="module" src="/pages/connexion/connexion.js"></script>
+</head>
+<body class="page connexion">
+    <main id="contenu" class="page__contenu conteneur connexion__contenu">
+        <div class="connexion__boite">
+            <div class="connexion__entete">
+                <h1 class="connexion__titre">Bon retour parmi nous</h1>
+                <p class="texte-discret">Connectez-vous pour retrouver vos commandes.</p>
+            </div>
+
+            <p class="carte connexion__note" id="connexion-chargement" role="status">Vérification de votre session…</p>
+
+            <div class="connexion__deconnecte" id="zone-deconnecte" hidden>
+                <a class="bouton bouton--principal bouton--large" id="lien-connexion" href="/auth/login">Se connecter</a>
+                <a class="bouton bouton--secondaire bouton--large" id="lien-inscription" href="/auth/register">Créer un compte</a>
+                <p class="champ__erreur" id="erreur-connexion" role="alert" hidden></p>
+                <p class="connexion__note">La connexion se fait sur la page sécurisée de PolyMiam (Keycloak), puis vous revenez ici.</p>
+            </div>
+
+            <div class="carte carte--verte connexion__connecte" id="zone-connecte" hidden>
+                <p>Vous êtes connecté en tant que <strong id="nom-utilisateur"></strong>.</p>
+                <a class="bouton bouton--principal bouton--large" id="lien-continuer">Voir mes commandes</a>
+                <form method="post" action="/auth/logout">
+                    <button class="bouton bouton--secondaire bouton--large" type="submit">Se déconnecter</button>
+                </form>
+            </div>
+
+            <p class="visuellement-cache" id="message-connexion" role="status"></p>
+        </div>
+    </main>
+</body>
+</html>

@@ -26,10 +26,14 @@ public class JobDbContext : DbContext
             job.HasIndex(j => j.Status);
             job.HasIndex(j => j.DriverId);
             job.HasIndex(j => j.FollowId).IsUnique();
+            // un devis ne donne qu'une mission (CreateJob rejoué)
+            job.HasIndex(j => j.QuoteId);
+            job.Property(j => j.FailureReason).HasConversion<string>().HasMaxLength(30);
             // la demande et ses positions sont des colonnes de la table jobs, pas des tables à part
             job.OwnsOne(j => j.Request, request =>
             {
                 request.Property(r => r.Urgency).HasConversion<string>().HasMaxLength(10);
+                request.Property(r => r.Reference).HasMaxLength(100);
                 request.OwnsOne(r => r.Pickup);
                 request.OwnsOne(r => r.Dropoff);
                 request.Navigation(r => r.Pickup).IsRequired();

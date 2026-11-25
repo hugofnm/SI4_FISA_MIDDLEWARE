@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <UserSecretsId>polymiam-gateway-6c1f0d2e-8b7a-4f3e-9d51-2a4c7e9b0f13</UserSecretsId>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.12" />
+        <PackageReference Include="System.ServiceModel.Http" Version="10.0.652802" />
+        <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
+        <ProjectReference Include="..\..\Polyveroo\Polyveroo.SharedLibrary\Polyveroo.SharedLibrary.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -44,15 +44,21 @@ public class OrsClient
         {
             coordinates = new[] { ToLonLat(from), ToLonLat(to) },
             preference = "fastest",
-            instructions = false,
-            geometry = false
+            instructions = false
         };
-        var response = Post<OrsDirectionsResponse>($"v2/directions/{profile}", body);
+        // en geojson pour avoir le tracé en clair, sans décoder de polyline
+        var response = Post<OrsGeoJsonResponse>($"openrouteservice/v2/directions/{profile}/geojson", body);
 
         // si départ == arrivée ORS renvoie un summary vide {}, du coup Distance et Duration restent à 0
-        if (response.Routes.Count == 0)
+        if (response.Features.Count == 0)
             return new OrsSummary();
-        return response.Routes[0].Summary;
+        var feature = response.Features[0];
+        var summary = feature.Properties.Summary;
+        summary.Path = feature.Geometry.Coordinates
+            .Where(c => c.Length >= 2)
+            .Select(c => new Position(c[1], c[0]))
+            .ToList();
+        return summary;
     }
 
     public OrsTour Optimize(Position start, List<DeliveryJob> jobs)
@@ -82,8 +88,8 @@ public class OrsClient
             body["shipments"] = shipments;
         if (dropoffsOnly.Count > 0)
             body["jobs"] = dropoffsOnly;
-        body["options"] = new { g = true }; // sinon vroom renvoie pas la distance
-        var response = Post<OrsOptimizationResponse>("optimization", body);
+        // seul l'ordre des arrêts sert : RoutingService refait chaque étape au plus rapide (marche ou Vélo'v)
+        var response = Post<OrsOptimizationResponse>("vroom/v0", body);
 
         if (response.Unassigned.Count > 0 || response.Routes.Count == 0)
             throw new OrsException("ORS n'a pas réussi à placer tous les jobs dans la tournée.");
@@ -93,7 +99,9 @@ public class OrsClient
     private T Post<T>(string path, object body)
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
-            throw new OrsException("OpenRouteService:ApiKey n'est pas configurée (dotnet user-secrets set \"OpenRouteService:ApiKey\" <clé>).");
+            // pas de clé : on se rabat sur le vol d'oiseau comme pour une panne
+            throw new OrsException("OpenRouteService:ApiKey n'est pas configurée (dotnet user-secrets set \"OpenRouteService:ApiKey\" <clé>).",
+                unavailable: true);
 
         if (DateTime.UtcNow < _pausedUntil)
             throw new OrsException("ORS en pause après une erreur", unavailable: true);
@@ -111,7 +119,7 @@ public class OrsClient
             if (!response.IsSuccessStatusCode)
             {
                 var status = (int)response.StatusCode;
-                var unavailable = status == 403 || status == 429 || status >= 500;
+                var unavailable = status == 403 || status == 410 || status == 429 || status >= 500;
                 if (unavailable)
                     _pausedUntil = DateTime.UtcNow + _options.PauseAfterError;
                 throw new OrsException($"HTTP {status} {ReadError(json)}", null, unavailable);

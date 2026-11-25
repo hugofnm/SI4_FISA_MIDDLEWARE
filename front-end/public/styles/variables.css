@@ -1,0 +1,64 @@
+:root {
+    --couleur-fond: #f8f7f2;
+    --couleur-surface: #ffffff;
+    --couleur-texte: #17231d;
+    --couleur-texte-discret: #66736a;
+    --couleur-bordure: #e3e8e1;
+    --couleur-champ: #f1f5ef;
+    --couleur-neutre-clair: #eff2ec;
+    --couleur-separateur: #e6e9e2;
+    --couleur-vert: #0d7d4f;
+    --couleur-vert-survol: #0a6640;
+    --couleur-vert-clair: #e8f4e9;
+    --couleur-sur-vert: #ffffff;
+    --couleur-sombre: #17231d;
+    --couleur-sur-sombre: #ffffff;
+    --couleur-sombre-survol: #2b3a32;
+    --couleur-danger: #a3483b;
+    --couleur-voile: rgb(23 35 29 / 0.45);
+    --couleur-focus: #1d4ed8;
+
+    --police: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --taille-titre-page: 2.375rem;
+    --taille-titre-modale: 1.8125rem;
+    --taille-titre-section: 1.6875rem;
+    --taille-titre-carte: 1.4375rem;
+    --taille-titre-accroche: 1.5625rem;
+    --taille-titre-petit: 1.25rem;
+    --taille-texte: 1rem;
+    --taille-menu: 0.875rem;
+    --taille-sur-titre: 0.75rem;
+    --graisse-normale: 400;
+    --graisse-moyenne: 500;
+    --graisse-forte: 700;
+
+    --espace-xs: 0.25rem;
+    --espace-s: 0.5rem;
+    --espace-m: 0.75rem;
+    --espace-l: 1.5rem;
+    --espace-xl: 2.5rem;
+
+    --arrondi-carte: 14px;
+    --arrondi-bouton: 12px;
+    --arrondi-plein: 999px;
+
+    --hauteur-en-tete: 76px;
+    --hauteur-bouton: 50px;
+    --hauteur-puce: 40px;
+    --hauteur-champ: 54px;
+
+    --largeur-max: 1440px;
+    --marge-cote: 64px;
+    --duree-transition: 150ms;
+}
+
+@media (max-width: 900px) {
+    :root {
+        --marge-cote: 16px;
+        --taille-titre-page: 1.875rem;
+        --taille-titre-section: 1.375rem;
+        --taille-titre-carte: 1.25rem;
+        --taille-titre-accroche: 1.3125rem;
+        --taille-titre-petit: 1.125rem;
+    }
+}

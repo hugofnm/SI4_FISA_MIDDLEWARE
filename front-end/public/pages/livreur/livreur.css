@@ -1,0 +1,186 @@
+.livreur__message[hidden],
+.livreur__colonnes[hidden],
+.livreur__carte[hidden],
+.livreur__alerte[hidden],
+.livreur__courses[hidden],
+#vide-missions[hidden] {
+    display: none;
+}
+
+/* plusieurs livraisons acceptées : on choisit celle dont on suit les étapes */
+.livreur__courses {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+}
+
+.livreur__course-choix {
+    display: grid;
+    gap: var(--espace-xs);
+    width: 100%;
+    padding: var(--espace-s) var(--espace-m);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: var(--arrondi-bouton);
+    background: var(--couleur-surface);
+    text-align: left;
+}
+
+.livreur__course-choix:hover:not(:disabled) {
+    background: var(--couleur-neutre-clair);
+}
+
+.livreur__course-choix[aria-pressed="true"] {
+    border-color: var(--couleur-vert);
+    background: var(--couleur-vert-clair);
+}
+
+.livreur__course-choix:disabled {
+    cursor: default;
+}
+
+.livreur__course-titre {
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+}
+
+.livreur__course-etat {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-sur-titre);
+}
+
+.livreur__message {
+    max-width: 44rem;
+}
+
+.livreur__panneau {
+    min-width: 0;
+}
+
+.livreur__carte {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-m);
+}
+
+.livreur__compteur {
+    font-weight: var(--graisse-forte);
+}
+
+.livreur__missions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+}
+
+.livreur__mission {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--espace-m);
+    padding: var(--espace-m);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: var(--arrondi-bouton);
+}
+
+.livreur__mission-titre {
+    font-weight: var(--graisse-forte);
+}
+
+.livreur__mission-resume {
+    grid-column: 1;
+    font-size: var(--taille-menu);
+}
+
+.livreur__voir {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-height: var(--hauteur-puce);
+}
+
+.livreur__infos {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+}
+
+.livreur__info {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--espace-m);
+    font-size: var(--taille-menu);
+}
+
+.livreur__info dd {
+    font-weight: var(--graisse-forte);
+    text-align: right;
+}
+
+.livreur__alerte,
+.livreur__notification {
+    color: var(--couleur-vert);
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-moyenne);
+}
+
+.livreur__alerte,
+.livreur__notification--erreur {
+    color: var(--couleur-danger);
+}
+
+.livreur__notification:empty {
+    display: none;
+}
+
+.livreur__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-s);
+}
+
+.livreur__etapes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-m);
+    margin-block: var(--espace-s);
+}
+
+.livreur__etape {
+    display: grid;
+    grid-template-columns: var(--espace-l) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--espace-s);
+    font-size: var(--taille-menu);
+}
+
+.livreur__etape-marque {
+    display: grid;
+    place-items: center;
+    width: var(--espace-m);
+    height: var(--espace-m);
+    border: 1px solid var(--couleur-texte-discret);
+    border-radius: var(--arrondi-plein);
+    line-height: 1;
+}
+
+.livreur__etape--terminee .livreur__etape-marque {
+    width: var(--espace-l);
+    border: 0;
+    font-weight: var(--graisse-forte);
+}
+
+.livreur__etape--active .livreur__etape-marque {
+    background: var(--couleur-vert);
+    border-color: var(--couleur-vert);
+}
+
+.livreur__etape--active {
+    font-weight: var(--graisse-forte);
+}
+
+.livreur__etape--a-venir {
+    color: var(--couleur-texte-discret);
+}
+
+#bouton-echec {
+    align-self: flex-start;
+}

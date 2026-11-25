@@ -7,7 +7,13 @@ public class DeliveryRequest
     public Position Pickup { get; set; } = new();
     public Position Dropoff { get; set; } = new();
     public int ItemCount { get; set; } = 1;
+    public double Weight { get; set; } // en kg, 0 si le client ne le connait pas
+    // identifiant côté client (ex : la commande PolyMiam), gardé avec la mission pour relier les événements
+    public string? Reference { get; set; }
     public Urgency Urgency { get; set; } = Urgency.NORMAL;
+    // heure de livraison promise par le client (UTC), null = au plus tôt.
+    // PS7 refuse un devis qui ne peut pas la tenir, puis en fait l'heure limite de la mission
+    public DateTime? DeliverAt { get; set; }
 
     public List<string> Validate()
     {
@@ -29,6 +35,12 @@ public class DeliveryRequest
 
         if (ItemCount < 1)
             errors.Add("ItemCount doit être supérieur ou égal à 1.");
+
+        if (!double.IsFinite(Weight) || Weight < 0)
+            errors.Add("Weight doit être un poids positif en kg.");
+
+        if (Reference is { Length: > 100 })
+            errors.Add("Reference ne doit pas dépasser 100 caractères.");
 
         if (!Enum.IsDefined(Urgency))
             errors.Add("Urgency est invalide.");

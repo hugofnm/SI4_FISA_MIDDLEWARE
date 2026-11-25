@@ -12,13 +12,15 @@ public sealed class QuoteService : IQuoteService
     private readonly IQuoteDependencies _dependencies;
     private readonly IDbContextFactory<QuoteDbContext> _dbFactory;
     private readonly QuoteOptions _options;
+    private readonly ILogger<QuoteService> _logger;
 
     public QuoteService(IQuoteDependencies dependencies, IDbContextFactory<QuoteDbContext> dbFactory,
-        IOptions<QuoteOptions> options)
+        IOptions<QuoteOptions> options, ILogger<QuoteService> logger)
     {
         _dependencies = dependencies;
         _dbFactory = dbFactory;
         _options = options.Value;
+        _logger = logger;
         if (_options.Validity <= TimeSpan.Zero)
             throw new ArgumentException("La durée de validité du devis doit être positive.");
 
@@ -55,27 +57,36 @@ public sealed class QuoteService : IQuoteService
             _ => 1m
         };
         var price = (_options.BasePrice + (decimal)(route.Distance / 1000) * _options.PricePerKilometer
-            + snapshot.ItemCount * _options.PricePerItem) * scarcityFactor * urgencyFactor;
+            + snapshot.ItemCount * _options.PricePerItem + (decimal)snapshot.Weight * _options.PricePerKilogram)
+            * scarcityFactor * urgencyFactor;
 
         // Un délai d'attente est ajouté au temps ORS lorsque peu de livreurs sont libres.
         var availabilityDelay = available switch { 0 => 20, <= 2 => 5, _ => 0 };
         var handlingMinutes = 3 + snapshot.ItemCount + (snapshot.Urgency == Urgency.HIGH ? 0 : 2);
+        var now = DateTime.UtcNow;
         var quote = new Quote
         {
             Request = snapshot,
             Price = decimal.Round(price, 2, MidpointRounding.AwayFromZero),
             EstimatedTime = route.Duration + TimeSpan.FromMinutes(availabilityDelay + handlingMinutes),
-            Distance = route.Distance
+            Distance = route.Distance,
+            ExpiresAt = now + _options.Validity
         };
 
-        var now = DateTime.UtcNow;
+        // heure promise par le client : PS7 ne s'engage que s'il peut la tenir avec son délai estimé
+        var earliest = now + quote.EstimatedTime;
+        if (snapshot.DeliverAt is { } deliverAt && deliverAt < earliest)
+            throw new FaultException($"Heure de livraison trop proche : PS7 peut livrer au plus tôt à {earliest:HH:mm} UTC.");
+
         using (var db = _dbFactory.CreateDbContext())
         {
             // ménage : un devis expiré jamais accepté ne sert plus à rien, les acceptés restent (historique)
             db.Quotes.Where(q => q.JobId == null && !q.IsBeingAccepted && q.ExpiresAt <= now).ExecuteDelete();
-            db.Quotes.Add(QuoteRecord.From(Copy(quote), now, _options.Validity));
+            db.Quotes.Add(QuoteRecord.From(Copy(quote), now));
             db.SaveChanges();
         }
+        _logger.LogInformation("Devis {QuoteId} pour {Reference} : {Price} €, {EstimatedTime}, livraison {DeliverAt}",
+            quote.Id, snapshot.Reference ?? "-", quote.Price, quote.EstimatedTime, snapshot.DeliverAt?.ToString("u") ?? "au plus tôt");
         return quote;
     }
 
@@ -87,9 +98,11 @@ public sealed class QuoteService : IQuoteService
         Quote quote;
         using (var db = _dbFactory.CreateDbContext())
         {
-            var stored = db.Quotes.FirstOrDefault(q => q.Id == quoteId);
-            if (stored == null || stored.JobId != null)
-                throw new FaultException("Devis introuvable ou déjà accepté.");
+            var stored = db.Quotes.FirstOrDefault(q => q.Id == quoteId)
+                ?? throw new FaultException("Devis introuvable.");
+            // déjà accepté (réponse perdue, nouvel essai du client) : on renvoie la même mission, jamais une 2e
+            if (stored.JobId is { } jobId)
+                return CallService("JobService", () => _dependencies.GetJob(jobId));
             if (stored.ExpiresAt <= DateTime.UtcNow)
             {
                 db.Quotes.Remove(stored);
@@ -119,6 +132,8 @@ public sealed class QuoteService : IQuoteService
             job = CallService("JobService", () => _dependencies.CreateJob(quote));
             if (job is null)
                 throw new FaultException("La création de la mission a échoué.");
+            _logger.LogInformation("Devis {QuoteId} accepté : mission {JobId} pour {Reference}, à livrer avant {Deadline}",
+                quoteId, job.Id, quote.Request.Reference ?? "-", job.Deadline.ToString("u"));
             return job;
         }
         finally
@@ -161,7 +176,18 @@ public sealed class QuoteService : IQuoteService
         Pickup = Copy(request.Pickup),
         Dropoff = Copy(request.Dropoff),
         ItemCount = request.ItemCount,
-        Urgency = request.Urgency
+        Weight = request.Weight,
+        Reference = request.Reference,
+        Urgency = request.Urgency,
+        DeliverAt = AsUtc(request.DeliverAt)
+    };
+
+    // SOAP ou la base peuvent perdre le fuseau : une heure sans fuseau est en UTC
+    private static DateTime? AsUtc(DateTime? value) => value switch
+    {
+        null => null,
+        { Kind: DateTimeKind.Local } local => local.ToUniversalTime(),
+        { } other => DateTime.SpecifyKind(other, DateTimeKind.Utc)
     };
 
     private static Position Copy(Position position) => new(position.Latitude, position.Longitude, position.Name);
@@ -172,6 +198,7 @@ public sealed class QuoteService : IQuoteService
         Request = Copy(quote.Request),
         Price = quote.Price,
         EstimatedTime = quote.EstimatedTime,
-        Distance = quote.Distance
+        Distance = quote.Distance,
+        ExpiresAt = quote.ExpiresAt
     };
 }

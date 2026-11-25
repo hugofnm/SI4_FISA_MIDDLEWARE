@@ -1,0 +1,37 @@
+.modale {
+    width: min(100% - 2 * var(--marge-cote), 640px);
+    max-height: calc(100vh - 2 * var(--espace-xl));
+    padding: 0;
+    border: 0;
+    border-radius: var(--arrondi-carte);
+    background: var(--couleur-surface);
+    color: var(--couleur-texte);
+}
+
+.modale::backdrop {
+    background: var(--couleur-voile);
+}
+
+.modale__contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-m);
+    padding: 28px 30px;
+}
+
+.modale__titre {
+    font-size: var(--taille-titre-modale);
+    font-weight: var(--graisse-forte);
+    line-height: 1.25;
+}
+
+.modale__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-m);
+    margin-top: var(--espace-m);
+}
+
+.modale__actions > .bouton {
+    flex: 1 1 200px;
+}

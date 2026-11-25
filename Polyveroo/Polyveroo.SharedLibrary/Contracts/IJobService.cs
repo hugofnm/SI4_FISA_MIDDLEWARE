@@ -1,5 +1,6 @@
 using System.ServiceModel;
 using Polyveroo.SharedLibrary.Models;
+using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
@@ -10,7 +11,7 @@ public interface IJobService
     DeliveryJob CreateJob(Quote quote);
 
     [OperationContract]
-    DeliveryJob GetJob(Guid jobId); // le client relit sa mission pour récupérer le followId une fois acceptée
+    DeliveryJob GetJob(Guid jobId); // le client relit sa mission : statut, followId une fois acceptée, motif d'un échec
 
     [OperationContract]
     List<DeliveryJob> GetPendingJobs();
@@ -33,4 +34,12 @@ public interface IJobService
 
     [OperationContract]
     void CompleteJob(Guid followId);
+
+    // le livreur n'a pas pu livrer : la mission passe FAILED (jamais DELIVERED) avec son motif
+    [OperationContract]
+    void FailJob(Guid followId, FailureReason reason);
+
+    // le client annule tant que le colis n'est pas récupéré (PENDING ou ACCEPTED)
+    [OperationContract]
+    void CancelJob(Guid jobId);
 }

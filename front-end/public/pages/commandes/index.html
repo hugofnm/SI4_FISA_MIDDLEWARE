@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mes commandes – polymiam</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/components/en-tete/en-tete.css">
+    <link rel="stylesheet" href="/pages/commandes/commandes.css">
+    <script type="module" src="/components/en-tete/en-tete.js"></script>
+    <script type="module" src="/pages/commandes/commandes.js"></script>
+</head>
+<body class="page">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <pm-en-tete page-active="commandes"></pm-en-tete>
+    <main id="contenu" class="page__contenu conteneur pile">
+        <div class="entete-page">
+            <p class="entete-page__sur-titre">Votre espace</p>
+            <h1 class="entete-page__titre">Mes commandes</h1>
+            <p class="entete-page__sous-titre">Retrouvez vos livraisons en cours, programmées et passées.</p>
+        </div>
+
+        <div class="puces" role="tablist" aria-label="Type de commandes">
+            <button class="puce" type="button" role="tab" id="onglet-en-cours" data-onglet="en-cours" aria-controls="panneau-commandes">En cours</button>
+            <button class="puce" type="button" role="tab" id="onglet-a-venir" data-onglet="a-venir" aria-controls="panneau-commandes">À venir</button>
+            <button class="puce" type="button" role="tab" id="onglet-historique" data-onglet="historique" aria-controls="panneau-commandes">Historique</button>
+        </div>
+
+        <div class="pile" id="panneau-commandes" role="tabpanel" tabindex="0">
+            <p class="carte texte-discret" role="status">Chargement de vos commandes…</p>
+        </div>
+    </main>
+</body>
+</html>
