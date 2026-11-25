@@ -49,6 +49,10 @@ charger_env() {
             echo "POLYMIAM_TEST_PASSWORD=$(openssl rand -hex 8)"
         ) > "$GATEWAY/.env"
     fi
+    # clé du COO pour appeler PS7 par la passerelle (ajoutée aussi aux .env créés avant elle)
+    if ! grep -q '^COO_CLE_SERVICE=' "$GATEWAY/.env"; then
+        echo "COO_CLE_SERVICE=$(openssl rand -hex 24)" >> "$GATEWAY/.env"
+    fi
     set -a
     # shellcheck disable=SC1091
     . "$GATEWAY/.env"
@@ -366,6 +370,8 @@ docker compose -f gateway/compose.yaml down -v"
     } > "$LOGS/build.log" 2>&1 || erreur "la compilation a échoué, voir gateway/logs/build.log"
 
     # ---- services ----
+    # le COO appelle PS7 par la passerelle avec cette clé (exportée : elle n'apparaît pas dans ps)
+    export PS7_GATEWAY_KEY="$COO_CLE_SERVICE" Gateway__CleServiceCoo="$COO_CLE_SERVICE"
     # set -m : un groupe de processus par service pour pouvoir tout tuer au stop
     set -m
     local db="Host=localhost;Port=$POLYVEROO_DB_PORT;Username=polyveroo"
@@ -380,6 +386,7 @@ docker compose -f gateway/compose.yaml down -v"
         lancer coo "$COO_DIR" env \
             ORDER_SERVICE_PORT="$COO_PORT" \
             POLYMIAM_STORAGE="$COO_STOCKAGE" \
+            PS7_GATEWAY_URL="http://localhost:$PASSERELLE_PORT" \
             POLYMIAM_DB_URL="jdbc:postgresql://localhost:${POLYMIAM_DB_PORT:-5432}/polymiam" \
             mvn -q compile exec:java -Dexec.mainClass=com.polymiam.apps.OrderServiceServer
     fi
