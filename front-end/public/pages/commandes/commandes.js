@@ -252,11 +252,9 @@ for (const bouton of onglets) {
 
 /* ---------- Chargement ---------- */
 
-// Le suivi (heure demandée, arrivée estimée) n'est chargé que pour les commandes pas encore terminées.
+// Le suivi donne l'heure demandée et l'arrivée estimée, et le prix de livraison : il est aussi chargé
+// pour les commandes terminées, dont l'historique affiche le total livraison comprise.
 async function ajouterSuivi(commande) {
-    if (estTerminee(commande)) {
-        return commande;
-    }
     try {
         return { ...commande, livraison: await suivreLivraison(commande.orderId) };
     } catch {
