@@ -1,5 +1,6 @@
-import { lireCarte } from "/utils/api/coo.js";
-import { ErreurApi } from "/utils/api/client.js";
+import { lireSuggestions } from "/utils/api/coo.js";
+import { lireCompteSiConnecte } from "/utils/api/compte.js";
+import { synchroniserBrouillon } from "/utils/brouillon.js";
 import { formaterNombreArticles, formaterPrix } from "/utils/format.js";
 import { PAGES } from "/utils/site.js";
 import { ajouterAuPanier, EVENEMENT_PANIER, lirePanier, nombreArticles, retirerDuPanier, totalPanier } from "/utils/stockage.js";
@@ -9,8 +10,10 @@ const contenu = document.getElementById("panier-contenu");
 const listeArticles = document.getElementById("liste-articles");
 const zoneRecommandations = document.getElementById("recommandations");
 const message = document.getElementById("message-panier");
-let carteChargee = null;
-let restaurantCharge = null;
+// chaque changement du panier redemande les suggestions ; seule la réponse du dernier panier est affichée
+let version = 0;
+// un seul échange à la fois avec le brouillon, sinon deux synchronisations ajouteraient deux fois le même plat
+let file = Promise.resolve();
 
 document.getElementById("lien-decouvrir").href = PAGES.accueil;
 document.getElementById("lien-devis").href = PAGES.devis;
@@ -60,11 +63,9 @@ function afficherArticles(panier) {
     }
 }
 
-function afficherRecommandations(panier) {
-    if (!carteChargee || restaurantCharge !== panier.restaurantId) return;
-    const suggestions = carteChargee.filter(plat => !panier.lignes.some(ligne => ligne.dishId === plat.id)).slice(0, 2);
+function afficherRecommandations(panier, suggestions) {
     if (suggestions.length === 0) {
-        zoneRecommandations.textContent = "Vous avez déjà ajouté tous les plats disponibles de ce restaurant.";
+        zoneRecommandations.textContent = "Aucune suggestion pour ce panier.";
         return;
     }
 
@@ -89,24 +90,33 @@ function afficherRecommandations(panier) {
     zoneRecommandations.replaceChildren(liste);
 }
 
-async function chargerRecommandations(restaurantId) {
-    if (restaurantCharge === restaurantId) return;
-    restaurantCharge = restaurantId;
-    carteChargee = null;
+// suggestions AI3* du COO pour le contenu actuel du panier (brouillon tenu à jour) ; une panne n'empêche
+// pas d'utiliser le panier
+function chargerRecommandations() {
+    const numero = ++version;
     zoneRecommandations.textContent = "Chargement des suggestions…";
     zoneRecommandations.setAttribute("aria-busy", "true");
-    try {
-        const carte = await lireCarte(restaurantId);
-        if (restaurantCharge !== restaurantId) return;
-        carteChargee = carte;
-        afficherRecommandations(lirePanier());
-    } catch (erreur) {
-        if (restaurantCharge !== restaurantId) return;
-        zoneRecommandations.textContent = erreur instanceof ErreurApi
-            ? erreur.message : "Les suggestions sont momentanément indisponibles.";
-    } finally {
-        if (restaurantCharge === restaurantId) zoneRecommandations.removeAttribute("aria-busy");
-    }
+    file = file.then(async () => {
+        // un panier plus récent attend son tour : inutile de calculer celui-ci
+        if (numero !== version) return;
+        const panier = lirePanier();
+        let texte = null;
+        try {
+            if (!await lireCompteSiConnecte()) {
+                texte = "Connectez-vous pour voir les suggestions adaptées à votre panier.";
+            } else {
+                const commande = await synchroniserBrouillon(panier);
+                const suggestions = await lireSuggestions(commande.id);
+                if (numero === version) afficherRecommandations(panier, suggestions);
+            }
+        } catch {
+            texte = "Les suggestions sont momentanément indisponibles. Votre panier reste utilisable.";
+        }
+        if (numero === version) {
+            if (texte) zoneRecommandations.textContent = texte;
+            zoneRecommandations.removeAttribute("aria-busy");
+        }
+    });
 }
 
 function afficherPanier() {
@@ -115,8 +125,7 @@ function afficherPanier() {
     zoneVide.hidden = !estVide;
     contenu.hidden = estVide;
     if (estVide) {
-        restaurantCharge = null;
-        carteChargee = null;
+        version++;
         return;
     }
 
@@ -128,8 +137,7 @@ function afficherPanier() {
     document.getElementById("prix-articles").textContent = sousTotal;
     document.getElementById("sous-total").textContent = sousTotal;
     afficherArticles(panier);
-    if (restaurantCharge === panier.restaurantId && carteChargee) afficherRecommandations(panier);
-    else chargerRecommandations(panier.restaurantId);
+    chargerRecommandations();
 }
 
 afficherPanier();
