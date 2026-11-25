@@ -435,6 +435,14 @@ async function ouvrirMission(job) {
     plan.cadrer([moi.position, job.request.pickup, job.request.dropoff], true);
     afficherCarte();
     try {
+        // sans livraison en cours, sa position de campus est factice : on le place au hasard près du restaurant
+        // de la mission, avant que PS7 calcule son trajet d'approche ; en livraison il ne se téléporte pas
+        if (mesCourses.length === 0) {
+            moi = await envoyerPosition(pointAuHasard(job.request.pickup, 200, 600));
+            if (missionOuverte?.job.id !== job.id) return;
+            plan.cadrer([moi.position, job.request.pickup, job.request.dropoff], true);
+            afficherCarte();
+        }
         const details = await lireDetailsMission(job.id);
         if (missionOuverte?.job.id !== job.id) return;
         missionOuverte.details = details;
