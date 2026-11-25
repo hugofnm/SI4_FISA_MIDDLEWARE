@@ -92,7 +92,15 @@
     <dialog class="modale" id="modale-echec" aria-labelledby="titre-echec" aria-describedby="texte-echec">
         <form class="modale__contenu" method="dialog">
             <h2 class="modale__titre" id="titre-echec">Livraison impossible ?</h2>
-            <p class="texte-discret" id="texte-echec">La commande sera marquée en échec pour le client et le campus. Vos autres livraisons continuent.</p>
+            <p class="texte-discret" id="texte-echec">La livraison sera marquée en échec ; PolyMiam en tire les conséquences selon le motif. Vos autres livraisons continuent.</p>
+            <div class="champ">
+                <label class="champ__libelle" for="raison-echec">Motif</label>
+                <select class="champ__saisie" id="raison-echec">
+                    <option value="CUSTOMER_UNAVAILABLE">Client absent</option>
+                    <option value="DROPOFF_INACCESSIBLE">Lieu de livraison fermé ou inaccessible</option>
+                    <option value="DRIVER_UNABLE">Problème de mon côté (vélo, accident, colis abîmé)</option>
+                </select>
+            </div>
             <div class="modale__actions">
                 <button class="bouton bouton--principal" value="continuer" autofocus>Continuer la livraison</button>
                 <button class="bouton bouton--secondaire" value="echec">Signaler l’échec</button>

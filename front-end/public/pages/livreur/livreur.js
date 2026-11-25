@@ -51,7 +51,8 @@ const elements = {
     vide: document.getElementById("vide-missions"),
     compteur: document.getElementById("compteur-missions"),
     notification: document.getElementById("notification"),
-    modaleEchec: document.getElementById("modale-echec")
+    modaleEchec: document.getElementById("modale-echec"),
+    raisonEchec: document.getElementById("raison-echec")
 };
 
 const plan = new Plan(document.getElementById("carte-livreur"), document.getElementById("carte-secours"));
@@ -66,8 +67,8 @@ let missionOuverte = null;
 // après une acceptation, la carte se recadre sur toutes les livraisons
 let recadrer = false;
 // trajets calculés par le RoutingService, gardés pour l'animation après l'acceptation
-// { points, suitLaRoute, velo } : le tracé ORS s'il y en a un, sinon les étapes reliées en ligne droite,
-// et les stations JCDecaux si le trajet se fait en Vélo'v
+// { points, suitLaRoute, velo, approche, veloApproche } : le tracé ORS s'il y en a un, sinon les étapes reliées
+// en ligne droite, et les stations JCDecaux si le trajet (ou l'approche du restaurant) se fait en Vélo'v
 const trajets = new Map(Object.entries(lire(CLE_TRAJETS) ?? {}));
 
 function garderTrajets() {
@@ -90,14 +91,17 @@ function stationsVelo(route) {
     };
 }
 
-// route : restaurant -> client ; approche : position du livreur -> restaurant, à pied par les rues
+// route : restaurant -> client ; approche : position du livreur -> restaurant ; chacun à pied ou en Vélo'v
 function trajetDepuis(job, route, approche) {
     const chemin = route?.path ?? [];
-    const velo = stationsVelo(route);
-    const versRestaurant = approche?.path?.length >= 2 ? approche.path : null;
+    const commun = {
+        velo: stationsVelo(route),
+        approche: approche?.path?.length >= 2 ? approche.path : null,
+        veloApproche: stationsVelo(approche)
+    };
     return chemin.length >= 2
-        ? { points: chemin, suitLaRoute: true, velo, approche: versRestaurant }
-        : { points: [job.request.pickup, ...(route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false, velo, approche: versRestaurant };
+        ? { points: chemin, suitLaRoute: true, ...commun }
+        : { points: [job.request.pickup, ...(route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false, ...commun };
 }
 let occupe = false;
 
@@ -259,7 +263,12 @@ function afficherCourse() {
     elements.texteCourse.textContent = `${pluriel(course.request.itemCount, "article")} · `
         + `${formaterPrix(course.price)} · à livrer avant ${formaterHeure(course.deadline)}`;
     elements.etapes.replaceChildren();
-    ajouterEtape(`Aller à ${nomLieu(pickup, "au restaurant")}`, etape > 0 ? "terminee" : "active");
+    const veloAller = trajets.get(course.id)?.veloApproche;
+    if (veloAller) {
+        ajouterEtape(`Prendre un Vélo'v à la station ${veloAller.prise.nom}`, etape > 0 ? "terminee" : "active");
+        ajouterEtape(`Déposer le vélo à la station ${veloAller.depot.nom}`, etape > 0 ? "terminee" : "a-venir");
+    }
+    ajouterEtape(`Aller à ${nomLieu(pickup, "au restaurant")}`, etape > 0 ? "terminee" : veloAller ? "a-venir" : "active");
     ajouterEtape("Récupérer le repas", etape > 1 ? "terminee" : etape === 1 ? "active" : "a-venir");
     const velo = trajetSuivi(etape)?.velo;
     if (velo) {
@@ -268,7 +277,9 @@ function afficherCourse() {
     }
     ajouterEtape(`Aller à ${nomLieu(dropoff, "chez le client")}`, etape > 2 ? "terminee" : etape === 2 && !velo ? "active" : "a-venir");
     ajouterEtape("Remettre la commande", etape === 3 ? "active" : "a-venir");
-    elements.boutonCourse.textContent = occupe ? (etape === 2 && velo ? "À vélo…" : "En route…")
+    const aVelo = (etape === 0 && veloAller) || (etape === 2 && velo);
+    elements.boutonCourse.textContent = occupe ? (aVelo ? "À vélo…" : "En route…")
+        : etape === 0 && veloAller ? "Partir vers le restaurant en Vélo'v"
         : etape === 2 && velo ? "Partir vers le client en Vélo'v" : ACTIONS[etape];
     elements.boutonCourse.disabled = occupe;
     elements.boutonEchec.disabled = occupe;
@@ -334,9 +345,16 @@ function afficherCarte() {
         plan.tracer("trajet", trajet.points, trajet.suitLaRoute);
         cles.add("trajet");
         // le chemin jusqu'au restaurant, tant que le repas n'est pas récupéré
-        if (trajet.approche && (!course || course.status === "ACCEPTED")) {
+        const versRestaurant = !course || course.status === "ACCEPTED";
+        if (trajet.approche && versRestaurant) {
             plan.tracer("approche", trajet.approche, true, true);
             cles.add("approche");
+        }
+        if (trajet.veloApproche && versRestaurant) {
+            plan.placer("approche-prise", trajet.veloApproche.prise.position, `Vélo'v · prise · ${trajet.veloApproche.prise.nom}`, "station");
+            plan.placer("approche-depot", trajet.veloApproche.depot.position, `Vélo'v · dépôt · ${trajet.veloApproche.depot.nom}`, "station");
+            cles.add("approche-prise");
+            cles.add("approche-depot");
         }
         if (trajet.velo) {
             plan.placer("velo-prise", trajet.velo.prise.position, `Vélo'v · prise · ${trajet.velo.prise.nom}`, "station");
@@ -432,15 +450,18 @@ async function ouvrirMission(job) {
         garderTrajets();
         elements.infosDetails.replaceChildren();
         ajouterInfo("Rémunération", formaterPrix(job.price));
-        ajouterInfo("Mode", trajet.velo ? "Vélo'v (JCDecaux)" : "À pied");
+        // dans l'ordre du trajet : jusqu'au restaurant, puis jusqu'au client, chacun à pied ou en Vélo'v
+        const mode = velo => velo ? "en Vélo'v" : "à pied";
+        if (details.approach?.distance > 0) {
+            ajouterInfo("Jusqu'au restaurant", `${Math.round(details.approach.distance)} m · ${minutes(details.approach.duration) ?? "?"} min ${mode(trajet.veloApproche)}`);
+        }
+        if (trajet.veloApproche) {
+            ajouterInfo("Vélo'v jusqu'au restaurant", `${trajet.veloApproche.prise.nom} → ${trajet.veloApproche.depot.nom}`);
+        }
+        ajouterInfo("Jusqu'au client", `${Math.round(details.route?.distance ?? job.distance)} m · ${minutes(details.route?.duration) ?? "?"} min ${mode(trajet.velo)}`);
         if (trajet.velo) {
-            ajouterInfo("Prendre le vélo", `Station ${trajet.velo.prise.nom}`);
-            ajouterInfo("Déposer le vélo", `Station ${trajet.velo.depot.nom}`);
+            ajouterInfo("Vélo'v jusqu'au client", `${trajet.velo.prise.nom} → ${trajet.velo.depot.nom}`);
         }
-        if (details.approach?.path?.length >= 2) {
-            ajouterInfo("Jusqu'au restaurant", `${Math.round(details.approach.distance)} m · ${minutes(details.approach.duration) ?? "?"} min à pied`);
-        }
-        ajouterInfo("Trajet", `${Math.round(details.route?.distance ?? job.distance)} m · ${minutes(details.route?.duration) ?? "?"} min`);
         // PS7 calcule la tournée avec les livraisons déjà acceptées
         const tournee = `${minutes(details.tour?.duration) ?? "?"} min`;
         const avec = mesCourses.length > 1 ? ` avec vos ${mesCourses.length} livraisons`
@@ -450,8 +471,11 @@ async function ouvrirMission(job) {
         if (details.groupedJobIds?.length) {
             ajouterInfo("Regroupement", `${details.groupedJobIds.length} autre${details.groupedJobIds.length > 1 ? "s" : ""} mission${details.groupedJobIds.length > 1 ? "s" : ""} sur le chemin`);
         }
+        // en retard : l'acceptation reste possible, PS7 repousse l'heure promise à la fin de la tournée
         if (!details.deadlinesRespected) {
-            elements.alerteDetails.textContent = "Attention : avec cette mission, une heure de livraison promise risque d’être dépassée.";
+            const finTournee = Date.now() + (minutes(details.tour?.duration) ?? 0) * 60_000;
+            elements.alerteDetails.textContent = `Avec vos livraisons en cours, l’heure promise ne peut pas être tenue : `
+                + `si vous acceptez, la livraison sera décalée vers ${formaterHeure(finTournee)}.`;
             elements.alerteDetails.hidden = false;
         }
         elements.boutonAccepter.disabled = false;
@@ -587,7 +611,7 @@ elements.boutonEchec.addEventListener("click", async () => {
     if (!course || occupe) return;
     if (await ouvrirModale(elements.modaleEchec) !== "echec") return;
     await avecOccupation(async () => {
-        await signalerEchec(course.followId);
+        await signalerEchec(course.followId, elements.raisonEchec.value);
         trajets.delete(course.id);
         garderTrajets();
         const reste = resteApres();

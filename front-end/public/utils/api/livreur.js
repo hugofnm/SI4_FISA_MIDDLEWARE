@@ -46,6 +46,7 @@ export function confirmerLivraison(followId) {
     return appelerApi(suivi(followId, "delivery"), { methode: "POST" });
 }
 
-export function signalerEchec(followId) {
-    return appelerApi(suivi(followId, "failure"), { methode: "POST" });
+// raison : CUSTOMER_UNAVAILABLE, DROPOFF_INACCESSIBLE ou DRIVER_UNABLE ; PS7 garde l'échec, le COO le relit
+export function signalerEchec(followId, raison) {
+    return appelerApi(suivi(followId, "failure"), { methode: "POST", corps: { reason: raison } });
 }
