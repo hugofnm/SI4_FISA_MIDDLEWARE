@@ -27,6 +27,7 @@ public sealed class PasserelleFactory(string frontUrl, string cooUrl, FauxPs7 ps
         builder.UseSetting("Gateway:DriverServiceUrl", "http://127.0.0.1:1/DriverService.svc");
         builder.UseSetting("Gateway:TrackingServiceUrl", "http://127.0.0.1:1/TrackingService.svc");
         builder.UseSetting("Gateway:BrokerUrl", "");
+        builder.UseSetting("Gateway:LivreurAutoPause", "00:00:00.010");
         builder.UseSetting("Gateway:Oidc:Authority", "http://keycloak.test/realms/polymiam");
         builder.UseSetting("Gateway:Oidc:ClientId", "polymiam-gateway");
         builder.UseSetting("Gateway:Oidc:ClientSecret", "secret-de-test");

@@ -96,6 +96,33 @@ public class LivreurTests(PasserelleFixture passerelle)
         Assert.Equal(avant, passerelle.Coo.Requetes.Count);
     }
 
+    [Fact]
+    public async Task AutoDriver_AcceptsAndDeliversTheJob()
+    {
+        var jobId = Guid.Parse(await Ps7Tests.MissionPour(passerelle.Client("alice"), FauxCoo.CommandeAliceEnCours));
+        var mission = passerelle.Ps7.Missions[jobId];
+
+        Assert.True(await Auto().LivrerAsync(mission, CancellationToken.None));
+
+        Assert.Equal(Polyveroo.SharedLibrary.Models.Enums.JobStatus.DELIVERED, mission.Status);
+        var livreur = passerelle.Ps7.Livreurs[mission.DriverId!.Value];
+        Assert.StartsWith(LivreurAuto.Nom, livreur.Name);
+        // il a roulé jusqu'au client
+        Assert.Equal(mission.Request.Dropoff.Latitude, livreur.Position.Latitude);
+    }
+
+    [Fact]
+    public async Task AutoDriver_SkipsAJobTakenByARealDriver()
+    {
+        var jobId = await Ps7Tests.MissionPour(passerelle.Client("alice"), FauxCoo.CommandeAliceEnCours);
+        await Livreur().PostAsync($"/api/ps7/driver/jobs/{jobId}/acceptance", null);
+
+        Assert.False(await Auto().LivrerAsync(passerelle.Ps7.Missions[Guid.Parse(jobId)], CancellationToken.None));
+    }
+
+    private LivreurAuto Auto() =>
+        passerelle.Factory.Services.GetServices<IHostedService>().OfType<LivreurAuto>().Single();
+
     private SuiviLivraisons Suivi() =>
         passerelle.Factory.Services.GetServices<IHostedService>().OfType<SuiviLivraisons>().Single();
 
