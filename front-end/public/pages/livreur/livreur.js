@@ -6,7 +6,7 @@ import {
     lireDetailsMission, lireMoi, listerMesMissions, listerMissionsEnAttente, signalerEchec
 } from "/utils/api/livreur.js";
 import { formaterHeure, formaterPrix } from "/utils/format.js";
-import { LIEUX_LIVRAISON } from "/utils/lieux.js";
+import { CAMPUS, pointAuHasard } from "/utils/lieux.js";
 import { lire, ecrire } from "/utils/stockage.js";
 
 // pour la démo : un trajet prend 3 s, peu importe la distance
@@ -15,7 +15,6 @@ const POINTS_TRAJET = 20;
 const ACTUALISATION = 2_000;
 // en dessous on considère que le livreur est arrivé
 const DISTANCE_ARRIVEE = 25;
-const CLE_DEPART = "polymiam.livreur-depart";
 // trajets gardés pour retrouver le tracé et les stations après un rechargement de la page
 const CLE_TRAJETS = "polymiam.livreur-trajets";
 // noms des étapes vélo donnés par le RoutingService
@@ -31,7 +30,6 @@ const elements = {
     sousTitre: document.getElementById("sous-titre-livreur"),
     badge: document.getElementById("badge-statut"),
     texteBadge: document.getElementById("texte-badge"),
-    depart: document.getElementById("choix-depart"),
     boutonStatut: document.getElementById("bouton-statut"),
     course: document.getElementById("bloc-course"),
     surTitreCourse: document.getElementById("sur-titre-course"),
@@ -145,10 +143,6 @@ function notifier(texte, erreur = false) {
     elements.notification.classList.toggle("livreur__notification--erreur", erreur);
 }
 
-function lieuDepart() {
-    return LIEUX_LIVRAISON.find(lieu => lieu.id === elements.depart.value) ?? LIEUX_LIVRAISON[0];
-}
-
 function pluriel(nombre, mot) {
     return `${nombre} ${mot}${nombre > 1 ? "s" : ""}`;
 }
@@ -176,7 +170,6 @@ function afficherStatut() {
     elements.boutonStatut.textContent = enLigne ? "Passer hors ligne" : "Passer en ligne";
     elements.boutonStatut.className = `bouton bouton--large ${enLigne ? "bouton--secondaire" : "bouton--principal"}`;
     elements.boutonStatut.disabled = Boolean(course) || occupe;
-    elements.depart.disabled = Boolean(course) || occupe;
 }
 
 function ajouterEtape(libelle, etat) {
@@ -577,25 +570,12 @@ function resteApres() {
 
 /* ---------- Évènements ---------- */
 
-elements.depart.replaceChildren(...LIEUX_LIVRAISON.map(lieu => new Option(lieu.titre, lieu.id)));
-elements.depart.value = lire(CLE_DEPART) ?? LIEUX_LIVRAISON[0].id;
-
-elements.depart.addEventListener("change", () => {
-    ecrire(CLE_DEPART, elements.depart.value);
-    if (moi && moi.status !== "OFFLINE") {
-        avecOccupation(async () => {
-            const lieu = lieuDepart();
-            moi = await envoyerPosition({ ...lieu.position, name: lieu.titre });
-        });
-    }
-});
-
 elements.boutonStatut.addEventListener("click", () => avecOccupation(async () => {
     if (moi.status === "OFFLINE") {
-        const lieu = lieuDepart();
-        await envoyerPosition({ ...lieu.position, name: lieu.titre });
+        // position de départ factice sur le campus : sans position, PS7 ne le compterait pas pour les devis
+        await envoyerPosition({ ...pointAuHasard(CAMPUS.position, 0, 250), name: CAMPUS.titre });
         moi = await changerStatut("AVAILABLE");
-        notifier(`Vous êtes en ligne à ${lieu.titre}.`);
+        notifier("Vous êtes en ligne sur le campus.");
     } else {
         fermerMission();
         moi = await changerStatut("OFFLINE");
