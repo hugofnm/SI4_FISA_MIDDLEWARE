@@ -7,7 +7,7 @@ GATEWAY="$RACINE/gateway"
 LOGS="$GATEWAY/logs"
 PIDS_FICHIER="$LOGS/.pids"
 COO_DIR=${COO_DIR:-"$(dirname "$RACINE")/coo-si4-26-27-coo-steats-group-2"}
-COO_STOCKAGE=${COO_STOCKAGE:-memory}
+COO_STOCKAGE=${COO_STOCKAGE:-postgres}
 COO_PORT=8082
 # 1 = livreur automatique dans la passerelle (option --auto)
 LIVREUR_AUTO=${LIVREUR_AUTO:-0}
@@ -92,7 +92,7 @@ Commandes :
 Variables :
   PASSERELLE_PORT    port de la passerelle (8080 par défaut)
   COO_DIR            dépôt du COO (défaut : ../coo-si4-26-27-coo-steats-group-2)
-  COO_STOCKAGE       memory (défaut) ou postgres
+  COO_STOCKAGE       postgres (défaut, les commandes survivent à un redémarrage) ou memory
   POLYVEROO_DB_PORT  port du PostgreSQL de Polyveroo (5432, ou 5433 si 5432 est pris)
 
 Exemples :
@@ -221,7 +221,7 @@ reset() {
     compose_polyveroo down -v --remove-orphans
     info "Effacement de Keycloak (le realm et les comptes de test sont recréés au démarrage)"
     compose_keycloak down -v --remove-orphans
-    # COO en mémoire : il repart de ses données de démo à chaque lancement
+    # COO_STOCKAGE=memory : rien à effacer, il repart de ses données de démo à chaque lancement
     if [ "$COO_STOCKAGE" = postgres ] && [ -f "$COO_DIR/docker-compose.yml" ]; then
         info "Effacement de la base du COO"
         compose_coo down -v --remove-orphans
