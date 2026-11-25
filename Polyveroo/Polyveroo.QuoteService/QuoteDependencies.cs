@@ -24,6 +24,7 @@ public sealed class QuoteDependencies : IQuoteDependencies
     public Route ComputeRoute(Position from, Position to) => Call(_routing, client => client.ComputeFastestRoute(from, to));
     public List<Driver> GetAvailableDrivers(Position pickup) => Call(_drivers, client => client.GetAvailableDrivers(pickup));
     public DeliveryJob CreateJob(Quote quote) => Call(_jobs, client => client.CreateJob(quote));
+    public DeliveryJob GetJob(Guid jobId) => Call(_jobs, client => client.GetJob(jobId));
 
     private static ChannelFactory<T> CreateFactory<T>(string url) where T : class
     {

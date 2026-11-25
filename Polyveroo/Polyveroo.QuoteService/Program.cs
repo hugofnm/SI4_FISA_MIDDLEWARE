@@ -38,6 +38,8 @@ static void CreateDatabase(WebApplication app)
         {
             using var db = app.Services.GetRequiredService<IDbContextFactory<QuoteDbContext>>().CreateDbContext();
             db.Database.EnsureCreated();
+            // bases créées avant l'heure promise (pas de migrations) : colonne ajoutée si besoin
+            db.Database.ExecuteSqlRaw("""ALTER TABLE quotes ADD COLUMN IF NOT EXISTS "Request_DeliverAt" timestamp with time zone""");
             return;
         }
         catch (Exception e) when (attempt < 10)

@@ -16,7 +16,7 @@ public class QuoteRecord
     public bool IsBeingAccepted { get; set; }
     public Guid? JobId { get; set; } // rempli une fois accepté, on garde le devis pour l'historique
 
-    public static QuoteRecord From(Quote quote, DateTime now, TimeSpan validity) => new()
+    public static QuoteRecord From(Quote quote, DateTime now) => new()
     {
         Id = quote.Id,
         Request = quote.Request,
@@ -24,7 +24,7 @@ public class QuoteRecord
         EstimatedTime = quote.EstimatedTime,
         Distance = quote.Distance,
         CreatedAt = now,
-        ExpiresAt = now + validity
+        ExpiresAt = quote.ExpiresAt
     };
 
     public Quote ToQuote() => new()
@@ -37,11 +37,13 @@ public class QuoteRecord
             ItemCount = Request.ItemCount,
             Weight = Request.Weight,
             Reference = Request.Reference,
-            Urgency = Request.Urgency
+            Urgency = Request.Urgency,
+            DeliverAt = Request.DeliverAt is { } deliverAt ? DateTime.SpecifyKind(deliverAt, DateTimeKind.Utc) : null
         },
         Price = Price,
         EstimatedTime = EstimatedTime,
-        Distance = Distance
+        Distance = Distance,
+        ExpiresAt = ExpiresAt
     };
 }
 
