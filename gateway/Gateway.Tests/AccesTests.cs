@@ -107,6 +107,36 @@ public class AccesTests(PasserelleFixture passerelle)
     }
 
     [Fact]
+    public async Task RestaurantCreation_OnlyForAdmins()
+    {
+        var restaurant = new { name = "Crêpes du campus", pickupLocation = "Hall B" };
+
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await passerelle.Client().PostAsJsonAsync("/api/coo/restaurants", restaurant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await passerelle.Client("alice").PostAsJsonAsync("/api/coo/restaurants", restaurant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await passerelle.Client("resto", "restaurateur", "la-tavola").PostAsJsonAsync("/api/coo/restaurants", restaurant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await passerelle.Client("alice", "admin").PostAsJsonAsync("/api/coo/restaurants", restaurant)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DishCreation_OnlyForTheRestaurantManager()
+    {
+        var chemin = "/api/coo/restaurants/la-tavola/dishes";
+        var plat = new { name = "Rigatoni", description = "Rigatoni arrabbiata", price = 12.5, category = "PLAT_CHAUD" };
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await passerelle.Client().PostAsJsonAsync(chemin, plat)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await passerelle.Client("alice").PostAsJsonAsync(chemin, plat)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await passerelle.Client("resto", "restaurateur", "sora-sushi").PostAsJsonAsync(chemin, plat)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await passerelle.Client("resto", "restaurateur", "la-tavola").PostAsJsonAsync(chemin, plat)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await passerelle.Client("alice", "admin").PostAsJsonAsync(chemin, plat)).StatusCode);
+    }
+
+    [Fact]
     public async Task Me_ReturnsTheCooAccount_AndCreatesItWhenMissing()
     {
         var alice = await passerelle.Client("alice").GetFromJsonAsync<JsonElement>("/api/me");
