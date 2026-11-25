@@ -14,6 +14,27 @@ public static class Ps7Endpoints
         ps7.MapGet("/jobs/{jobId}", (string jobId, IPs7Client ps7Client) =>
             AvecId(jobId, id => EnUtc(ps7Client.GetJob(id))));
 
+        // tracé restaurant -> client pour la page de suivi : seulement au client de la commande (ou un admin),
+        // et jamais le trajet du livreur jusqu'au restaurant
+        ps7.MapGet("/jobs/{jobId}/route", async (string jobId, HttpContext context, IPs7Client ps7Client, CooClient coo) =>
+        {
+            if (!Guid.TryParse(jobId, out var id))
+                return Erreurs.Resultat(StatusCodes.Status400BadRequest, $"L'identifiant « {jobId} » n'est pas valide.");
+            DeliveryJob? mission = null;
+            var lecture = Appeler(() => mission = ps7Client.GetJob(id));
+            if (mission is null)
+                return lecture;
+            if (!context.User.IsInRole(Acces.Admin))
+            {
+                if (!Guid.TryParse(mission.Request?.Reference, out var commande))
+                    return Erreurs.Resultat(StatusCodes.Status403Forbidden, "Cette mission n'est liée à aucune de vos commandes.");
+                var refus = await VerifierCommande(commande, context, coo);
+                if (refus is not null)
+                    return refus;
+            }
+            return Appeler(() => ps7Client.ComputeFastestRoute(mission.Request.Pickup, mission.Request.Dropoff));
+        });
+
         ps7.MapGet("/tracking/{followId}", (string followId, IPs7Client ps7Client) =>
             AvecId(followId, id => ps7Client.GetDeliveryStatus(id)));
 

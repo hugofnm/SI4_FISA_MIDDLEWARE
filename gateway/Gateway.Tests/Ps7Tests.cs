@@ -170,6 +170,24 @@ public class Ps7Tests(PasserelleFixture passerelle)
     }
 
     [Fact]
+    public async Task Route_IsGivenToTheOrderOwnerOnly()
+    {
+        var alice = passerelle.Client("alice");
+        var jobId = await MissionPour(alice, FauxCoo.CommandeAliceEnCours);
+
+        var trajet = await alice.GetFromJsonAsync<JsonElement>($"/api/ps7/jobs/{jobId}/route");
+        var chemin = trajet.GetProperty("path").EnumerateArray().ToList();
+        Assert.Equal(3, chemin.Count);
+        // du restaurant au client, pas depuis le livreur
+        Assert.Equal(48.8428, chemin[0].GetProperty("latitude").GetDouble());
+        Assert.Equal(48.8483, chemin[^1].GetProperty("latitude").GetDouble());
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await passerelle.Client("bob").GetAsync($"/api/ps7/jobs/{jobId}/route")).StatusCode);
+        // mission sans commande PolyMiam
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.GetAsync($"/api/ps7/jobs/{FauxPs7.JobConnu}/route")).StatusCode);
+    }
+
+    [Fact]
     public async Task OrderCancellation_IsForwardedToTheCoo()
     {
         var reponse = await passerelle.Client("alice").PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);

@@ -13,6 +13,8 @@ public class GatewayOptions
     public string JobServiceUrl { get; set; } = "";
     public string DriverServiceUrl { get; set; } = "";
     public string TrackingServiceUrl { get; set; } = "";
+    // tracé restaurant -> client affiché au client sur la page de suivi
+    public string RoutingServiceUrl { get; set; } = "http://localhost:5081/RoutingService.svc";
 
     // ActiveMQ de PS7, pour renvoyer les statuts de livraison au COO (vide = désactivé)
     public string BrokerUrl { get; set; } = "";

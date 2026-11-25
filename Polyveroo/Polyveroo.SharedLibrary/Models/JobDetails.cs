@@ -8,6 +8,9 @@ public class JobDetails
     // trajet le plus rapide pickup -> dropoff, à pied ou avec un vélo JCDecaux
     public Route Route { get; set; } = new();
 
+    // trajet du livreur depuis sa position jusqu'au restaurant, à pied par les rues
+    public Route Approach { get; set; } = new();
+
     // tournée complète depuis la position du livreur : ses missions en cours + celle-ci + celles regroupées
     public Route Tour { get; set; } = new();
 

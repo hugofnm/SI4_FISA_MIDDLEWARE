@@ -9,6 +9,10 @@ function coordonnees(position) {
     return [Number(position.latitude), Number(position.longitude)];
 }
 
+function couleurSecondaire() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--couleur-sombre").trim() || "#333";
+}
+
 function couleurTrajet() {
     return getComputedStyle(document.documentElement).getPropertyValue("--couleur-vert").trim() || "green";
 }
@@ -56,7 +60,8 @@ export class Plan {
     }
 
     // suitLaRoute : trait plein (tracé ORS), sinon pointillés (ligne droite entre les étapes)
-    tracer(cle, positions, suitLaRoute = false) {
+    // secondaire : en gris foncé, pour le trajet du livreur jusqu'au restaurant
+    tracer(cle, positions, suitLaRoute = false, secondaire = false) {
         if (!this.carte) return;
         this.trajets.get(cle)?.remove();
         const points = positions.filter(positionValide).map(coordonnees);
@@ -65,7 +70,8 @@ export class Plan {
             return;
         }
         this.trajets.set(cle, window.L.polyline(points, {
-            color: couleurTrajet(), weight: 4, opacity: suitLaRoute ? 0.85 : 0.7, dashArray: suitLaRoute ? null : "6 8"
+            color: secondaire ? couleurSecondaire() : couleurTrajet(), weight: 4,
+            opacity: suitLaRoute ? 0.85 : 0.7, dashArray: suitLaRoute ? null : "6 8"
         }).addTo(this.carte));
     }
 

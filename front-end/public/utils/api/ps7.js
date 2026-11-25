@@ -15,6 +15,11 @@ export function annulerMission(jobId) {
     return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}/cancellation`, { methode: "POST" });
 }
 
+// tracé restaurant -> client (seulement pour le client de la commande)
+export function lireTrajetLivraison(jobId) {
+    return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}/route`);
+}
+
 export function lireMission(jobId) {
     return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}`);
 }

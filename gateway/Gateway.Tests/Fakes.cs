@@ -148,6 +148,13 @@ public sealed class FauxPs7 : IPs7Client
         return Mission(jobId);
     }
 
+    public Polyveroo.SharedLibrary.Models.Route ComputeFastestRoute(Position from, Position to) => new()
+    {
+        Distance = 1200,
+        Duration = TimeSpan.FromMinutes(6),
+        Path = [from, new Position((from.Latitude + to.Latitude) / 2, from.Longitude, null), to],
+    };
+
     public void CancelJob(Guid jobId)
     {
         var mission = Missions[jobId];

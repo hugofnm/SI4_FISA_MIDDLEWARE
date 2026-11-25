@@ -83,12 +83,14 @@ function stationsVelo(route) {
     };
 }
 
-function trajetDepuis(job, route) {
+// route : restaurant -> client ; approche : position du livreur -> restaurant, à pied par les rues
+function trajetDepuis(job, route, approche) {
     const chemin = route?.path ?? [];
     const velo = stationsVelo(route);
+    const versRestaurant = approche?.path?.length >= 2 ? approche.path : null;
     return chemin.length >= 2
-        ? { points: chemin, suitLaRoute: true, velo }
-        : { points: [job.request.pickup, ...(route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false, velo };
+        ? { points: chemin, suitLaRoute: true, velo, approche: versRestaurant }
+        : { points: [job.request.pickup, ...(route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false, velo, approche: versRestaurant };
 }
 let occupe = false;
 
@@ -254,6 +256,11 @@ function afficherCarte() {
     if (trajet) {
         plan.tracer("trajet", trajet.points, trajet.suitLaRoute);
         cles.add("trajet");
+        // le chemin jusqu'au restaurant, tant que le repas n'est pas récupéré
+        if (trajet.approche && (!course || course.status === "ACCEPTED")) {
+            plan.tracer("approche", trajet.approche, true, true);
+            cles.add("approche");
+        }
         if (trajet.velo) {
             plan.placer("velo-prise", trajet.velo.prise.position, `Vélo'v · prise · ${trajet.velo.prise.nom}`, "station");
             plan.placer("velo-depot", trajet.velo.depot.position, `Vélo'v · dépôt · ${trajet.velo.depot.nom}`, "station");
@@ -337,7 +344,7 @@ async function ouvrirMission(job) {
         const details = await lireDetailsMission(job.id);
         if (missionOuverte?.job.id !== job.id) return;
         missionOuverte.details = details;
-        const trajet = trajetDepuis(job, details.route);
+        const trajet = trajetDepuis(job, details.route, details.approach);
         trajets.set(job.id, trajet);
         garderTrajets();
         elements.infosDetails.replaceChildren();
@@ -346,6 +353,9 @@ async function ouvrirMission(job) {
         if (trajet.velo) {
             ajouterInfo("Prendre le vélo", `Station ${trajet.velo.prise.nom}`);
             ajouterInfo("Déposer le vélo", `Station ${trajet.velo.depot.nom}`);
+        }
+        if (details.approach?.path?.length >= 2) {
+            ajouterInfo("Jusqu'au restaurant", `${Math.round(details.approach.distance)} m · ${minutes(details.approach.duration) ?? "?"} min à pied`);
         }
         ajouterInfo("Trajet", `${Math.round(details.route?.distance ?? job.distance)} m · ${minutes(details.route?.duration) ?? "?"} min`);
         ajouterInfo("Tournée complète", `${minutes(details.tour?.duration) ?? "?"} min`);
@@ -428,7 +438,9 @@ async function faireEtape() {
     const etape = etapeCourse();
     await avecOccupation(async () => {
         if (etape === 0) {
-            await rouler([moi.position, pickup], pickup.name);
+            // par les rues si on a le trajet d'approche, sinon tout droit
+            const approche = trajets.get(course.id)?.approche;
+            await rouler(approche ? [moi.position, ...approche.slice(1)] : [moi.position, pickup], pickup.name);
             notifier(`Arrivé à ${nomLieu(pickup, "au restaurant")}.`);
         } else if (etape === 1) {
             course = await confirmerRecuperation(course.followId);

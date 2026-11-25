@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Contracts;
 using Polyveroo.SharedLibrary.Models;
 using Polyveroo.SharedLibrary.Models.Enums;
+using Route = Polyveroo.SharedLibrary.Models.Route;
 
 namespace Gateway;
 
@@ -15,6 +16,7 @@ public interface IPs7Client
     Quote RequestQuote(DeliveryRequest request);
     DeliveryJob AcceptQuote(Guid quoteId);
     void CancelJob(Guid jobId);
+    Route ComputeFastestRoute(Position from, Position to);
 
     // côté livreur
     List<Driver> GetDrivers();
@@ -38,6 +40,7 @@ public sealed class Ps7Client : IPs7Client
     private readonly ChannelFactory<IJobService> _jobs;
     private readonly ChannelFactory<IDriverService> _drivers;
     private readonly ChannelFactory<ITrackingService> _tracking;
+    private readonly ChannelFactory<IRoutingService> _routing;
 
     public Ps7Client(IOptions<GatewayOptions> options)
     {
@@ -46,6 +49,7 @@ public sealed class Ps7Client : IPs7Client
         _jobs = CreateFactory<IJobService>(settings.JobServiceUrl);
         _drivers = CreateFactory<IDriverService>(settings.DriverServiceUrl);
         _tracking = CreateFactory<ITrackingService>(settings.TrackingServiceUrl);
+        _routing = CreateFactory<IRoutingService>(settings.RoutingServiceUrl);
     }
 
     public DeliveryJob GetJob(Guid jobId) => Call(_jobs, client => client.GetJob(jobId));
@@ -54,6 +58,7 @@ public sealed class Ps7Client : IPs7Client
     public Quote RequestQuote(DeliveryRequest request) => Call(_quotes, client => client.RequestQuote(request));
     public DeliveryJob AcceptQuote(Guid quoteId) => Call(_quotes, client => client.AcceptQuote(quoteId));
     public void CancelJob(Guid jobId) => Call(_jobs, client => client.CancelJob(jobId));
+    public Route ComputeFastestRoute(Position from, Position to) => Call(_routing, client => client.ComputeFastestRoute(from, to));
 
     public List<Driver> GetDrivers() => Call(_drivers, client => client.GetDrivers());
     public Driver CreateDriver(Driver driver) => Call(_drivers, client => client.CreateDriver(driver));

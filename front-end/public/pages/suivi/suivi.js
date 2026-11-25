@@ -1,7 +1,7 @@
 import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
 import { annulerCommande, lireCommande, lireRestaurant, suivreLivraison } from "/utils/api/coo.js";
-import { annulerMission, lireLivreur, lireMission, lireSuiviLivraison } from "/utils/api/ps7.js";
+import { annulerMission, lireLivreur, lireMission, lireSuiviLivraison, lireTrajetLivraison } from "/utils/api/ps7.js";
 import { formaterHeure } from "/utils/format.js";
 import { lieuParTitre, positionLivraison, positionRetrait } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
@@ -58,6 +58,9 @@ let statutPrecedent = null;
 let actualisationEnCours = false;
 let carteCadree = false;
 let erreurActualisation = false;
+// tracé restaurant -> client, demandé une seule fois
+let traceLivraison = [];
+let traceDemande = false;
 
 // même délai que le COO (DeliveryService.CANCELLATION_WINDOW), c'est lui qui tranche
 const DELAI_ANNULATION = 5_000;
@@ -107,6 +110,16 @@ async function lireSuivi() {
     };
 
     if (locale?.jobId) {
+        if (!traceDemande) {
+            traceDemande = true;
+            lireTrajetLivraison(locale.jobId)
+                .then(trajet => {
+                    traceLivraison = (trajet.path ?? []).filter(estPositionValide).map(coordonnees);
+                    // on recadre la carte sur le tracé à la prochaine actualisation
+                    carteCadree = false;
+                })
+                .catch(() => { traceDemande = false; });
+        }
         const job = await lireMission(locale.jobId);
         mission.ps7 = true;
         mission.statut = job.status;
@@ -168,6 +181,11 @@ function afficherCarte(mission) {
 
     calques.clearLayers();
     const points = [];
+    if (traceLivraison.length >= 2) {
+        const vert = getComputedStyle(document.documentElement).getPropertyValue("--couleur-vert").trim() || "green";
+        window.L.polyline(traceLivraison, { color: vert, weight: 4, opacity: 0.85 }).addTo(calques);
+        points.push(...traceLivraison);
+    }
     if (estPositionValide(mission.pickup)) {
         creerRepere(mission.pickup, mission.restaurantNom, "").addTo(calques);
         points.push(coordonnees(mission.pickup));
@@ -176,7 +194,8 @@ function afficherCarte(mission) {
         creerRepere(mission.dropoff, mission.lieu, "suivi__repere--destination").addTo(calques);
         points.push(coordonnees(mission.dropoff));
     }
-    if (estPositionValide(mission.livreur?.position)) {
+    // le livreur n'apparaît qu'une fois le repas récupéré : le client n'a pas à suivre son trajet jusqu'au restaurant
+    if (mission.statut === "PICKED_UP" && estPositionValide(mission.livreur?.position)) {
         creerRepere(mission.livreur.position, `Livreur ${mission.livreur.nom}`, "suivi__repere--livreur").addTo(calques);
         points.push(coordonnees(mission.livreur.position));
     }
@@ -262,7 +281,7 @@ function afficherMission(mission) {
     elements.attente.hidden = !enAttente;
     elements.attenteCarte.hidden = !enAttente;
     elements.annuler.hidden = !encoreAnnulable(mission);
-    elements.etiquetteCarte.textContent = mission.livreur ? "● Position du livreur" : "Carte de la livraison";
+    elements.etiquetteCarte.textContent = mission.livreur && mission.statut === "PICKED_UP" ? "● Position du livreur" : "Carte de la livraison";
     afficherEtapes(mission);
     elements.chargement.hidden = true;
     elements.erreur.hidden = true;

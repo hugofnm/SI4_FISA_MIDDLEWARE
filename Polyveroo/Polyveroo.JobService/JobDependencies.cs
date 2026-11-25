@@ -11,6 +11,7 @@ public interface IJobDependencies
     Driver GetDriver(Guid driverId);
     void SetDriverStatus(Guid driverId, DriverStatus status);
     Route ComputeFastestRoute(Position from, Position to);
+    Route ComputeWalkingRoute(Position from, Position to);
     Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs);
 }
 
@@ -33,6 +34,7 @@ public sealed class JobDependencies : IJobDependencies
         Call(_drivers, c => { c.SetStatus(driverId, status); return true; });
 
     public Route ComputeFastestRoute(Position from, Position to) => Call(_routing, c => c.ComputeFastestRoute(from, to));
+    public Route ComputeWalkingRoute(Position from, Position to) => Call(_routing, c => c.ComputeWalkingRoute(from, to));
 
     public Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs) =>
         Call(_routing, c => c.ComputeGroupedRoute(start, jobs));

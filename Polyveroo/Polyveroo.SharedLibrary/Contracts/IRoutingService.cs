@@ -14,4 +14,8 @@ public interface IRoutingService
 
     [OperationContract]
     Route EstimateRoute(Position from, Position to);
+
+    // à pied par les rues (ORS), sans vélo JCDecaux : le livreur qui rejoint le restaurant vient avec ses moyens
+    [OperationContract]
+    Route ComputeWalkingRoute(Position from, Position to);
 }

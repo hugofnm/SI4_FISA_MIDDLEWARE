@@ -182,6 +182,9 @@ Les valeurs sont dans `Polyveroo.QuoteService/appsettings.json`. Un devis reste 
 **Pourquoi OpenRouteService.** ORS fournit les itinéraires à pied (`foot-walking`) et à vélo (`cycling-regular`) sur le vrai réseau de rues,
 avec distance et durée, et une API d'optimisation de tournées (VROOM). Réécrire un calcul d'itinéraire n'apporterait rien au projet.
 Le backend garde les décisions métier : choix à pied ou à vélo, ordre des livraisons, regroupement, respect des heures promises.
+`JobDetails.Approach` est le trajet du livreur jusqu'au restaurant (`ComputeWalkingRoute` : à pied par les rues, sans Vélo'v,
+le livreur vient avec ses moyens). Le client, lui, ne voit que le trajet restaurant -> chez lui (`GET /api/ps7/jobs/{jobId}/route`
+dans la passerelle, réservé au client de la commande) et la position du livreur seulement après la récupération du repas.
 `Route.Path` contient le tracé ORS (GeoJSON pour un trajet, polyline VROOM décodée pour une tournée) que l'espace livreur dessine
 sur la carte ; il est vide quand on retombe sur le vol d'oiseau (ORS indisponible ou sans clé). Les clients SOAP qui reçoivent un
 `Route` acceptent 4 Mo de réponse, les 64 Ko par défaut ne suffisent pas pour un trajet de 10 km.

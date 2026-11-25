@@ -103,6 +103,8 @@ public class JobService : IJobService
         var details = new JobDetails { Job = job };
         details.Route = CallService("RoutingService",
             () => _dependencies.ComputeFastestRoute(job.Request.Pickup, job.Request.Dropoff));
+        details.Approach = CallService("RoutingService",
+            () => _dependencies.ComputeWalkingRoute(driver.Position, job.Request.Pickup));
 
         // tournée de base : ce que le livreur a déjà en cours + cette mission
         var tourJobs = new List<DeliveryJob>(current);

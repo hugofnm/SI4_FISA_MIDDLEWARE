@@ -37,6 +37,12 @@ public class RoutingService : IRoutingService
         return ComputeBikeRoute(from, to, route.Duration) ?? route;
     }
 
+    public Route ComputeWalkingRoute(Position from, Position to)
+    {
+        CheckFromTo(from, to);
+        return NewWalkRoute(from, to, CallOrs(() => Walk(from, to)));
+    }
+
     // la version simple pour les autres services : à pied, à vol d'oiseau, jamais d'appel ORS
     public Route EstimateRoute(Position from, Position to)
     {
