@@ -1,16 +1,17 @@
 import { ErreurApi } from "/utils/api/client.js";
 import { lireCompte } from "/utils/api/compte.js";
 import {
-    ajouterPlat, choisirHeure, choisirLieu, creerCommande, lireCarte, lireCommande, lireHeuresLivraison, lireRestaurant,
-    payerCommande, validerCommande
+    choisirHeure, choisirLieu, demanderDevisLivraison, lireHeuresLivraison, payerCommande, suivreLivraison, validerCommande
 } from "/utils/api/coo.js";
-import { accepterDevisLivraison, demanderDevisLivraison } from "/utils/api/ps7.js";
-import { formaterDate, formaterHeure, formaterPrix } from "/utils/format.js";
-import { LIEUX_LIVRAISON, lieuParId, positionLivraison, positionRetrait } from "/utils/lieux.js";
-import { formaterPoids, poidsPanier } from "/utils/poids.js";
+import { signature, synchroniserBrouillon } from "/utils/brouillon.js";
+import { formaterDate, formaterHeure, formaterPoids, formaterPrix } from "/utils/format.js";
+import { LIEUX_LIVRAISON, lieuParId } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
-import { choisirLieuPrefere, CLES, ecrire, enregistrerMission, lire, lirePanier, nombreArticles, supprimer, viderPanier } from "/utils/stockage.js";
+import { choisirLieuPrefere, CLES, ecrire, lire, lirePanier, supprimer, viderPanier } from "/utils/stockage.js";
 import { creerCarteLieux, creerChoixPlusTard } from "/pages/devis/livraison.js";
+
+// un devis qui expire dans moins de 30 s est redemandé avant de payer (même marge que le COO)
+const MARGE_DEVIS = 30_000;
 
 
 const chargement = document.getElementById("devis-chargement");
@@ -25,8 +26,6 @@ const boutonApprouver = document.getElementById("bouton-approuver");
 const montrerLieu = creerCarteLieux(document.getElementById("carte-lieu"), document.getElementById("carte-lieu-secours"));
 
 let panier = null;
-let restaurant = null;
-let carte = [];
 let commande = null;
 let devisLivraison = null;
 let commandeValidee = false;
@@ -59,55 +58,10 @@ function afficherErreurValidation(texte) {
     erreurValidation.hidden = !texte;
 }
 
-/* ---------- Commande COO en brouillon ---------- */
-
-function signature(contenu) {
-    return JSON.stringify([contenu.restaurantId, contenu.lignes.map(ligne => [ligne.dishId, ligne.quantity])]);
-}
-
-// on reprend le brouillon si le panier n'a pas bougé
-async function preparerBrouillon() {
-    const brouillon = lire(CLES.brouillon);
-    if (brouillon?.signature === signature(panier)) {
-        try {
-            const existante = await lireCommande(brouillon.orderId);
-            if (existante.status === "DRAFT") {
-                return existante;
-            }
-        } catch (cause) {
-            if (!(cause instanceof ErreurApi) || ![403, 404].includes(cause.statut)) {
-                throw cause;
-            }
-        }
-    }
-
-    let nouvelle = await creerCommande(panier.restaurantId);
-    // un appel = un exemplaire
-    for (const ligne of panier.lignes) {
-        for (let exemplaire = 0; exemplaire < ligne.quantity; exemplaire++) {
-            nouvelle = (await ajouterPlat(nouvelle.id, ligne.dishId)).order;
-        }
-    }
-    ecrire(CLES.brouillon, { orderId: nouvelle.id, signature: signature(panier) });
-    return nouvelle;
-}
-
 /* ---------- Lieu, heures et devis de livraison ---------- */
 
 function lieuChoisi() {
     return lieuParId(choixLieu.value);
-}
-
-function demandeLivraison() {
-    return {
-        pickup: positionRetrait(restaurant),
-        dropoff: positionLivraison(lieuChoisi()),
-        itemCount: nombreArticles(panier),
-        weight: poidsPanier(panier.lignes, carte),
-        urgency: "NORMAL",
-        // PS7 garde la commande avec la mission : la passerelle renvoie les statuts du livreur au COO
-        reference: commande.id
-    };
 }
 
 function libelleJour(valeur) {
@@ -142,21 +96,15 @@ function heureChoisie() {
     return listeHeures.querySelector("input:checked")?.value ?? null;
 }
 
-function minutes(duree) {
-    const [heures, minutesSeules] = String(duree ?? "").split(":").map(Number);
-    return Number.isFinite(heures) && Number.isFinite(minutesSeules) ? heures * 60 + minutesSeules : null;
-}
-
-function afficherPrix() {
+function afficherPrix(enCours = false) {
     const repas = commande?.basePrice ?? 0;
     document.getElementById("prix-repas").textContent = formaterPrix(repas);
-    document.getElementById("prix-livraison").textContent = devisLivraison ? formaterPrix(devisLivraison.price) : "Indisponible";
+    document.getElementById("prix-livraison").textContent = devisLivraison ? formaterPrix(devisLivraison.price)
+        : enCours ? "Calcul…" : "Indisponible";
     document.getElementById("prix-total").textContent = devisLivraison ? formaterPrix(repas + Number(devisLivraison.price)) : "—";
-
-    const delai = minutes(devisLivraison?.estimatedTime);
-    document.getElementById("ligne-delai").hidden = delai === null;
-    document.getElementById("delai-livraison").textContent = delai === null ? "" : `${delai} min`;
-
+    document.getElementById("poids-livraison").textContent = devisLivraison ? formaterPoids(devisLivraison.weight) : "—";
+    document.getElementById("ligne-delai").hidden = !devisLivraison;
+    document.getElementById("delai-livraison").textContent = devisLivraison ? `${devisLivraison.estimatedMinutes} min` : "";
     boutonApprouver.disabled = !devisLivraison || !heureChoisie();
 }
 
@@ -167,62 +115,80 @@ async function changerLieu() {
     document.getElementById("adresse-lieu").textContent = lieu.adresse;
     montrerLieu(lieu);
     afficherErreurValidation("");
-    boutonApprouver.disabled = true;
+    devisLivraison = null;
     listeHeures.replaceChildren();
     messageHeures.textContent = "Recherche des heures de livraison…";
-    document.getElementById("prix-livraison").textContent = "Calcul…";
+    afficherPrix(true);
 
+    let heures;
     try {
         commande = await choisirLieu(commande.id, lieu.titre, lieu.adresse);
+        heures = await lireHeuresLivraison(commande.id);
     } catch (cause) {
         if (numero === version) {
             messageHeures.textContent = message(cause);
+            afficherPrix();
         }
         return;
     }
+    if (numero !== version) return;
+    afficherHeures(heures);
+    await changerHeure();
+}
 
-    const [heures, devis] = await Promise.allSettled([lireHeuresLivraison(commande.id), demanderDevisLivraison(demandeLivraison())]);
-    if (numero !== version) {
-        return;
-    }
-    if (heures.status === "fulfilled") {
-        afficherHeures(heures.value);
-    } else {
-        messageHeures.textContent = message(heures.reason);
-    }
-    devisLivraison = devis.status === "fulfilled" ? devis.value : null;
-    if (devis.status === "rejected") {
-        afficherErreurValidation(`Frais de livraison indisponibles : ${message(devis.reason)}`);
+// le COO demande à PS7 le devis pour ce lieu et cette heure, et le garde pour l'accepter au paiement ;
+// PS7 refuse une heure qu'il ne peut pas tenir
+async function changerHeure() {
+    const numero = ++version;
+    const heure = heureChoisie();
+    devisLivraison = null;
+    afficherErreurValidation("");
+    afficherPrix(Boolean(heure));
+    if (!heure) return;
+    try {
+        if (!commandeValidee) {
+            commande = await choisirHeure(commande.id, heure);
+        }
+        const devis = await demanderDevisLivraison(commande.id);
+        if (numero !== version) return;
+        devisLivraison = devis;
+    } catch (cause) {
+        if (numero !== version) return;
+        afficherErreurValidation(`Livraison impossible à ${formaterHeure(heure)} : ${message(cause)}`);
     }
     afficherPrix();
 }
 
 /* ---------- Approbation ---------- */
 
-// le devis a pu expirer
-async function creerMission() {
-    try {
-        return await accepterDevisLivraison(devisLivraison.id);
-    } catch {
-        devisLivraison = await demanderDevisLivraison(demandeLivraison());
-        return accepterDevisLivraison(devisLivraison.id);
+// ce qu'a fait le COO après le paiement : mission créée, ou création encore en attente de PS7
+function texteLivraison(livraison) {
+    switch (livraison?.status) {
+        case "REQUESTED":
+            return "Le service de livraison n’a pas encore confirmé la course : PolyMiam réessaie automatiquement "
+                + "et vous rembourse s’il ne peut pas livrer à l’heure.";
+        case "REJECTED":
+            return "Le service de livraison a refusé la course : une autre heure vous sera proposée, sinon la commande est remboursée.";
+        case undefined:
+            return "État de la livraison indisponible pour le moment : retrouvez-le dans le suivi.";
+        default:
+            return "";
     }
 }
 
-function afficherConfirmation(commandePayee, heure, lieu, mission, erreurMission) {
-    const livraison = Number(devisLivraison?.price ?? 0);
+function afficherConfirmation(commandePayee, heure, lieu, livraison) {
+    const prixLivraison = Number(devisLivraison?.price ?? 0);
     const promotion = commandePayee.discountAmount > 0
         ? ` (promotion « ${commandePayee.appliedPromotion} » : −${formaterPrix(commandePayee.discountAmount)})`
         : "";
     document.getElementById("texte-confirme").textContent =
-        `Repas ${formaterPrix(commandePayee.finalPrice)}${promotion} · livraison ${formaterPrix(livraison)} · total ${formaterPrix(commandePayee.finalPrice + livraison)}.`;
+        `Repas ${formaterPrix(commandePayee.finalPrice)}${promotion} · livraison ${formaterPrix(prixLivraison)} · total ${formaterPrix(commandePayee.finalPrice + prixLivraison)}.`;
     document.getElementById("texte-livraison-confirmee").textContent =
         `Livraison prévue à ${formaterHeure(heure)} (${libelleJour(heure).toLowerCase()}), ${lieu.titre}.`;
 
     const avertissement = document.getElementById("avertissement-livraison");
-    avertissement.hidden = Boolean(mission);
-    avertissement.textContent = mission ? "" :
-        `Votre commande est payée mais le service de livraison n’a pas pu créer la course : ${message(erreurMission)} Le suivi affichera l’état donné par le restaurant.`;
+    avertissement.textContent = texteLivraison(livraison);
+    avertissement.hidden = !avertissement.textContent;
 
     document.getElementById("lien-suivi").href = `${PAGES.suivi}?id=${encodeURIComponent(commandePayee.id)}`;
     formulaire.hidden = true;
@@ -243,6 +209,13 @@ formulaire.addEventListener("submit", async evenement => {
         afficherErreurValidation("Le panier a changé. Retournez au panier avant de valider le devis.");
         return;
     }
+    if (Date.parse(devisLivraison.expiresAt) - Date.now() < MARGE_DEVIS) {
+        await changerHeure();
+        if (devisLivraison) {
+            afficherErreurValidation("Le devis de livraison a expiré : voici le prix à jour, approuvez-le à nouveau.");
+        }
+        return;
+    }
 
     boutonApprouver.disabled = true;
     choixLieu.disabled = true;
@@ -250,28 +223,18 @@ formulaire.addEventListener("submit", async evenement => {
     try {
         if (!commandeValidee) {
             boutonApprouver.textContent = "Validation…";
-            await choisirHeure(commande.id, heure);
             commande = await validerCommande(commande.id);
             commandeValidee = true;
         }
         etape = "paiement";
         boutonApprouver.textContent = "Paiement…";
+        // le COO paie, puis accepte lui-même le devis chez PS7 (création de la mission)
         const paiement = await payerCommande(commande.id);
         supprimer(CLES.brouillon);
-
-        let mission = null;
-        let erreurMission = null;
-        try {
-            mission = await creerMission();
-        } catch (cause) {
-            erreurMission = cause;
-        }
-
-        const creeLe = new Date().toISOString();
-        ecrire(CLES.commandeEnCours, { id: paiement.order.id, restaurantNom: paiement.order.restaurantName, creeLe });
-        enregistrerMission(paiement.order.id, { jobId: mission?.id ?? null, creeLe, lieu: lieu.id });
+        const livraison = await suivreLivraison(paiement.order.id).catch(() => undefined);
+        ecrire(CLES.commandeEnCours, { id: paiement.order.id, restaurantNom: paiement.order.restaurantName, creeLe: new Date().toISOString() });
         viderPanier();
-        afficherConfirmation(paiement.order, heure, lieu, mission, erreurMission);
+        afficherConfirmation(paiement.order, heure, lieu, livraison);
     } catch (cause) {
         if (cause instanceof ErreurApi && cause.statut === 402) {
             afficherErreurValidation("Le paiement a été refusé. Votre commande reste à payer : vous pouvez réessayer.");
@@ -283,12 +246,14 @@ formulaire.addEventListener("submit", async evenement => {
         }
     } finally {
         choixLieu.disabled = commandeValidee;
+        // la commande validée garde son heure
+        listeHeures.querySelectorAll("input, select").forEach(saisie => { saisie.disabled = commandeValidee; });
         boutonApprouver.textContent = "Approuver le devis";
         boutonApprouver.disabled = !devisLivraison || !heureChoisie();
     }
 });
 
-listeHeures.addEventListener("change", afficherPrix);
+listeHeures.addEventListener("change", changerHeure);
 choixLieu.addEventListener("change", changerLieu);
 
 function afficherArticles() {
@@ -309,10 +274,7 @@ async function preparerDevis() {
 
     try {
         await lireCompte();
-        restaurant = await lireRestaurant(panier.restaurantId);
-        // sans la carte on prend un poids moyen par plat
-        carte = await lireCarte(panier.restaurantId).catch(() => []);
-        commande = await preparerBrouillon();
+        commande = await synchroniserBrouillon(panier);
     } catch (cause) {
         if (!(cause instanceof ErreurApi && cause.statut === 401)) {
             afficherErreur(message(cause));
@@ -326,9 +288,8 @@ async function preparerDevis() {
         option.selected = lieu.id === prefere;
         return option;
     }));
-    document.getElementById("nom-restaurant").textContent = commande.restaurantName ?? restaurant.name;
+    document.getElementById("nom-restaurant").textContent = commande.restaurantName ?? panier.restaurantNom;
     afficherArticles();
-    document.getElementById("poids-livraison").textContent = formaterPoids(poidsPanier(panier.lignes, carte));
     afficherPrix();
     chargement.hidden = true;
     formulaire.hidden = false;

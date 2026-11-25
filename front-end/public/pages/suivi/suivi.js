@@ -1,11 +1,11 @@
 import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { annulerCommande, lireCommande, lireRestaurant, suivreLivraison } from "/utils/api/coo.js";
-import { annulerMission, lireLivreur, lireMission, lireSuiviLivraison, lireTrajetLivraison } from "/utils/api/ps7.js";
+import { annulerCommande, lireCommande, suivreLivraison } from "/utils/api/coo.js";
+import { lireTrajetLivraison } from "/utils/api/ps7.js";
 import { formaterHeure } from "/utils/format.js";
-import { lieuParTitre, positionLivraison, positionRetrait } from "/utils/lieux.js";
+import { lieuParTitre, positionLivraison } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
-import { CLES, lire, lireMissionLocale } from "/utils/stockage.js";
+import { CLES, lire } from "/utils/stockage.js";
 
 const orderId = new URLSearchParams(location.search).get("id") ?? lire(CLES.commandeEnCours)?.id ?? null;
 
@@ -34,9 +34,9 @@ const elements = {
     recapitulatif: document.getElementById("recapitulatif-annulation")
 };
 
-// statuts COO -> statuts PS7
-const DEPUIS_COO = {
-    REQUESTED: "PENDING",
+// statuts de livraison du COO -> étapes affichées (CREATION : PS7 n'a pas encore confirmé la mission)
+const ETAPES = {
+    REQUESTED: "CREATION",
     ACCEPTED: "PENDING",
     ASSIGNED: "ACCEPTED",
     AT_PICKUP: "ACCEPTED",
@@ -44,15 +44,14 @@ const DEPUIS_COO = {
     IN_TRANSIT: "PICKED_UP",
     ARRIVED: "PICKED_UP",
     DELIVERED: "DELIVERED",
-    CLOSED: "DELIVERED",
+    FAILED: "FAILED",
+    CLOSED: "FAILED",
     REJECTED: "CANCELLED",
-    FAILED: "CANCELLED",
     CANCELLED: "CANCELLED"
 };
 
 let carte = null;
 let calques = null;
-let restaurant = null;
 let missionCourante = null;
 let statutPrecedent = null;
 let actualisationEnCours = false;
@@ -67,7 +66,7 @@ const DELAI_ANNULATION = 5_000;
 
 function encoreAnnulable(mission) {
     const payeeLe = new Date(mission.creeLe).getTime();
-    return ["PENDING", "ACCEPTED"].includes(mission.statut)
+    return ["CREATION", "PENDING", "ACCEPTED"].includes(mission.statut) && !mission.annulationDemandee
         && Number.isFinite(payeeLe) && Date.now() - payeeLe < DELAI_ANNULATION;
 }
 
@@ -75,12 +74,14 @@ document.getElementById("lien-retour").href = PAGES.commandes;
 
 /* ---------- Lecture des données ---------- */
 
-function statutDepuisCoo(commande, livraison) {
+function statutAffiche(commande, livraison) {
+    if (livraison?.failureCause) return "FAILED";
     if (commande.status === "CANCELLED") return "CANCELLED";
     if (commande.status === "DONE") return "DELIVERED";
-    return DEPUIS_COO[livraison?.status] ?? "PENDING";
+    return ETAPES[livraison?.status] ?? "CREATION";
 }
 
+// tout vient du COO, qui relit PS7 : mission, livreur, positions et statut (sur n'importe quel navigateur)
 async function lireSuivi() {
     const [commande, livraison] = await Promise.all([
         lireCommande(orderId),
@@ -92,50 +93,35 @@ async function lireSuivi() {
     if (!["REGISTERED", "DONE", "CANCELLED"].includes(commande.status)) {
         throw new ErreurApi("Cette commande n’est pas encore payée : terminez le devis pour suivre sa livraison.", 409);
     }
-    restaurant ??= await lireRestaurant(commande.restaurantId).catch(() => null);
 
-    const locale = lireMissionLocale(orderId);
     const lieu = lieuParTitre(commande.deliveryLocation?.title);
-    const mission = {
+    // heure de paiement gardée par ce navigateur, seulement pour proposer l'annulation dans les 5 s
+    const payeeIci = lire(CLES.commandeEnCours);
+    const jobId = livraison?.deliveryReference ?? null;
+    if (jobId && !traceDemande) {
+        traceDemande = true;
+        lireTrajetLivraison(jobId)
+            .then(trajet => {
+                traceLivraison = (trajet.path ?? []).filter(estPositionValide).map(coordonnees);
+                // on recadre la carte sur le tracé à la prochaine actualisation
+                carteCadree = false;
+            })
+            .catch(() => { traceDemande = false; });
+    }
+    return {
         numero: orderId.slice(0, 8).toUpperCase(),
         restaurantNom: commande.restaurantName,
         lieu: commande.deliveryLocation?.title ?? "votre lieu de livraison",
-        statut: statutDepuisCoo(commande, livraison),
-        creeLe: locale?.creeLe ?? null,
+        statut: statutAffiche(commande, livraison),
+        annulationDemandee: livraison?.cancellationRequested ?? false,
+        creeLe: payeeIci?.id === orderId ? payeeIci.creeLe : null,
         heurePrevue: livraison?.estimatedArrivalTime ?? livraison?.requestedDeliveryTime ?? commande.requestedDeliveryTime,
-        pickup: positionRetrait(restaurant ?? { name: commande.restaurantName }),
-        dropoff: lieu ? positionLivraison(lieu) : null,
-        livreur: null,
-        ps7: false
+        // heure choisie à la commande : PS7 peut la repousser quand le livreur accepte avec une tournée chargée
+        heureDemandee: livraison?.requestedDeliveryTime ?? commande.requestedDeliveryTime,
+        pickup: livraison?.pickup ?? null,
+        dropoff: livraison?.dropoff ?? (lieu ? positionLivraison(lieu) : null),
+        livreur: livraison?.driverName ? { nom: livraison.driverName, position: livraison.driverPosition } : null
     };
-
-    if (locale?.jobId) {
-        if (!traceDemande) {
-            traceDemande = true;
-            lireTrajetLivraison(locale.jobId)
-                .then(trajet => {
-                    traceLivraison = (trajet.path ?? []).filter(estPositionValide).map(coordonnees);
-                    // on recadre la carte sur le tracé à la prochaine actualisation
-                    carteCadree = false;
-                })
-                .catch(() => { traceDemande = false; });
-        }
-        const job = await lireMission(locale.jobId);
-        mission.ps7 = true;
-        mission.statut = job.status;
-        mission.pickup = job.request?.pickup ?? mission.pickup;
-        mission.dropoff = job.request?.dropoff ?? mission.dropoff;
-        if (job.followId && job.driverId && job.status !== "PENDING") {
-            const [suivi, livreur] = await Promise.all([lireSuiviLivraison(job.followId), lireLivreur(job.driverId)]);
-            mission.statut = suivi.status;
-            mission.livreur = { id: job.driverId, nom: livreur.name, position: suivi.position };
-        }
-    }
-    // PS7 n'a pas d'échec, c'est le COO qui le sait
-    if (livraison?.status === "FAILED") {
-        mission.statut = "FAILED";
-    }
-    return mission;
 }
 
 /* ---------- Carte ---------- */
@@ -243,9 +229,10 @@ function afficherEtapes(mission) {
         ajouterEtape(mission.statut === "FAILED" ? "Livraison échouée" : "Livraison annulée", "terminee", "");
         return;
     }
-    const progression = { PENDING: 1, ACCEPTED: 2, PICKED_UP: 3, DELIVERED: 4 }[mission.statut] ?? 1;
+    const progression = { CREATION: 1, PENDING: 1, ACCEPTED: 2, PICKED_UP: 3, DELIVERED: 4 }[mission.statut] ?? 1;
     ajouterEtape("Commande payée", "terminee", heureOuTexte(mission.creeLe, ""));
-    ajouterEtape(progression >= 2 ? `${mission.livreur?.nom || "Un livreur"} a accepté la livraison` : "Recherche d’un livreur",
+    ajouterEtape(progression >= 2 ? `${mission.livreur?.nom || "Un livreur"} a accepté la livraison`
+        : mission.statut === "CREATION" ? "Création de la livraison" : "Recherche d’un livreur",
         progression >= 2 ? "terminee" : "active", progression >= 2 ? "" : "En cours");
     ajouterEtape("Repas récupéré au restaurant", progression >= 3 ? "terminee" : progression === 2 ? "active" : "a-venir", "");
     ajouterEtape(`Livraison · ${mission.lieu}`, progression === 4 ? "terminee" : progression === 3 ? "active" : "a-venir",
@@ -254,11 +241,13 @@ function afficherEtapes(mission) {
 
 function afficherMission(mission) {
     missionCourante = mission;
-    const enAttente = mission.statut === "PENDING";
+    const creation = mission.statut === "CREATION";
+    const enAttente = creation || mission.statut === "PENDING";
     const livree = mission.statut === "DELIVERED";
     const echec = mission.statut === "FAILED";
     const annulee = mission.statut === "CANCELLED" || echec;
     const heure = heureOuTexte(mission.heurePrevue, "l’heure choisie");
+    const decalee = new Date(mission.heurePrevue) - new Date(mission.heureDemandee) >= 60_000;
 
     elements.numero.textContent = `Commande n° ${mission.numero} · ${mission.restaurantNom}`;
     elements.titre.textContent = echec ? "La livraison n’a pas pu aboutir" : annulee ? "Livraison annulée" : enAttente ? "Commande confirmée"
@@ -266,12 +255,16 @@ function afficherMission(mission) {
     elements.description.textContent = echec ? "Le livreur a signalé un problème. Le campus est prévenu."
         : annulee ? "Cette livraison a été annulée."
         : livree ? "Votre livraison est terminée."
+        : decalee ? `Livraison décalée à ${heure} (prévue à ${heureOuTexte(mission.heureDemandee)}) · ${mission.lieu}`
         : `Livraison prévue à ${heure} · ${mission.lieu}`;
     elements.badge.textContent = echec ? "Livraison échouée" : annulee ? "Livraison annulée" : enAttente ? "✓ Commande payée"
         : livree ? "✓ Livraison effectuée" : "✓ Un livreur a accepté";
-    elements.titreStatut.textContent = echec ? "Problème de livraison" : annulee ? "Commande annulée" : enAttente ? "Recherche d’un livreur"
+    elements.titreStatut.textContent = echec ? "Problème de livraison" : annulee ? "Commande annulée"
+        : creation ? "Création de la livraison" : enAttente ? "Recherche d’un livreur"
         : livree ? "Commande livrée" : `Livraison prévue à ${heure}`;
     elements.texteStatut.textContent = annulee ? "Le suivi de cette commande est terminé."
+        : mission.annulationDemandee ? "Annulation demandée : elle sera confirmée dès que le service de livraison répond."
+        : creation ? "Le service de livraison n’a pas encore confirmé la course, PolyMiam réessaie automatiquement."
         : enAttente ? `Le restaurant prépare votre repas pour ${heure}.`
         : livree ? "Merci pour votre commande."
             : mission.statut === "PICKED_UP" ? `${mission.livreur?.nom || "Votre livreur"} est en route vers ${mission.lieu}.`
@@ -291,7 +284,7 @@ function afficherMission(mission) {
         elements.notification.textContent = "";
         erreurActualisation = false;
     }
-    if (statutPrecedent === "PENDING" && mission.statut !== "PENDING" && !annulee) {
+    if (["CREATION", "PENDING"].includes(statutPrecedent) && ["ACCEPTED", "PICKED_UP"].includes(mission.statut)) {
         elements.notification.textContent = `Un livreur a accepté votre livraison : ${mission.livreur?.nom || "suivi disponible"}.`;
     }
     statutPrecedent = mission.statut;
@@ -330,14 +323,12 @@ elements.annuler.addEventListener("click", async () => {
 
     elements.annuler.disabled = true;
     try {
-        // d'abord la commande : le COO refuse si les 5 s sont passées, la mission suit
-        await annulerCommande(orderId);
-        const jobId = lireMissionLocale(orderId)?.jobId;
-        if (jobId) {
-            await annulerMission(jobId);
-        }
-        elements.notification.textContent = "Commande annulée, votre paiement est remboursé.";
+        // le COO annule la mission chez PS7 puis rembourse ; il refuse après 5 s ou une fois le repas récupéré
+        const commande = await annulerCommande(orderId);
         await actualiser();
+        elements.notification.textContent = commande.status === "CANCELLED"
+            ? "Commande annulée, votre paiement est remboursé."
+            : "Annulation demandée : elle sera confirmée dès que le service de livraison répond.";
     } catch (cause) {
         elements.notification.textContent = cause instanceof ErreurApi
             ? `Annulation impossible : ${cause.message}`

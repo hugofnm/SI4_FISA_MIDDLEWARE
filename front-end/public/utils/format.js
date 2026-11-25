@@ -22,6 +22,10 @@ export function formaterDuree(minimum, maximum) {
     return `${minimum}–${maximum} min`;
 }
 
+export function formaterPoids(kg) {
+    return kg < 1 ? `${Math.round(kg * 1000)} g` : `${kg.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg`;
+}
+
 export function formaterNombreArticles(nombre) {
     return `${nombre} article${nombre > 1 ? "s" : ""}`;
 }

@@ -2,9 +2,8 @@ export const CLES = {
     panier: "polymiam.panier",
     lieu: "polymiam.lieu",
     brouillon: "polymiam.brouillon",
-    commandeEnCours: "polymiam.commande-en-cours",
-    // orderId -> jobId PS7 (le COO ne le garde pas)
-    missions: "polymiam.missions"
+    // dernière commande payée sur ce navigateur (confort : la mission et son suivi sont gardés par le COO)
+    commandeEnCours: "polymiam.commande-en-cours"
 };
 
 export const EVENEMENT_PANIER = "panier-modifie";
@@ -94,16 +93,6 @@ window.addEventListener("storage", evenement => {
         window.dispatchEvent(new CustomEvent(EVENEMENT_PANIER, { detail: lirePanier() }));
     }
 });
-
-export function enregistrerMission(orderId, mission) {
-    const missions = lire(CLES.missions, {});
-    missions[orderId] = mission;
-    return ecrire(CLES.missions, missions);
-}
-
-export function lireMissionLocale(orderId) {
-    return lire(CLES.missions, {})?.[orderId] ?? null;
-}
 
 export function choisirLieuPrefere(lieuId) {
     ecrire(CLES.lieu, lieuId);

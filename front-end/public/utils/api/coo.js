@@ -51,6 +51,15 @@ export function ajouterPlat(orderId, dishId) {
     return appelerApi(commande(orderId, "/dishes"), { methode: "POST", corps: { dishId } });
 }
 
+export function retirerPlat(orderId, dishId) {
+    return appelerApi(commande(orderId, `/dishes/${encodeURIComponent(dishId)}`), { methode: "DELETE" });
+}
+
+// suggestions AI3* calculées par le COO pour le panier actuel du brouillon
+export function lireSuggestions(orderId) {
+    return appelerApi(commande(orderId, "/suggestions"));
+}
+
 export function choisirLieu(orderId, titre, adresse) {
     return appelerApi(commande(orderId, "/delivery-location"), { methode: "PUT", corps: { title: titre, location: adresse } });
 }
@@ -64,11 +73,17 @@ export function choisirHeure(orderId, heure) {
     return appelerApi(commande(orderId, "/delivery-time"), { methode: "PUT", corps: { deliveryTime: heure } });
 }
 
+// le COO demande le devis à PS7 pour le lieu et l'heure choisis, et l'accepte lui-même au paiement
+export function demanderDevisLivraison(orderId) {
+    return appelerApi(commande(orderId, "/delivery-quote"), { methode: "POST" });
+}
+
 export function validerCommande(orderId) {
     return appelerApi(commande(orderId, "/validation"), { methode: "POST" });
 }
 
-// remboursée par le COO, refusée (409) plus de 5 s après le paiement
+// le COO annule d'abord la mission PS7 puis rembourse ; refusée (409) plus de 5 s après le paiement
+// ou une fois le repas récupéré. Commande encore REGISTERED : annulation en attente de PS7
 export function annulerCommande(orderId) {
     return appelerApi(commande(orderId, "/cancellation"), { methode: "POST" });
 }
@@ -83,6 +98,7 @@ export function listerCommandes(userId) {
     return appelerApi(`${PREFIXE}/users/${encodeURIComponent(userId)}/orders`);
 }
 
+// suivi relu par le COO auprès de PS7 : statut, mission, livreur, positions
 export function suivreLivraison(orderId) {
     return appelerApi(commande(orderId, "/delivery"));
 }
