@@ -102,7 +102,7 @@ using (var consumer = session.CreateDurableConsumer(topic, "tracking", null, fal
         var message = consumer.Receive(TimeSpan.FromSeconds(1));
         if (message is not ITextMessage text) continue;
         Console.WriteLine($"{text.NMSType}: {text.Text}");
-        if (text.NMSType == nameof(DeliveryCompleted))
+        if (text.NMSType is nameof(DeliveryCompleted) or nameof(DeliveryFailed))
         {
             // Garder le message non acquitté jusqu'à la suppression de l'abonnement :
             // si la suppression échoue, un redémarrage pourra la retenter.
