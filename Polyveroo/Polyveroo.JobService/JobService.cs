@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using CoreWCF;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,8 @@ public class JobService : IJobService
 {
     // un seul flush à la fois, sinon deux threads publieraient le même événement
     private readonly object _flushSync = new();
+    // un verrou par livreur : deux acceptations en même temps calculeraient chacune une tournée sans l'autre mission
+    private readonly ConcurrentDictionary<Guid, object> _driverLocks = new();
     private readonly IDbContextFactory<JobDbContext> _dbFactory;
     private readonly IJobEventPublisher _publisher;
     private readonly IJobDependencies _dependencies;
@@ -40,16 +43,26 @@ public class JobService : IJobService
         if (errors.Count > 0)
             throw new FaultException(string.Join(" ", errors));
 
+        // livraison programmée (Request.DeliverAt) : l'heure promise devient l'heure limite, et la mission
+        // n'est proposée aux livreurs qu'à l'approche de cette heure (JobOptions.OfferWindow)
+        var now = DateTime.UtcNow;
+        var deadline = quote.Request!.DeliverAt ?? now + quote.EstimatedTime;
+        var availableFrom = deadline - (quote.EstimatedTime > _options.OfferWindow ? quote.EstimatedTime : _options.OfferWindow);
         var job = new DeliveryJob
         {
             QuoteId = quote.Id,
-            Request = Copy(quote.Request!),
+            Request = Copy(quote.Request),
             Price = quote.Price,
             Distance = quote.Distance,
-            Deadline = DateTime.UtcNow + quote.EstimatedTime
+            Deadline = deadline,
+            AvailableFrom = availableFrom > now ? availableFrom : now
         };
         using (var db = _dbFactory.CreateDbContext())
         {
+            // même devis rejoué (réponse perdue entre QuoteService et JobService) : pas de 2e mission
+            var existing = db.Jobs.AsNoTracking().FirstOrDefault(j => j.QuoteId == quote.Id);
+            if (existing is not null)
+                return existing;
             db.Jobs.Add(job);
             Queue(db, new NewDeliveryJob { JobId = job.Id });
             // la mission et son événement sont enregistrés dans la même transaction
@@ -65,10 +78,11 @@ public class JobService : IJobService
         return FindById(db.Jobs.AsNoTracking(), jobId);
     }
 
+    // missions que les livreurs peuvent prendre maintenant (pas les livraisons programmées plus tard)
     public List<DeliveryJob> GetPendingJobs()
     {
         using var db = _dbFactory.CreateDbContext();
-        return db.Jobs.AsNoTracking().Where(j => j.Status == JobStatus.PENDING).ToList();
+        return OfferedJobs(db.Jobs.AsNoTracking()).ToList();
     }
 
     public List<DeliveryJob> GetDriverJobs(Guid driverId)
@@ -90,21 +104,19 @@ public class JobService : IJobService
         using (var db = _dbFactory.CreateDbContext())
         {
             job = FindById(db.Jobs.AsNoTracking(), jobId);
-            if (job.Status != JobStatus.PENDING)
-                throw new FaultException($"La mission {jobId} n'est plus disponible.");
+            EnsureOffered(job);
             current = ActiveJobsOf(db.Jobs.AsNoTracking(), driverId).ToList();
-            pending = db.Jobs.AsNoTracking().Where(j => j.Status == JobStatus.PENDING && j.Id != jobId).ToList();
+            pending = OfferedJobs(db.Jobs.AsNoTracking()).Where(j => j.Id != jobId).ToList();
         }
 
-        var driver = GetDriverReady(driverId);
-        if (driver.Position.Validate().Count > 0)
-            throw new FaultException("La position du livreur est inconnue, il doit d'abord l'envoyer (DriverService.UpdatePosition).");
+        var driver = GetDriverWithPosition(driverId);
 
         var details = new JobDetails { Job = job };
         details.Route = CallService("RoutingService",
             () => _dependencies.ComputeFastestRoute(job.Request.Pickup, job.Request.Dropoff));
+        // le livreur rejoint le restaurant au plus rapide aussi : en Vélo'v si ça bat la marche
         details.Approach = CallService("RoutingService",
-            () => _dependencies.ComputeWalkingRoute(driver.Position, job.Request.Pickup));
+            () => _dependencies.ComputeFastestRoute(driver.Position, job.Request.Pickup));
 
         // tournée de base : ce que le livreur a déjà en cours + cette mission
         var tourJobs = new List<DeliveryJob>(current);
@@ -140,22 +152,45 @@ public class JobService : IJobService
     {
         if (driverId == Guid.Empty)
             throw new FaultException("L'identifiant du livreur est obligatoire.");
-        GetDriverReady(driverId);
 
         var followId = Guid.NewGuid();
-        using (var db = _dbFactory.CreateDbContext())
+        lock (_driverLocks.GetOrAdd(driverId, _ => new object()))
         {
-            var job = FindById(db.Jobs, jobId);
-            if (job.Status != JobStatus.PENDING)
+            // tournée recalculée ici avec la position et les missions en cours du livreur (elles ont pu changer
+            // depuis GetJobDetails) : elle donne l'heure à laquelle il pourra avoir tout livré
+            var driver = GetDriverWithPosition(driverId);
+            List<Guid> tourJobIds;
+            DateTime tourEnd;
+            using (var db = _dbFactory.CreateDbContext())
+            {
+                var job = FindById(db.Jobs.AsNoTracking(), jobId);
+                EnsureOffered(job);
+                var tourJobs = ActiveJobsOf(db.Jobs.AsNoTracking(), driverId).ToList();
+                tourJobs.Add(job);
+                tourJobIds = tourJobs.Select(j => j.Id).ToList();
+                tourEnd = DateTime.UtcNow + ComputeTour(driver.Position, tourJobs).Duration;
+            }
+
+            using var save = _dbFactory.CreateDbContext();
+            var stored = FindById(save.Jobs, jobId);
+            if (stored.Status != JobStatus.PENDING)
                 throw new FaultException($"La mission {jobId} n'est plus disponible.");
-            job.DriverId = driverId;
-            job.FollowId = followId;
-            job.Status = JobStatus.ACCEPTED;
+            stored.DriverId = driverId;
+            stored.FollowId = followId;
+            stored.Status = JobStatus.ACCEPTED;
+            // le livreur peut toujours accepter : une heure promise que sa tournée ne tient plus est repoussée
+            // à la fin estimée de la tournée. Le client de PS7 (ex. PolyMiam) la relit avec GetJob
+            foreach (var late in save.Jobs.Where(j => tourJobIds.Contains(j.Id) && j.Deadline < tourEnd))
+            {
+                _logger.LogInformation("Mission {JobId} : heure promise repoussée de {Deadline} à {TourEnd}",
+                    late.Id, late.Deadline.ToString("u"), tourEnd.ToString("u"));
+                late.Deadline = tourEnd;
+            }
             var accepted = new JobAccepted { JobId = jobId, DriverId = driverId, FollowId = followId };
-            Queue(db, accepted);
+            Queue(save, accepted);
             // scénario 4 : chaque livraison a son topic de suivi, ActiveMQ le crée au premier message publié dessus
-            Queue(db, accepted, BrokerDestinations.DeliveryTrackingTopic(followId));
-            Save(db, $"La mission {jobId} vient d'être acceptée par un autre livreur.");
+            Queue(save, accepted, BrokerDestinations.DeliveryTrackingTopic(followId));
+            Save(save, $"La mission {jobId} vient d'être acceptée par un autre livreur.");
         }
         FlushPendingEvents();
         TrySetDriverStatus(driverId, DriverStatus.DELIVERING);
@@ -182,7 +217,6 @@ public class JobService : IJobService
     public void CompleteJob(Guid followId)
     {
         Guid? driverId;
-        bool driverStillBusy;
         using (var db = _dbFactory.CreateDbContext())
         {
             var job = FindByFollowId(db.Jobs, followId);
@@ -193,35 +227,47 @@ public class JobService : IJobService
             job.Status = JobStatus.DELIVERED;
             Save(db, "La mission a changé d'état en même temps, réessayer.");
             driverId = job.DriverId;
-            driverStillBusy = driverId is not null && ActiveJobsOf(db.Jobs, driverId.Value).Any();
         }
+        ReleaseDriverIfIdle(driverId);
+    }
 
-        // nettoyage côté livreur : il redevient dispo s'il n'a plus de mission en cours
-        if (driverId is not null && !driverStillBusy)
-            ReleaseDriver(driverId.Value);
+    public void FailJob(Guid followId, FailureReason reason)
+    {
+        if (!Enum.IsDefined(reason))
+            throw new FaultException("Le motif de l'échec est invalide.");
+        Guid? driverId;
+        using (var db = _dbFactory.CreateDbContext())
+        {
+            var job = FindByFollowId(db.Jobs, followId);
+            if (job.Status == JobStatus.FAILED) return;
+            if (job.Status is not (JobStatus.ACCEPTED or JobStatus.PICKED_UP))
+                throw new FaultException("Cette livraison n'est pas en cours, elle ne peut pas échouer.");
+            // un échec reste un échec (jamais DELIVERED), avec son motif pour le client de PS7
+            job.Status = JobStatus.FAILED;
+            job.FailureReason = reason;
+            Save(db, "La mission a changé d'état en même temps, réessayer.");
+            driverId = job.DriverId;
+        }
+        ReleaseDriverIfIdle(driverId);
     }
 
     public void CancelJob(Guid jobId)
     {
         Guid? driverId;
-        bool driverStillBusy;
         using (var db = _dbFactory.CreateDbContext())
         {
             var job = FindById(db.Jobs, jobId);
             if (job.Status == JobStatus.CANCELLED) return;
             if (job.Status == JobStatus.PICKED_UP)
                 throw new FaultException("Le livreur a déjà récupéré le repas, la livraison ne peut plus être annulée.");
-            if (job.Status == JobStatus.DELIVERED)
+            if (job.Status is JobStatus.DELIVERED or JobStatus.FAILED)
                 throw new FaultException("La livraison est déjà terminée.");
             job.Status = JobStatus.CANCELLED;
             Save(db, "La mission a changé d'état en même temps, réessayer.");
             driverId = job.DriverId;
-            driverStillBusy = driverId is not null && ActiveJobsOf(db.Jobs, driverId.Value).Any();
         }
-
         // le livreur qui l'avait acceptée est libéré
-        if (driverId is not null && !driverStillBusy)
-            ReleaseDriver(driverId.Value);
+        ReleaseDriverIfIdle(driverId);
     }
 
     public void FlushPendingEvents()
@@ -253,12 +299,29 @@ public class JobService : IJobService
         }
     }
 
-    private Driver GetDriverReady(Guid driverId)
+    // en ligne et avec une position connue : sans elle pas de tournée, donc pas de vérification des délais
+    private Driver GetDriverWithPosition(Guid driverId)
     {
         var driver = CallService("DriverService", () => _dependencies.GetDriver(driverId));
         if (driver.Status == DriverStatus.OFFLINE)
             throw new FaultException($"Le livreur {driverId} est hors ligne, il doit passer AVAILABLE avant de prendre une mission.");
+        if (driver.Position is null || driver.Position.Validate().Count > 0)
+            throw new FaultException("La position du livreur est inconnue, il doit d'abord l'envoyer (DriverService.UpdatePosition).");
         return driver;
+    }
+
+    private static void EnsureOffered(DeliveryJob job)
+    {
+        if (job.Status != JobStatus.PENDING)
+            throw new FaultException($"La mission {job.Id} n'est plus disponible.");
+        if (job.AvailableFrom > DateTime.UtcNow)
+            throw new FaultException($"La mission {job.Id} est une livraison programmée, proposée à partir de {job.AvailableFrom:HH:mm} UTC.");
+    }
+
+    private static IQueryable<DeliveryJob> OfferedJobs(IQueryable<DeliveryJob> jobs)
+    {
+        var now = DateTime.UtcNow;
+        return jobs.Where(j => j.Status == JobStatus.PENDING && j.AvailableFrom <= now);
     }
 
     private Route ComputeTour(Position start, List<DeliveryJob> jobs) =>
@@ -290,13 +353,21 @@ public class JobService : IJobService
         }
     }
 
-    private void ReleaseDriver(Guid driverId)
+    // nettoyage après une fin de mission : le livreur redevient dispo s'il n'a plus de mission en cours
+    private void ReleaseDriverIfIdle(Guid? driverId)
     {
+        if (driverId is null)
+            return;
+        using (var db = _dbFactory.CreateDbContext())
+        {
+            if (ActiveJobsOf(db.Jobs.AsNoTracking(), driverId.Value).Any())
+                return;
+        }
         try
         {
             // s'il est passé OFFLINE entre temps on ne le remet pas dispo
-            if (_dependencies.GetDriver(driverId).Status == DriverStatus.DELIVERING)
-                _dependencies.SetDriverStatus(driverId, DriverStatus.AVAILABLE);
+            if (_dependencies.GetDriver(driverId.Value).Status == DriverStatus.DELIVERING)
+                _dependencies.SetDriverStatus(driverId.Value, DriverStatus.AVAILABLE);
         }
         catch (Exception e)
         {
@@ -332,7 +403,8 @@ public class JobService : IJobService
         ItemCount = request.ItemCount,
         Weight = request.Weight,
         Reference = request.Reference,
-        Urgency = request.Urgency
+        Urgency = request.Urgency,
+        DeliverAt = request.DeliverAt
     };
 
     private static IQueryable<DeliveryJob> ActiveJobsOf(IQueryable<DeliveryJob> jobs, Guid driverId) =>

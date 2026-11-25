@@ -46,6 +46,12 @@ static void CreateDatabase(WebApplication app)
         {
             using var db = app.Services.GetRequiredService<IDbContextFactory<JobDbContext>>().CreateDbContext();
             db.Database.EnsureCreated();
+            // bases créées avant l'heure promise et les échecs (pas de migrations) : colonnes ajoutées si besoin
+            db.Database.ExecuteSqlRaw("""
+                ALTER TABLE jobs ADD COLUMN IF NOT EXISTS "AvailableFrom" timestamp with time zone NOT NULL DEFAULT now();
+                ALTER TABLE jobs ADD COLUMN IF NOT EXISTS "FailureReason" character varying(30);
+                ALTER TABLE jobs ADD COLUMN IF NOT EXISTS "Request_DeliverAt" timestamp with time zone;
+                """);
             return;
         }
         catch (Exception e) when (attempt < 10)
