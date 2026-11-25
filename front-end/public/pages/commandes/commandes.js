@@ -47,6 +47,20 @@ function nombreArticles(commande) {
     return commande.lines.reduce((total, ligne) => total + ligne.quantity, 0);
 }
 
+// Repas et livraison ; le prix du repas seul si le COO n'a pas gardé le devis de livraison.
+function prixTotal(commande) {
+    return commande.finalPrice + Number(commande.livraison?.deliveryPrice ?? 0);
+}
+
+// « total (articles …, livraison …) », ou le prix des articles seul quand la livraison n'est pas connue.
+function libellePrix(commande) {
+    const livraison = commande.livraison?.deliveryPrice;
+    if (livraison == null) {
+        return formaterPrix(commande.finalPrice);
+    }
+    return `${formaterPrix(prixTotal(commande))} (articles ${formaterPrix(commande.finalPrice)}, livraison ${formaterPrix(Number(livraison))})`;
+}
+
 function libelleJour(valeur) {
     const date = new Date(valeur);
     const debutDuJour = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -117,7 +131,7 @@ function creerCarteCommande(commande) {
     const carte = element("article", "carte commande");
     const titre = element("h2", "carte__titre", commande.restaurantName);
     const resume = element("p", "texte-discret commande__resume",
-        `Commande n° ${reference(commande)} · ${formaterNombreArticles(nombreArticles(commande))} · ${formaterPrix(commande.finalPrice)}`);
+        `Commande n° ${reference(commande)} · ${formaterNombreArticles(nombreArticles(commande))} · ${libellePrix(commande)}`);
 
     const pied = element("div", "commande__pied");
     const libelleBouton = estProgrammee(commande) ? "Voir la commande" : "Suivre la livraison";
@@ -154,7 +168,7 @@ function creerListeCommandesPassees(liste, niveauTitre) {
         const fleche = element("span", "", "→");
         fleche.setAttribute("aria-hidden", "true");
         lien.append(fleche);
-        droite.append(element("strong", "", formaterPrix(commande.finalPrice)), lien);
+        droite.append(element("strong", "", libellePrix(commande)), lien);
 
         item.append(gauche, droite);
         ul.append(item);
@@ -252,11 +266,9 @@ for (const bouton of onglets) {
 
 /* ---------- Chargement ---------- */
 
-// Le suivi (heure demandée, arrivée estimée) n'est chargé que pour les commandes pas encore terminées.
+// Le suivi donne l'heure demandée et l'arrivée estimée, et le prix de livraison : il est aussi chargé
+// pour les commandes terminées, dont l'historique affiche le total livraison comprise.
 async function ajouterSuivi(commande) {
-    if (estTerminee(commande)) {
-        return commande;
-    }
     try {
         return { ...commande, livraison: await suivreLivraison(commande.orderId) };
     } catch {
