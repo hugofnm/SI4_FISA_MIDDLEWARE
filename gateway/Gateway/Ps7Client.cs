@@ -31,6 +31,7 @@ public interface IPs7Client
     void UpdateTrackingPosition(Guid followId, Position position);
     void ConfirmPickup(Guid followId);
     void CompleteDelivery(Guid followId);
+    void ReportFailure(Guid followId, FailureReason reason);
 }
 
 // même principe que QuoteDependencies
@@ -72,6 +73,7 @@ public sealed class Ps7Client : IPs7Client
     public void UpdateTrackingPosition(Guid followId, Position position) => Call(_tracking, client => client.UpdatePosition(followId, position));
     public void ConfirmPickup(Guid followId) => Call(_tracking, client => client.ConfirmPickup(followId));
     public void CompleteDelivery(Guid followId) => Call(_tracking, client => client.CompleteDelivery(followId));
+    public void ReportFailure(Guid followId, FailureReason reason) => Call(_tracking, client => client.ReportFailure(followId, reason));
 
     private static ChannelFactory<T> CreateFactory<T>(string url) where T : class
     {

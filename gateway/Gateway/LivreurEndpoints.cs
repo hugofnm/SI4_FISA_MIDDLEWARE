@@ -44,11 +44,10 @@ public sealed class Livreurs(IPs7Client ps7)
 
 public record ChangementStatut(DriverStatus Status);
 
+public record SignalementEchec(FailureReason Reason);
+
 public static class LivreurEndpoints
 {
-    // les autres statuts partent des événements PS7 (SuiviLivraisons), PS7 n'a pas d'état "échec"
-    private static readonly string[] Echec = ["FAILED"];
-
     public static RouteGroupBuilder MapLivreur(this IEndpointRouteBuilder app)
     {
         var livreur = app.MapGroup("/api/ps7/driver");
@@ -105,19 +104,10 @@ public static class LivreurEndpoints
             IPs7Client ps7) =>
             AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, ps7.CompleteDelivery)));
 
-        // PS7 n'a pas d'état "échec" : le COO reçoit FAILED d'abord, puis on termine la mission pour libérer
-        // le livreur (le DELIVERED de l'événement qui suit est ignoré par le COO, FAILED est final)
-        livreur.MapPost("/tracking/{followId}/failure", async (string followId, HttpContext context, Livreurs livreurs,
-            IPs7Client ps7, CooClient coo, ILoggerFactory loggers) =>
-        {
-            DeliveryJob? mission = null;
-            var verification = AvecMission(followId, context, livreurs, ps7, job => mission = job);
-            if (mission is null)
-                return verification;
-            if (Guid.TryParse(mission.Request?.Reference, out var orderId))
-                await coo.StatutsLivraisonAsync(orderId, Echec, loggers.CreateLogger("Gateway.Livreur"));
-            return AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, ps7.CompleteDelivery));
-        });
+        // l'échec reste un échec dans PS7 (FAILED + motif, livreur libéré) ; le COO le lit lui-même
+        livreur.MapPost("/tracking/{followId}/failure", (string followId, SignalementEchec corps, HttpContext context,
+            Livreurs livreurs, IPs7Client ps7) =>
+            AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, id => ps7.ReportFailure(id, corps.Reason))));
 
         return livreur;
     }
