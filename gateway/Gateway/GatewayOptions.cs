@@ -17,6 +17,10 @@ public class GatewayOptions
     // ActiveMQ de PS7, pour renvoyer les statuts de livraison au COO (vide = désactivé)
     public string BrokerUrl { get; set; } = "";
 
+    // démo sans espace livreur : un livreur automatique accepte et livre chaque mission (launch.sh --auto)
+    public bool LivreurAuto { get; set; }
+    public TimeSpan LivreurAutoPause { get; set; } = TimeSpan.FromSeconds(2);
+
     public OidcOptions Oidc { get; set; } = new();
 }
 
