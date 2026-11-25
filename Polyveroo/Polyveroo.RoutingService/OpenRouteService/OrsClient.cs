@@ -88,7 +88,7 @@ public class OrsClient
             body["shipments"] = shipments;
         if (dropoffsOnly.Count > 0)
             body["jobs"] = dropoffsOnly;
-        body["options"] = new { g = true }; // sinon vroom renvoie pas la distance
+        // seul l'ordre des arrêts sert : RoutingService refait chaque étape au plus rapide (marche ou Vélo'v)
         var response = Post<OrsOptimizationResponse>("vroom/v0", body);
 
         if (response.Unassigned.Count > 0 || response.Routes.Count == 0)
@@ -154,34 +154,6 @@ public class OrsClient
         {
             return json; // pas le format attendu, on renvoie la réponse brute
         }
-    }
-
-    // polyline encodée de Google (celle de vroom), précision 5 : https://developers.google.com/maps/documentation/utilities/polylinealgorithm
-    public static List<Position> DecodePolyline(string? encoded)
-    {
-        var points = new List<Position>();
-        if (string.IsNullOrEmpty(encoded))
-            return points;
-        int index = 0, lat = 0, lon = 0;
-        while (index < encoded.Length)
-        {
-            lat += NextValue(encoded, ref index);
-            lon += NextValue(encoded, ref index);
-            points.Add(new Position(lat / 1e5, lon / 1e5));
-        }
-        return points;
-    }
-
-    private static int NextValue(string encoded, ref int index)
-    {
-        int result = 0, shift = 0, b;
-        do
-        {
-            b = encoded[index++] - 63;
-            result |= (b & 0x1f) << shift;
-            shift += 5;
-        } while (b >= 0x20 && index < encoded.Length);
-        return (result & 1) != 0 ? ~(result >> 1) : result >> 1;
     }
 
     // attention ORS veut [longitude, latitude], pas l'inverse

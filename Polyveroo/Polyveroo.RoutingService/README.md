@@ -9,7 +9,7 @@ Service SOAP (CoreWCF) qui implémente `IRoutingService` de la SharedLibrary.
 | Opération | Appel ORS | Résultat |
 |---|---|---|
 | `ComputeFastestRoute(from, to)` | `POST openrouteservice/v2/directions/foot-walking` avec `preference = fastest`, puis la variante vélo (voir plus bas) | le plus rapide entre la marche seule (Départ, Arrivée) et marche → vélo → marche (Départ, Prise vélo, Dépôt vélo, Arrivée), distance (m) et durée |
-| `ComputeGroupedRoute(start, jobs)` | `POST vroom/v0` (VROOM), chaque job = un pickup puis un dropoff, sauf un colis déjà récupéré (`PICKED_UP`) qui n'a plus que son dropoff | Départ puis les pickups / dropoffs dans l'ordre optimisé |
+| `ComputeGroupedRoute(start, jobs)` | `POST vroom/v0` (VROOM) pour l'ordre des arrêts (chaque job = un pickup puis un dropoff, sauf un colis déjà récupéré (`PICKED_UP`) qui n'a plus que son dropoff), puis chaque étape comme `ComputeFastestRoute` | Départ puis les pickups / dropoffs dans l'ordre optimisé, avec les stations Vélo'v des étapes faites à vélo ; durée, distance et tracé = somme des étapes |
 | `EstimateRoute(from, to)` | aucun (version simple, voir plus bas) | Départ et Arrivée, distance et durée estimées à pied à vol d'oiseau |
 
 Pour juste comparer des distances (trier des livreurs, des stations...), pas besoin d'appeler ce service :
@@ -81,4 +81,6 @@ Pas de cache pour :
 
 - une seule combinaison de stations testée (la plus proche du départ et de l'arrivée), pas forcément la meilleure.
   V2 prévue : `GetClosestStations(position, needBike, count)` côté proxy + 2 appels ORS `/v2/matrix` pour comparer 3 × 3 combinaisons
+- l'ordre de la tournée est optimisé à pied (VROOM n'a qu'un profil par véhicule) ; seules les étapes, une fois l'ordre
+  fixé, passent en Vélo'v quand c'est plus rapide
 - l'ordre de la tournée ne tient pas compte des heures promises (`DeliveryJob.Deadline`) : c'est JobService qui vérifie après coup que la tournée finit à temps, et qui refuse le regroupement sinon (voir `docs/architecture.md`)

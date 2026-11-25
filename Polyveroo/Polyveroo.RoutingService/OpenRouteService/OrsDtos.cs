@@ -39,13 +39,10 @@ public class OrsOptimizationResponse
     [JsonPropertyName("unassigned")] public List<object> Unassigned { get; set; } = new();
 }
 
+// ordre des arrêts de la tournée
 public class OrsTour
 {
-    [JsonPropertyName("distance")] public double Distance { get; set; }
-    [JsonPropertyName("duration")] public double Duration { get; set; }
     [JsonPropertyName("steps")] public List<OrsTourStep> Steps { get; set; } = new();
-    // polyline encodée (précision 5), seulement avec options.g = true
-    [JsonPropertyName("geometry")] public string? Geometry { get; set; }
 }
 
 public class OrsTourStep

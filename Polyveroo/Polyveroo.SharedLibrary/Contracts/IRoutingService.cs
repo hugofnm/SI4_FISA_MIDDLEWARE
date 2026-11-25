@@ -9,13 +9,10 @@ public interface IRoutingService
     [OperationContract]
     Route ComputeFastestRoute(Position from, Position to);
 
+    // ordre optimisé des arrêts, chaque étape à pied ou en Vélo'v selon le plus rapide
     [OperationContract]
     Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs);
 
     [OperationContract]
     Route EstimateRoute(Position from, Position to);
-
-    // à pied par les rues (ORS), sans vélo JCDecaux : le livreur qui rejoint le restaurant vient avec ses moyens
-    [OperationContract]
-    Route ComputeWalkingRoute(Position from, Position to);
 }

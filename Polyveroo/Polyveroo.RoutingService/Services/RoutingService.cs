@@ -30,17 +30,7 @@ public class RoutingService : IRoutingService
     public Route ComputeFastestRoute(Position from, Position to)
     {
         CheckFromTo(from, to);
-
-        var route = NewWalkRoute(from, to, CallOrs(() => Walk(from, to)));
-
-        // on garde la marche seule si le vélo est impossible ou pas plus rapide
-        return ComputeBikeRoute(from, to, route.Duration) ?? route;
-    }
-
-    public Route ComputeWalkingRoute(Position from, Position to)
-    {
-        CheckFromTo(from, to);
-        return NewWalkRoute(from, to, CallOrs(() => Walk(from, to)));
+        return Fastest(from, to);
     }
 
     // la version simple pour les autres services : à pied, à vol d'oiseau, jamais d'appel ORS
@@ -48,6 +38,14 @@ public class RoutingService : IRoutingService
     {
         CheckFromTo(from, to);
         return NewWalkRoute(from, to, _haversine.Walk(from, to));
+    }
+
+    // marche seule, ou marche -> vélo JCDecaux -> marche si c'est plus rapide
+    private Route Fastest(Position from, Position to)
+    {
+        var walk = NewWalkRoute(from, to, CallOrs(() => Walk(from, to)));
+        // on garde la marche seule si le vélo est impossible ou pas plus rapide
+        return ComputeBikeRoute(from, to, walk.Duration) ?? walk;
     }
 
     // marche -> vélo JCDecaux -> marche, null si pas de station ou si ça bat pas maxDuration
@@ -121,28 +119,40 @@ public class RoutingService : IRoutingService
         if (jobs.Count == 0)
             return route;
 
+        // VROOM (ou le plus proche voisin) ne donne que l'ordre des arrêts, optimisé à pied ; chaque étape est
+        // ensuite faite au plus rapide, à pied ou en Vélo'v, comme un trajet simple
         // pas de cache ici : le départ c'est la position du livreur, elle change à chaque appel
         // les échéances (DeliveryJob.Deadline) sont vérifiées par JobService sur la durée totale de la tournée
         var tour = CallOrs(() => WithFallback(() => _ors.Optimize(start, jobs), () => _haversine.Tour(start, jobs)));
+        var current = start;
         foreach (var step in tour.Steps)
         {
-            if (step.Type == "pickup")
-            {
-                var job = jobs[step.Id];
-                route.Steps.Add(NewStep($"Pickup job {job.Id}", job.Request.Pickup));
-            }
             // "job" = dropoff d'un colis déjà récupéré (cf OrsClient.Optimize)
-            else if (step.Type == "delivery" || step.Type == "job")
-            {
-                var job = jobs[step.Id];
-                route.Steps.Add(NewStep($"Dropoff job {job.Id}", job.Request.Dropoff));
-            }
+            var pickup = step.Type == "pickup";
+            if (!pickup && step.Type != "delivery" && step.Type != "job")
+                continue;
+            var job = jobs[step.Id];
+            var target = pickup ? job.Request.Pickup : job.Request.Dropoff;
+            AddLeg(route, current, target);
+            route.Steps.Add(NewStep(pickup ? $"Pickup job {job.Id}" : $"Dropoff job {job.Id}", target));
+            current = target;
         }
-        route.Distance = tour.Distance;
-        route.Duration = TimeSpan.FromSeconds(tour.Duration);
-        // vroom renvoie le tracé de la tournée, la version vol d'oiseau non
-        route.Path = OrsClient.DecodePolyline(tour.Geometry);
         return route;
+    }
+
+    // une étape de la tournée : durée, distance, tracé et stations Vélo'v éventuelles du trajet le plus rapide
+    private void AddLeg(Route route, Position from, Position to)
+    {
+        // deux arrêts au même endroit (deux commandes du même restaurant) : rien à parcourir
+        if (from.Latitude == to.Latitude && from.Longitude == to.Longitude)
+            return;
+        var leg = Fastest(from, to);
+        route.Distance += leg.Distance;
+        route.Duration += leg.Duration;
+        // sans Départ ni Arrivée : l'arrêt de la tournée est ajouté par l'appelant
+        route.Steps.AddRange(leg.Steps.Skip(1).SkipLast(1));
+        // une étape estimée à vol d'oiseau n'a pas de tracé : on met juste ses deux bouts
+        route.Path.AddRange(leg.Path.Count > 0 ? leg.Path : new List<Position> { from, to });
     }
 
     private OrsSummary Walk(Position from, Position to)
