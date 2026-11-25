@@ -10,6 +10,7 @@ import { LIEUX_LIVRAISON, lieuParId, positionLivraison, positionRetrait } from "
 import { formaterPoids, poidsPanier } from "/utils/poids.js";
 import { PAGES } from "/utils/site.js";
 import { choisirLieuPrefere, CLES, ecrire, enregistrerMission, lire, lirePanier, nombreArticles, supprimer, viderPanier } from "/utils/stockage.js";
+import { creerCarteLieux, creerChoixPlusTard } from "/pages/devis/livraison.js";
 
 
 const chargement = document.getElementById("devis-chargement");
@@ -21,6 +22,7 @@ const choixLieu = document.getElementById("lieu");
 const listeHeures = document.getElementById("liste-heures");
 const messageHeures = document.getElementById("message-heures");
 const boutonApprouver = document.getElementById("bouton-approuver");
+const montrerLieu = creerCarteLieux(document.getElementById("carte-lieu"), document.getElementById("carte-lieu-secours"));
 
 let panier = null;
 let restaurant = null;
@@ -114,19 +116,23 @@ function libelleJour(valeur) {
     return date.toDateString() === aujourdhui.toDateString() ? "Aujourd’hui" : formaterDate(date);
 }
 
+function creerHeure(heure, cochee) {
+    const option = element("label", "devis-heure");
+    const saisie = element("input");
+    saisie.type = "radio";
+    saisie.name = "heure";
+    saisie.value = heure;
+    saisie.checked = cochee;
+    const texte = element("span");
+    texte.append(element("strong", "", formaterHeure(heure)), element("small", "", libelleJour(heure)));
+    option.append(saisie, texte);
+    return option;
+}
+
 function afficherHeures(heures) {
-    listeHeures.replaceChildren(...heures.map((heure, index) => {
-        const option = element("label", "devis-heure");
-        const saisie = element("input");
-        saisie.type = "radio";
-        saisie.name = "heure";
-        saisie.value = heure;
-        saisie.checked = index === 0;
-        const texte = element("span");
-        texte.append(element("strong", "", formaterHeure(heure)), element("small", "", libelleJour(heure)));
-        option.append(saisie, texte);
-        return option;
-    }));
+    listeHeures.replaceChildren(...heures.map((heure, index) => creerHeure(heure, index === 0)));
+    const plusTard = creerChoixPlusTard(heures, creerHeure);
+    if (plusTard) listeHeures.append(plusTard);
     messageHeures.textContent = heures.length === 0
         ? "Le restaurant ne propose plus d’heure de livraison aujourd’hui."
         : "Heures proposées selon la préparation du restaurant et la livraison.";
@@ -159,6 +165,7 @@ async function changerLieu() {
     const lieu = lieuChoisi();
     choisirLieuPrefere(lieu.id);
     document.getElementById("adresse-lieu").textContent = lieu.adresse;
+    montrerLieu(lieu);
     afficherErreurValidation("");
     boutonApprouver.disabled = true;
     listeHeures.replaceChildren();

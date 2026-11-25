@@ -56,6 +56,7 @@
 
                 <section class="carte livreur__carte" id="bloc-course" aria-labelledby="titre-course" hidden>
                     <p class="entete-page__sur-titre" id="sur-titre-course">Livraison en cours</p>
+                    <ul class="livreur__courses" id="liste-courses" aria-label="Choisir la livraison à afficher" hidden></ul>
                     <h2 class="carte__titre" id="titre-course"></h2>
                     <p class="texte-discret" id="texte-course"></p>
                     <ol class="livreur__etapes" id="etapes-course" aria-label="Étapes de la livraison"></ol>
@@ -91,7 +92,7 @@
     <dialog class="modale" id="modale-echec" aria-labelledby="titre-echec" aria-describedby="texte-echec">
         <form class="modale__contenu" method="dialog">
             <h2 class="modale__titre" id="titre-echec">Livraison impossible ?</h2>
-            <p class="texte-discret" id="texte-echec">La commande sera marquée en échec pour le client et le campus. Vous redevenez disponible.</p>
+            <p class="texte-discret" id="texte-echec">La commande sera marquée en échec pour le client et le campus. Vos autres livraisons continuent.</p>
             <div class="modale__actions">
                 <button class="bouton bouton--principal" value="continuer" autofocus>Continuer la livraison</button>
                 <button class="bouton bouton--secondaire" value="echec">Signaler l’échec</button>
