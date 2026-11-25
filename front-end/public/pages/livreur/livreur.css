@@ -2,8 +2,50 @@
 .livreur__colonnes[hidden],
 .livreur__carte[hidden],
 .livreur__alerte[hidden],
+.livreur__courses[hidden],
 #vide-missions[hidden] {
     display: none;
+}
+
+/* plusieurs livraisons acceptées : on choisit celle dont on suit les étapes */
+.livreur__courses {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-s);
+}
+
+.livreur__course-choix {
+    display: grid;
+    gap: var(--espace-xs);
+    width: 100%;
+    padding: var(--espace-s) var(--espace-m);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: var(--arrondi-bouton);
+    background: var(--couleur-surface);
+    text-align: left;
+}
+
+.livreur__course-choix:hover:not(:disabled) {
+    background: var(--couleur-neutre-clair);
+}
+
+.livreur__course-choix[aria-pressed="true"] {
+    border-color: var(--couleur-vert);
+    background: var(--couleur-vert-clair);
+}
+
+.livreur__course-choix:disabled {
+    cursor: default;
+}
+
+.livreur__course-titre {
+    font-size: var(--taille-menu);
+    font-weight: var(--graisse-forte);
+}
+
+.livreur__course-etat {
+    color: var(--couleur-texte-discret);
+    font-size: var(--taille-sur-titre);
 }
 
 .livreur__message {

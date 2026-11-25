@@ -34,6 +34,8 @@ const elements = {
     depart: document.getElementById("choix-depart"),
     boutonStatut: document.getElementById("bouton-statut"),
     course: document.getElementById("bloc-course"),
+    surTitreCourse: document.getElementById("sur-titre-course"),
+    listeCourses: document.getElementById("liste-courses"),
     titreCourse: document.getElementById("titre-course"),
     texteCourse: document.getElementById("texte-course"),
     etapes: document.getElementById("etapes-course"),
@@ -55,9 +57,14 @@ const elements = {
 const plan = new Plan(document.getElementById("carte-livreur"), document.getElementById("carte-secours"));
 
 let moi = null;
+// PS7 laisse un livreur accepter plusieurs missions : mesCourses les garde toutes (par heure limite),
+// course est celle dont on affiche les étapes
+let mesCourses = [];
 let course = null;
 let enAttente = [];
 let missionOuverte = null;
+// après une acceptation, la carte se recadre sur toutes les livraisons
+let recadrer = false;
 // trajets calculés par le RoutingService, gardés pour l'animation après l'acceptation
 // { points, suitLaRoute, velo } : le tracé ORS s'il y en a un, sinon les étapes reliées en ligne droite,
 // et les stations JCDecaux si le trajet se fait en Vélo'v
@@ -136,6 +143,18 @@ function lieuDepart() {
     return LIEUX_LIVRAISON.find(lieu => lieu.id === elements.depart.value) ?? LIEUX_LIVRAISON[0];
 }
 
+function pluriel(nombre, mot) {
+    return `${nombre} ${mot}${nombre > 1 ? "s" : ""}`;
+}
+
+function libelleTrajet(job) {
+    return `${nomLieu(job.request.pickup, "Restaurant")} → ${nomLieu(job.request.dropoff, "Client")}`;
+}
+
+function parHeureLimite(a, b) {
+    return new Date(a.deadline) - new Date(b.deadline);
+}
+
 /* ---------- Affichage ---------- */
 
 const LIBELLES_STATUT = { AVAILABLE: "Disponible", DELIVERING: "En livraison", OFFLINE: "Hors ligne" };
@@ -143,7 +162,8 @@ const LIBELLES_STATUT = { AVAILABLE: "Disponible", DELIVERING: "En livraison", O
 function afficherStatut() {
     const enLigne = moi.status !== "OFFLINE";
     elements.titre.textContent = `Bonjour ${moi.name}`;
-    elements.sousTitre.textContent = course ? "Une livraison est en cours."
+    elements.sousTitre.textContent = mesCourses.length
+        ? `${pluriel(mesCourses.length, "livraison")} en cours. Vous pouvez accepter d’autres missions.`
         : enLigne ? "Vous êtes en ligne : les nouvelles missions apparaissent ici." : "Passez en ligne pour recevoir des missions.";
     elements.texteBadge.textContent = LIBELLES_STATUT[moi.status] ?? moi.status;
     elements.badge.classList.toggle("badge--neutre", !enLigne);
@@ -177,21 +197,69 @@ function etapeCourse() {
 
 const ACTIONS = ["Partir vers le restaurant", "J’ai récupéré le repas", "Partir vers le client", "Confirmer la livraison"];
 
+// le tracé (et le Vélo'v) part du restaurant ; si le livreur a récupéré une autre commande depuis, il va tout droit
+function trajetSuivi(etape) {
+    const trajet = trajets.get(course.id);
+    return etape === 2 && !estArrive(moi.position, course.request.pickup) ? null : trajet;
+}
+
+const ETATS_COURSE = { ACCEPTED: "Repas à récupérer", PICKED_UP: "Repas récupéré" };
+let signatureCourses = "";
+
+function afficherListeCourses() {
+    const plusieurs = mesCourses.length > 1;
+    elements.surTitreCourse.textContent = plusieurs ? `${mesCourses.length} livraisons en cours` : "Livraison en cours";
+    elements.listeCourses.hidden = !plusieurs;
+    // comme pour les missions : on ne refait les boutons que si quelque chose a changé
+    const signature = plusieurs ? JSON.stringify([mesCourses.map(job => [job.id, job.status]), course.id, occupe]) : "";
+    if (signature === signatureCourses) return;
+    signatureCourses = signature;
+    elements.listeCourses.replaceChildren(...(plusieurs ? mesCourses : []).map(job => {
+        const item = document.createElement("li");
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.className = "livreur__course-choix";
+        bouton.setAttribute("aria-pressed", String(job.id === course.id));
+        bouton.disabled = occupe;
+        const titre = document.createElement("span");
+        titre.className = "livreur__course-titre";
+        titre.textContent = libelleTrajet(job);
+        const etat = document.createElement("span");
+        etat.className = "livreur__course-etat";
+        etat.textContent = `${ETATS_COURSE[job.status] ?? job.status} · avant ${formaterHeure(job.deadline)}`;
+        bouton.append(titre, etat);
+        bouton.addEventListener("click", () => choisirCourse(job.id));
+        item.append(bouton);
+        return item;
+    }));
+}
+
+function choisirCourse(id) {
+    if (occupe || id === course?.id) return;
+    course = mesCourses.find(job => job.id === id) ?? course;
+    notifier("");
+    afficher();
+    // les boutons ont été refaits : on garde le focus sur celui choisi
+    elements.listeCourses.querySelector('[aria-pressed="true"]')?.focus();
+    plan.cadrer([moi.position, course.request.pickup, course.request.dropoff], true);
+}
+
 function afficherCourse() {
     elements.course.hidden = !course;
-    elements.missions.hidden = Boolean(course) || moi.status === "OFFLINE";
+    // les missions disponibles restent visibles pendant une livraison, sauf quand on en regarde une
+    elements.missions.hidden = Boolean(missionOuverte) || moi.status === "OFFLINE";
     if (!course) return;
-    elements.details.hidden = true;
+    afficherListeCourses();
 
     const { pickup, dropoff } = course.request;
     const etape = etapeCourse();
-    elements.titreCourse.textContent = `${nomLieu(pickup, "Restaurant")} → ${nomLieu(dropoff, "Client")}`;
-    elements.texteCourse.textContent = `${course.request.itemCount} article${course.request.itemCount > 1 ? "s" : ""} · `
+    elements.titreCourse.textContent = libelleTrajet(course);
+    elements.texteCourse.textContent = `${pluriel(course.request.itemCount, "article")} · `
         + `${formaterPrix(course.price)} · à livrer avant ${formaterHeure(course.deadline)}`;
     elements.etapes.replaceChildren();
     ajouterEtape(`Aller à ${nomLieu(pickup, "au restaurant")}`, etape > 0 ? "terminee" : "active");
     ajouterEtape("Récupérer le repas", etape > 1 ? "terminee" : etape === 1 ? "active" : "a-venir");
-    const velo = trajets.get(course.id)?.velo;
+    const velo = trajetSuivi(etape)?.velo;
     if (velo) {
         ajouterEtape(`Prendre un Vélo'v à la station ${velo.prise.nom}`, etape > 2 ? "terminee" : etape === 2 ? "active" : "a-venir");
         ajouterEtape(`Déposer le vélo à la station ${velo.depot.nom}`, etape > 2 ? "terminee" : "a-venir");
@@ -239,18 +307,27 @@ function afficherCarte() {
         plan.placer("moi", moi.position, `${moi.name} (vous)`, "livreur");
         points.push(moi.position);
     }
-    const jobs = course ? [course] : missionOuverte ? [missionOuverte.job] : enAttente;
-    for (const job of jobs) {
-        plan.placer(`retrait-${job.id}`, job.request.pickup, nomLieu(job.request.pickup, "Restaurant"));
-        cles.add(`retrait-${job.id}`);
-        points.push(job.request.pickup);
-        if (course || missionOuverte) {
+    const placerMission = (job, avecRetrait, avecDepot) => {
+        if (avecRetrait) {
+            plan.placer(`retrait-${job.id}`, job.request.pickup, nomLieu(job.request.pickup, "Restaurant"));
+            cles.add(`retrait-${job.id}`);
+            points.push(job.request.pickup);
+        }
+        if (avecDepot) {
             plan.placer(`depot-${job.id}`, job.request.dropoff, nomLieu(job.request.dropoff, "Client"), "destination");
             cles.add(`depot-${job.id}`);
             points.push(job.request.dropoff);
         }
+    };
+    // mes livraisons : le restaurant tant que le repas n'est pas récupéré (toujours pour celle affichée)
+    for (const job of mesCourses) placerMission(job, job.status === "ACCEPTED" || job.id === course?.id, true);
+    if (missionOuverte) {
+        placerMission(missionOuverte.job, true, true);
+    } else {
+        for (const job of enAttente) placerMission(job, true, false);
     }
-    const trajet = trajets.get((course ?? missionOuverte?.job)?.id);
+    // la mission qu'on regarde passe avant la livraison affichée
+    const trajet = missionOuverte ? trajets.get(missionOuverte.job.id) : course ? trajetSuivi(etapeCourse()) : null;
     if (trajet) {
         plan.tracer("trajet", trajet.points, trajet.suitLaRoute);
         cles.add("trajet");
@@ -268,7 +345,7 @@ function afficherCarte() {
 function afficher() {
     afficherStatut();
     afficherCourse();
-    if (!course) afficherMissions();
+    afficherMissions();
     afficherCarte();
 }
 
@@ -278,11 +355,12 @@ async function actualiser() {
     if (occupe || document.hidden) return;
     try {
         moi = await lireMoi();
-        const mesMissions = await listerMesMissions();
         const avant = course?.id;
-        course = mesMissions[0] ?? null;
+        mesCourses = (await listerMesMissions()).sort(parHeureLimite);
+        // on reste sur la livraison choisie ; si elle est finie on passe à la plus pressée
+        course = mesCourses.find(job => job.id === avant) ?? mesCourses[0] ?? null;
         const nouvelleCourse = course && course.id !== avant;
-        enAttente = moi.status !== "OFFLINE" && !course ? await listerMissionsEnAttente() : [];
+        enAttente = moi.status !== "OFFLINE" ? await listerMissionsEnAttente() : [];
         if (missionOuverte && !enAttente.some(job => job.id === missionOuverte.job.id)) {
             fermerMission();
             notifier("Cette mission a été prise par un autre livreur.", true);
@@ -294,7 +372,12 @@ async function actualiser() {
         elements.contenu.hidden = false;
         plan.redimensionner();
         // une fois la page affichée, sinon la carte fait 0 px et Leaflet zoome au maximum
-        if (nouvelleCourse) plan.cadrer([moi.position, course.request.pickup, course.request.dropoff], true);
+        if (nouvelleCourse) {
+            plan.cadrer([moi.position, course.request.pickup, course.request.dropoff], true);
+        } else if (recadrer) {
+            plan.cadrer([moi.position, ...mesCourses.flatMap(job => [job.request.pickup, job.request.dropoff])], true);
+        }
+        recadrer = false;
     } catch (cause) {
         if (!moi) {
             elements.chargement.hidden = true;
@@ -326,7 +409,7 @@ async function ouvrirMission(job) {
     missionOuverte = { job, details: null };
     elements.details.hidden = false;
     elements.missions.hidden = true;
-    elements.titreDetails.textContent = `${nomLieu(job.request.pickup, "Restaurant")} → ${nomLieu(job.request.dropoff, "Client")}`;
+    elements.titreDetails.textContent = libelleTrajet(job);
     elements.infosDetails.replaceChildren();
     elements.alerteDetails.hidden = true;
     elements.boutonAccepter.disabled = true;
@@ -348,7 +431,11 @@ async function ouvrirMission(job) {
             ajouterInfo("Déposer le vélo", `Station ${trajet.velo.depot.nom}`);
         }
         ajouterInfo("Trajet", `${Math.round(details.route?.distance ?? job.distance)} m · ${minutes(details.route?.duration) ?? "?"} min`);
-        ajouterInfo("Tournée complète", `${minutes(details.tour?.duration) ?? "?"} min`);
+        // PS7 calcule la tournée avec les livraisons déjà acceptées
+        const tournee = `${minutes(details.tour?.duration) ?? "?"} min`;
+        const avec = mesCourses.length > 1 ? ` avec vos ${mesCourses.length} livraisons`
+            : mesCourses.length === 1 ? " avec votre livraison en cours" : "";
+        ajouterInfo("Tournée complète", `${tournee}${avec}`);
         ajouterInfo("À livrer avant", formaterHeure(job.deadline));
         if (details.groupedJobIds?.length) {
             ajouterInfo("Regroupement", `${details.groupedJobIds.length} autre${details.groupedJobIds.length > 1 ? "s" : ""} mission${details.groupedJobIds.length > 1 ? "s" : ""} sur le chemin`);
@@ -382,7 +469,7 @@ function ajouterInfo(libelle, valeur) {
 function fermerMission() {
     missionOuverte = null;
     elements.details.hidden = true;
-    elements.missions.hidden = Boolean(course) || moi?.status === "OFFLINE";
+    elements.missions.hidden = moi?.status === "OFFLINE";
     if (moi) afficherCarte();
 }
 
@@ -434,16 +521,22 @@ async function faireEtape() {
             course = await confirmerRecuperation(course.followId);
             notifier("Repas récupéré, le client est prévenu.");
         } else if (etape === 2) {
-            const trajet = trajets.get(course.id);
+            const trajet = trajetSuivi(etape);
             await rouler(trajet ? [moi.position, ...trajet.points.slice(1)] : [moi.position, dropoff], dropoff.name);
             notifier(`Arrivé à ${nomLieu(dropoff, "chez le client")}.`);
         } else {
             await confirmerLivraison(course.followId);
             trajets.delete(course.id);
             garderTrajets();
-            notifier("Livraison terminée, merci !");
+            notifier(`Livraison terminée, merci !${resteApres()}`);
         }
     });
+}
+
+// après avoir fini ou abandonné la livraison affichée
+function resteApres() {
+    const reste = mesCourses.length - 1;
+    return reste > 0 ? ` Encore ${pluriel(reste, "livraison")} en cours.` : "";
 }
 
 /* ---------- Évènements ---------- */
@@ -485,7 +578,8 @@ elements.boutonEchec.addEventListener("click", async () => {
         await signalerEchec(course.followId);
         trajets.delete(course.id);
         garderTrajets();
-        notifier("Échec signalé. Vous êtes de nouveau disponible.");
+        const reste = resteApres();
+        notifier(`Échec signalé.${reste || " Vous êtes de nouveau disponible."}`);
     });
 });
 
@@ -496,7 +590,11 @@ elements.boutonAccepter.addEventListener("click", () => {
         await accepterMission(job.id);
         missionOuverte = null;
         elements.details.hidden = true;
-        notifier("Mission acceptée : direction le restaurant.");
+        recadrer = true;
+        // on revient sur les missions disponibles pour pouvoir en prendre d'autres
+        notifier(mesCourses.length
+            ? "Mission acceptée, ajoutée à vos livraisons. Vous pouvez en accepter d’autres."
+            : "Mission acceptée : direction le restaurant. Vous pouvez en accepter d’autres.");
     });
 });
 
