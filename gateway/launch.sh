@@ -9,6 +9,8 @@ PIDS_FICHIER="$LOGS/.pids"
 COO_DIR=${COO_DIR:-"$(dirname "$RACINE")/coo-si4-26-27-coo-steats-group-2"}
 COO_STOCKAGE=${COO_STOCKAGE:-memory}
 COO_PORT=8082
+# 1 = livreur automatique dans la passerelle (option --auto)
+LIVREUR_AUTO=${LIVREUR_AUTO:-0}
 FRONT_PORT=8083
 PASSERELLE_PORT=${PASSERELLE_PORT:-8080}
 PORTS_PS7="5001 5002 5003 5004 5034 5081"
@@ -69,13 +71,15 @@ aide() {
 Usage : ./gateway/launch.sh <commande>
 
 Commandes :
-  start [--logs|--trace]
+  start [--auto] [--logs|--trace]
                      lance Docker (ActiveMQ, PostgreSQL, Keycloak) et tous les services
                      (PS7, COO, front, passerelle) en arrière-plan
+                     --auto : démo sans espace livreur, un livreur automatique accepte et livre
+                     chaque commande (acceptée en 2 s, livrée en 10 s environ)
   stop               arrête les services et les conteneurs Docker
-  restart [--logs|--trace]
+  restart [--auto] [--logs|--trace]
                      stop puis start
-  reset [--yes] [--logs|--trace]
+  reset [--yes] [--auto] [--logs|--trace]
                      remise à zéro pour une démo propre : efface les bases (missions, devis, livreurs,
                      messages ActiveMQ, comptes Keycloak inscrits, commandes du COO) puis relance tout.
                      Garde gateway/.env (mots de passe). --yes : sans confirmation
@@ -94,7 +98,7 @@ Variables :
 Exemples :
   ./gateway/launch.sh start --logs
   PASSERELLE_PORT=8090 ./gateway/launch.sh restart
-  ./gateway/launch.sh reset --yes
+  ./gateway/launch.sh reset --yes --auto
   ./gateway/launch.sh logs passerelle coo
   ./gateway/launch.sh logs --trace
 
@@ -382,7 +386,9 @@ docker compose -f gateway/compose.yaml down -v"
     info "Front"
     lancer front "$RACINE" dotnet run --no-build --project front-end/PolyMiam.FrontService
     info "Passerelle"
-    lancer passerelle "$RACINE" env ASPNETCORE_ENVIRONMENT=Development \
+    local auto=false
+    [ "$LIVREUR_AUTO" = 1 ] && auto=true
+    lancer passerelle "$RACINE" env ASPNETCORE_ENVIRONMENT=Development Gateway__LivreurAuto="$auto" \
         dotnet run --no-build --project gateway/Gateway --no-launch-profile --urls "http://localhost:$PASSERELLE_PORT"
     set +m
 
@@ -401,6 +407,7 @@ docker compose -f gateway/compose.yaml down -v"
     echo
     if [ "$problemes" = 0 ]; then
         info "PolyMiam est lancé"
+        [ "$LIVREUR_AUTO" = 1 ] && info "Livreur automatique actif : les commandes sont acceptées et livrées sans l'espace livreur"
     else
         attention "PolyMiam est lancé mais des services sont en erreur (voir au-dessus)"
     fi
@@ -421,8 +428,26 @@ EOF
 
 # ---------- main ----------
 
+# --auto, --yes, --logs, --trace dans n'importe quel ordre
+OUI=""
+SUITE=""
+options_lancement() {
+    local option
+    for option in "$@"; do
+        case $option in
+            --auto) LIVREUR_AUTO=1 ;;
+            --yes) OUI=--yes ;;
+            --logs | --trace) SUITE=$option ;;
+            *)
+                aide
+                exit 1
+                ;;
+        esac
+    done
+}
+
 suite_start() {
-    case $1 in
+    case $SUITE in
         --logs) logs ;;
         --trace) logs --trace ;;
     esac
@@ -432,14 +457,21 @@ commande=${1:-help}
 [ $# -gt 0 ] && shift
 case "$commande" in
     start)
+        options_lancement "$@"
         start
-        suite_start "${1:-}"
+        suite_start
         ;;
     stop) stop ;;
     restart)
+        options_lancement "$@"
         stop
         start
-        suite_start "${1:-}"
+        suite_start
+        ;;
+    reset)
+        options_lancement "$@"
+        reset "$OUI" || exit 0
+        suite_start
         ;;
     reset)
         oui=""
