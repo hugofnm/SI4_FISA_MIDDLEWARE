@@ -7,6 +7,8 @@ public record CompteCoo(Guid Id, string Username, string? CampusStatus);
 
 public record Proprietaire(Guid? UserId, int Statut, string? Corps, string? TypeContenu);
 
+// appels au COO pour l'authentification (comptes) et le contrôle d'accès (propriétaire d'une commande).
+// Aucun appel de livraison : le COO va lui-même chercher l'état de ses missions PS7
 public sealed class CooClient(HttpClient http, IMemoryCache cache)
 {
     private static readonly string[] StatutsCampus = ["STUDENT", "STAFF", "NONE"];
@@ -69,34 +71,6 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         return new Proprietaire(commande.UserId, StatusCodes.Status200OK, null, null);
     }
 
-    // statut actuel de la commande (pas en cache, il change)
-    public async Task<string?> StatutCommandeAsync(Guid orderId, CancellationToken ct)
-    {
-        var commande = await http.GetFromJsonAsync<StatutCoo>($"/api/orders/{orderId}", ct);
-        return commande?.Status;
-    }
-
-    // statuts envoyés un par un, le COO ignore ceux qui ne suivent pas la séquence
-    // false si le COO est injoignable (on pourra réessayer)
-    public async Task<bool> StatutsLivraisonAsync(Guid orderId, IEnumerable<string> statuts, ILogger logger)
-    {
-        foreach (var statut in statuts)
-        {
-            try
-            {
-                using var reponse = await http.PostAsJsonAsync($"/api/deliveries/{orderId}/status", new { status = statut });
-                if (!reponse.IsSuccessStatusCode)
-                    logger.LogWarning("Statut {Statut} refusé par le COO pour {OrderId} : {Code}", statut, orderId, (int)reponse.StatusCode);
-            }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-            {
-                logger.LogWarning("Statut {Statut} pas envoyé au COO pour {OrderId} : {Message}", statut, orderId, e.Message);
-                return false;
-            }
-        }
-        return true;
-    }
-
     public static bool EstPanne(Exception e, HttpContext context) =>
         e is HttpRequestException || (e is TaskCanceledException && !context.RequestAborted.IsCancellationRequested);
 
@@ -111,6 +85,4 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
     }
 
     private record CommandeCoo(Guid UserId);
-
-    private record StatutCoo(string? Status);
 }

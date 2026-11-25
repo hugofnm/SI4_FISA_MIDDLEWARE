@@ -20,7 +20,6 @@ builder.Services.AddHttpClient<CooClient>((services, http) =>
 }).AddHttpMessageHandler(() => new TraceCoo());
 builder.Services.AddSingleton<IPs7Client, Ps7Client>();
 builder.Services.AddSingleton<Livreurs>();
-builder.Services.AddHostedService<SuiviLivraisons>();
 builder.Services.AddHostedService<LivreurAuto>();
 
 builder.Services.AddReverseProxy().AddTransforms(GatewayRoutes.Transformations);
@@ -31,6 +30,8 @@ var app = builder.Build();
 var options = app.Services.GetRequiredService<IOptions<GatewayOptions>>().Value;
 app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Job}, Keycloak {Keycloak}",
     options.FrontUrl, options.CooUrl, options.JobServiceUrl, options.Oidc.Authority);
+if (string.IsNullOrEmpty(options.CleServiceCoo))
+    app.Logger.LogWarning("Gateway:CleServiceCoo vide : le COO ne pourra pas demander de devis ni de livraison à PS7");
 
 app.UseTrace();
 app.UseVerificationOrigine();
@@ -39,6 +40,7 @@ app.UseAuthorization();
 
 app.MapAuthentification();
 app.MapPs7().RequireAuthorization(Acces.Connecte);
+app.MapServicePs7();
 app.MapLivreur().RequireAuthorization(Acces.Livreur);
 app.MapCampus().RequireAuthorization(Acces.Admin);
 

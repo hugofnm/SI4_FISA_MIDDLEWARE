@@ -52,9 +52,12 @@ public sealed class GatewayRoutes : IProxyConfigProvider
         new("commande", "GET", "/orders/{orderId}", Acces.Connecte, Controles.Commande),
         new("ajout-plat", "POST", "/orders/{orderId}/dishes", Acces.Connecte, Controles.Commande),
         new("retrait-plat", "DELETE", "/orders/{orderId}/dishes/{dishId}", Acces.Connecte, Controles.Commande),
+        new("suggestions", "GET", "/orders/{orderId}/suggestions", Acces.Connecte, Controles.Commande),
         new("lieu-livraison", "PUT", "/orders/{orderId}/delivery-location", Acces.Connecte, Controles.Commande),
         new("heures-livraison", "GET", "/orders/{orderId}/delivery-times", Acces.Connecte, Controles.Commande),
         new("heure-livraison", "PUT", "/orders/{orderId}/delivery-time", Acces.Connecte, Controles.Commande),
+        // le COO demande lui-même le devis à PS7 (et l'accepte au paiement)
+        new("devis-livraison", "POST", "/orders/{orderId}/delivery-quote", Acces.Connecte, Controles.Commande),
         new("validation", "POST", "/orders/{orderId}/validation", Acces.Connecte, Controles.Commande),
         new("paiement", "POST", "/orders/{orderId}/payment", Acces.Connecte, Controles.Commande),
         new("suivi-livraison", "GET", "/orders/{orderId}/delivery", Acces.Connecte, Controles.Commande),

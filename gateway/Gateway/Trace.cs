@@ -56,9 +56,11 @@ public static class Trace
         else if (keycloak.Length > 0 && location.StartsWith(new Uri(keycloak).GetLeftPart(UriPartial.Authority)))
             appels.Add("keycloak (redirection)");
 
-        var origine = Uri.TryCreate(requete.Headers.Referer.ToString(), UriKind.Absolute, out var referer)
-            ? $"front ({referer.AbsolutePath})"
-            : "navigateur";
+        var origine = requete.Path.StartsWithSegments("/api/service")
+            ? "coo (service)"
+            : Uri.TryCreate(requete.Headers.Referer.ToString(), UriKind.Absolute, out var referer)
+                ? $"front ({referer.AbsolutePath})"
+                : "navigateur";
         // ps7 (JobService.GetDriverJobs) ×3 plutôt que 3 fois la même chose
         var groupes = appels.GroupBy(appel => appel).Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key);
         var suite = appels.Count > 0 ? string.Join(", ", groupes) : "passerelle seule";

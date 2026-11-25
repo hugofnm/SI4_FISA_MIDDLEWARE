@@ -16,8 +16,9 @@ public class GatewayOptions
     // tracé restaurant -> client affiché au client sur la page de suivi
     public string RoutingServiceUrl { get; set; } = "http://localhost:5081/RoutingService.svc";
 
-    // ActiveMQ de PS7, pour renvoyer les statuts de livraison au COO (vide = désactivé)
-    public string BrokerUrl { get; set; } = "";
+    // clé que le COO envoie (en-tête X-Service-Key) pour appeler PS7 par /api/service/ps7 ; dans les user-secrets
+    // ou Gateway__CleServiceCoo (launch.sh). Vide : le COO ne peut pas joindre PS7
+    public string CleServiceCoo { get; set; } = "";
 
     // démo sans espace livreur : un livreur automatique accepte et livre chaque mission (launch.sh --auto)
     public bool LivreurAuto { get; set; }
