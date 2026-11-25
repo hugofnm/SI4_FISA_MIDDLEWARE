@@ -98,6 +98,17 @@
     gap: var(--espace-m);
 }
 
+/* Une section par type de plat (entrées, plats, desserts, boissons). */
+.categorie-carte + .categorie-carte {
+    margin-top: var(--espace-xl);
+}
+
+.categorie-carte__titre {
+    margin-bottom: var(--espace-m);
+    font-size: var(--taille-titre-petit);
+    font-weight: var(--graisse-forte);
+}
+
 .liste-plats {
     display: grid;
     gap: 16px;
