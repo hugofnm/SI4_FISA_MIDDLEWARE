@@ -1,20 +1,26 @@
 // PS7 veut des coordonnées GPS, le COO n'a que du texte
 // positions OpenStreetMap
 
-const CENTRE_CAMPUS = { latitude: 45.7820, longitude: 4.8700 };
+const CENTRE_LIVRAISON = { latitude: 45.7852, longitude: 4.8419 };
 
 export const LIEUX_LIVRAISON = [
-    { id: "bu", titre: "BU Sciences", adresse: "Bibliothèque universitaire Sciences, 20 avenue Gaston Berger, Villeurbanne", position: { latitude: 45.78197, longitude: 4.87049 } },
-    { id: "nautibus", titre: "Nautibus", adresse: "Bâtiment Nautibus, rue Ada Byron, Villeurbanne", position: { latitude: 45.78218, longitude: 4.86564 } },
-    { id: "insa", titre: "INSA Lyon", adresse: "INSA Lyon, avenue Albert Einstein, Villeurbanne", position: { latitude: 45.78309, longitude: 4.87599 } },
-    { id: "astree", titre: "Astrée", adresse: "Bâtiment Astrée, 6 avenue Gaston Berger, Villeurbanne", position: { latitude: 45.78339, longitude: 4.87042 } }
+    { id: "L1", titre: "Entrée Ouest", adresse: "Rue de l'Oratoire, Lyon", position: { latitude: 45.784258, longitude: 4.840034 } },
+    { id: "L2", titre: "Entrée Nord", adresse: "Rue de Margnolles, Caluire-et-Cuire", position: { latitude: 45.787870, longitude: 4.843133 } },
+    { id: "L3", titre: "Entrée Est", adresse: "Rue de l'Orangerie, Lyon", position: { latitude: 45.783486, longitude: 4.842457 } }
 ];
 
-// restaurants autour du campus (pickupLocation du COO)
+// emplacements des restaurants (pickupLocation du COO)
 const RETRAITS = [
-    { debut: "Place Charles Hernu", position: { latitude: 45.77019, longitude: 4.86353 } },
-    { debut: "Part-Dieu", position: { latitude: 45.76133, longitude: 4.85590 } },
-    { debut: "Place de la Croix-Rousse", position: { latitude: 45.77489, longitude: 4.83208 } }
+    { rue: "Rue Pasteur", position: { latitude: 45.790296, longitude: 4.841807 } },
+    { rue: "Avenue Leclerc", position: { latitude: 45.744016, longitude: 4.829962 } },
+    { rue: "Rue Abbé Lemire", position: { latitude: 45.787994, longitude: 4.846837 } },
+    { rue: "Quai Bellevue", position: { latitude: 45.782590, longitude: 4.844129 } },
+    { rue: "Place Commandant Arnaud", position: { latitude: 45.779776, longitude: 4.835381 } },
+    { rue: "Grande Rue de la Croix-Rousse", position: { latitude: 45.776191, longitude: 4.832355 } },
+    { rue: "Allée Achille Lignon", position: { latitude: 45.783950, longitude: 4.852546 } },
+    { rue: "Rue Président Édouard Herriot", position: { latitude: 45.765499, longitude: 4.834347 } },
+    { rue: "Place du Marché", position: { latitude: 45.774500, longitude: 4.805446 } },
+    { rue: "Rue de Cuire", position: { latitude: 45.777338, longitude: 4.830061 } }
 ];
 
 export function lieuParId(id) {
@@ -26,8 +32,16 @@ export function lieuParTitre(titre) {
 }
 
 export function positionRetrait(restaurant) {
-    const retrait = RETRAITS.find(r => (restaurant?.pickupLocation ?? "").startsWith(r.debut));
-    return { ...(retrait?.position ?? CENTRE_CAMPUS), name: restaurant?.name ?? "Restaurant" };
+    const nom = restaurant?.name ?? "Restaurant";
+    const adresse = (restaurant?.pickupLocation ?? "").toLowerCase();
+    let retrait = RETRAITS.find(r => adresse.includes(r.rue.toLowerCase()));
+    // adresse inconnue : on lui donne toujours le même emplacement d'après son nom
+    if (!retrait && restaurant?.name) {
+        let somme = 0;
+        for (const lettre of nom) somme += lettre.charCodeAt(0);
+        retrait = RETRAITS[somme % RETRAITS.length];
+    }
+    return { ...(retrait?.position ?? CENTRE_LIVRAISON), name: nom };
 }
 
 export function positionLivraison(lieu) {
