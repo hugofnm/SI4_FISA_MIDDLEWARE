@@ -47,6 +47,11 @@ function nombreArticles(commande) {
     return commande.lines.reduce((total, ligne) => total + ligne.quantity, 0);
 }
 
+// Repas et livraison ; le prix du repas seul si le COO n'a pas gardé le devis de livraison.
+function prixTotal(commande) {
+    return commande.finalPrice + Number(commande.livraison?.deliveryPrice ?? 0);
+}
+
 function libelleJour(valeur) {
     const date = new Date(valeur);
     const debutDuJour = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -154,7 +159,7 @@ function creerListeCommandesPassees(liste, niveauTitre) {
         const fleche = element("span", "", "→");
         fleche.setAttribute("aria-hidden", "true");
         lien.append(fleche);
-        droite.append(element("strong", "", formaterPrix(commande.finalPrice)), lien);
+        droite.append(element("strong", "", formaterPrix(prixTotal(commande))), lien);
 
         item.append(gauche, droite);
         ul.append(item);
