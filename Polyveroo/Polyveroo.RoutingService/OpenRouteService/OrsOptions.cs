@@ -6,7 +6,7 @@ public class OrsOptions
 
     public bool Enabled { get; set; } = true;
 
-    public string BaseUrl { get; set; } = "https://api.openrouteservice.org/";
+    public string BaseUrl { get; set; } = "https://api.heigit.org/";
     public string ApiKey { get; set; } = "";
     public string Profile { get; set; } = "foot-walking";
     // pour le trajet entre les 2 stations JCDecaux

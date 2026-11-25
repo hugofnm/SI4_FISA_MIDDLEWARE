@@ -47,7 +47,7 @@ public class OrsClient
             instructions = false
         };
         // en geojson pour avoir le tracé en clair, sans décoder de polyline
-        var response = Post<OrsGeoJsonResponse>($"v2/directions/{profile}/geojson", body);
+        var response = Post<OrsGeoJsonResponse>($"openrouteservice/v2/directions/{profile}/geojson", body);
 
         // si départ == arrivée ORS renvoie un summary vide {}, du coup Distance et Duration restent à 0
         if (response.Features.Count == 0)
@@ -89,7 +89,7 @@ public class OrsClient
         if (dropoffsOnly.Count > 0)
             body["jobs"] = dropoffsOnly;
         body["options"] = new { g = true }; // sinon vroom renvoie pas la distance
-        var response = Post<OrsOptimizationResponse>("optimization", body);
+        var response = Post<OrsOptimizationResponse>("vroom/v0", body);
 
         if (response.Unassigned.Count > 0 || response.Routes.Count == 0)
             throw new OrsException("ORS n'a pas réussi à placer tous les jobs dans la tournée.");
@@ -119,7 +119,7 @@ public class OrsClient
             if (!response.IsSuccessStatusCode)
             {
                 var status = (int)response.StatusCode;
-                var unavailable = status == 403 || status == 429 || status >= 500;
+                var unavailable = status == 403 || status == 410 || status == 429 || status >= 500;
                 if (unavailable)
                     _pausedUntil = DateTime.UtcNow + _options.PauseAfterError;
                 throw new OrsException($"HTTP {status} {ReadError(json)}", null, unavailable);

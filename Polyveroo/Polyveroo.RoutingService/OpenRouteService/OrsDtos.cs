@@ -3,7 +3,7 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.RoutingService.OpenRouteService;
 
-// réponse de /v2/directions/{profile}/geojson : une feature avec le tracé et le résumé
+// réponse de openrouteservice/v2/directions/{profile}/geojson : une feature avec le tracé et le résumé
 public class OrsGeoJsonResponse
 {
     [JsonPropertyName("features")] public List<OrsFeature> Features { get; set; } = new();

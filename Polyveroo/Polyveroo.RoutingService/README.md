@@ -8,8 +8,8 @@ Service SOAP (CoreWCF) qui implémente `IRoutingService` de la SharedLibrary.
 
 | Opération | Appel ORS | Résultat |
 |---|---|---|
-| `ComputeFastestRoute(from, to)` | `POST v2/directions/foot-walking` avec `preference = fastest`, puis la variante vélo (voir plus bas) | le plus rapide entre la marche seule (Départ, Arrivée) et marche → vélo → marche (Départ, Prise vélo, Dépôt vélo, Arrivée), distance (m) et durée |
-| `ComputeGroupedRoute(start, jobs)` | `POST optimization` (VROOM), chaque job = un pickup puis un dropoff, sauf un colis déjà récupéré (`PICKED_UP`) qui n'a plus que son dropoff | Départ puis les pickups / dropoffs dans l'ordre optimisé |
+| `ComputeFastestRoute(from, to)` | `POST openrouteservice/v2/directions/foot-walking` avec `preference = fastest`, puis la variante vélo (voir plus bas) | le plus rapide entre la marche seule (Départ, Arrivée) et marche → vélo → marche (Départ, Prise vélo, Dépôt vélo, Arrivée), distance (m) et durée |
+| `ComputeGroupedRoute(start, jobs)` | `POST vroom/v0` (VROOM), chaque job = un pickup puis un dropoff, sauf un colis déjà récupéré (`PICKED_UP`) qui n'a plus que son dropoff | Départ puis les pickups / dropoffs dans l'ordre optimisé |
 | `EstimateRoute(from, to)` | aucun (version simple, voir plus bas) | Départ et Arrivée, distance et durée estimées à pied à vol d'oiseau |
 
 Pour juste comparer des distances (trier des livreurs, des stations...), pas besoin d'appeler ce service :
@@ -37,7 +37,7 @@ ou proxy / ORS en erreur sur cette partie (juste un warning dans les logs).
 La version simple est utilisée :
 - partout si `OpenRouteService:Enabled` vaut `false` (dev sans clé, ou pour ne pas griller le quota) ;
 - en secours quand ORS est indisponible : timeout (10 s), ORS injoignable, HTTP 429 (trop de requêtes dans la minute),
-  HTTP 403 (quota du jour dépassé, mais aussi clé refusée, ORS renvoie le même code) ou HTTP 5xx. Après une de ces
+  HTTP 403 (quota du jour dépassé, mais aussi clé refusée, ORS renvoie le même code), HTTP 410 (URL retirée) ou HTTP 5xx. Après une de ces
   erreurs on n'appelle plus ORS pendant 1 min (`PauseAfterError`), sinon chaque requête attendrait encore le timeout.
   Les trajets déjà en cache restent servis pendant la pause.
 
@@ -61,7 +61,7 @@ Les requêtes de test sont dans `docs/test-endpoint/RoutingService.insomnia.json
 
 ## Cache
 
-Les itinéraires ORS (`v2/directions`, à pied et à vélo) sont gardés dans un `Cache<OrsSummary>` (SharedLibrary),
+Les itinéraires ORS (`openrouteservice/v2/directions`, à pied et à vélo) sont gardés dans un `Cache<OrsSummary>` (SharedLibrary),
 clé `profil|from|to`, TTL de 24 h (`OpenRouteService:DirectionsTtl`) :
 
 - à pied et à vélo il n'y a pas de trafic, un trajet entre deux points ne change pas d'une heure à l'autre.
