@@ -2,46 +2,109 @@ using System.Net;
 using System.Net.Http.Json;
 using System.ServiceModel;
 using System.Text.Json;
+using Polyveroo.SharedLibrary.Models.Enums;
 using Xunit;
 
 namespace Gateway.Tests;
 
+// accès du COO à PS7 (service à service) et ce qui reste de PS7 côté navigateur
 [Collection(PasserelleCollection.Nom)]
 public class Ps7Tests(PasserelleFixture passerelle)
 {
-    [Fact]
-    public async Task Job_IsCamelCaseJson_WithUtcDeadline()
+    private static object Demande(Guid commande) => new
     {
-        var mission = await passerelle.Client("alice").GetFromJsonAsync<JsonElement>($"/api/ps7/jobs/{FauxPs7.JobConnu}");
+        pickup = new { latitude = 48.8428, longitude = 2.3496, name = "La Tavola" },
+        dropoff = new { latitude = 48.8483, longitude = 2.3448, name = "12 rue des Écoles" },
+        itemCount = 2,
+        weight = 0.9,
+        urgency = "NORMAL",
+        reference = commande.ToString(),
+        deliverAt = "2026-11-18T12:45:00Z",
+    };
 
-        Assert.Equal(FauxPs7.JobConnu.ToString(), mission.GetProperty("id").GetString());
-        Assert.Equal("ACCEPTED", mission.GetProperty("status").GetString());
-        Assert.Equal("2026-11-18T12:41:00Z", mission.GetProperty("deadline").GetString());
-        Assert.Equal("La Tavola", mission.GetProperty("request").GetProperty("pickup").GetProperty("name").GetString());
-        Assert.Equal(48.8483, mission.GetProperty("request").GetProperty("dropoff").GetProperty("latitude").GetDouble());
-        Assert.True(mission.TryGetProperty("followId", out _));
-        Assert.True(mission.TryGetProperty("driverId", out _));
+    [Theory]
+    [InlineData(null)]
+    [InlineData("mauvaise-cle")]
+    public async Task ServiceRoutes_WithoutTheCooKey_Give401(string? cle)
+    {
+        var coo = passerelle.ServiceCoo(cle);
+
+        var devis = await coo.PostAsJsonAsync("/api/service/ps7/quotes", Demande(FauxCoo.CommandeAlice));
+        var mission = await coo.GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, devis.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, mission.StatusCode);
+        Assert.Equal("Clé de service absente ou invalide.", (await devis.Content.ReadFromJsonAsync<ErreurApi>())!.Message);
     }
 
     [Fact]
-    public async Task TrackingAndDriver_AreTranslated()
+    public async Task BrowserSession_IsNotEnoughForServiceRoutes()
     {
-        var client = passerelle.Client("alice");
+        var reponse = await passerelle.Client("alice").GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
 
-        var suivi = await client.GetFromJsonAsync<JsonElement>($"/api/ps7/tracking/{Guid.NewGuid()}");
-        Assert.Equal("PICKED_UP", suivi.GetProperty("status").GetString());
-        Assert.Equal(2.3481, suivi.GetProperty("position").GetProperty("longitude").GetDouble());
-
-        var livreur = await client.GetFromJsonAsync<JsonElement>($"/api/ps7/drivers/{Guid.NewGuid()}");
-        Assert.Equal("Tom", livreur.GetProperty("name").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, reponse.StatusCode);
     }
 
     [Theory]
-    [InlineData("/api/ps7/jobs/pas-un-guid", HttpStatusCode.BadRequest)]
-    [InlineData("/api/ps7/jobs/00000000-0000-4000-8000-000000000099", HttpStatusCode.NotFound)]
+    [InlineData("POST", "/api/ps7/quotes")]
+    [InlineData("POST", "/api/ps7/quotes/a2b4c6d8-0000-4000-8000-000000000002/acceptance")]
+    [InlineData("POST", "/api/ps7/jobs/6f1c2a3b-0000-4000-8000-000000000001/cancellation")]
+    [InlineData("GET", "/api/ps7/jobs/6f1c2a3b-0000-4000-8000-000000000001")]
+    [InlineData("GET", "/api/ps7/tracking/6f1c2a3b-0000-4000-8000-000000000001")]
+    public async Task Browser_CannotDriveDeliveriesAnymore(string methode, string chemin)
+    {
+        var reponse = await passerelle.Client("alice").SendAsync(new HttpRequestMessage(new HttpMethod(methode), chemin));
+
+        Assert.Equal(HttpStatusCode.NotFound, reponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Coo_QuotesThenAccepts_WithItsReferenceAndPromisedTime()
+    {
+        var coo = passerelle.ServiceCoo();
+
+        var devis = await coo.PostAsJsonAsync("/api/service/ps7/quotes", Demande(FauxCoo.CommandeAlice));
+        Assert.Equal(HttpStatusCode.OK, devis.StatusCode);
+        var quote = await devis.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(7.45m, quote.GetProperty("price").GetDecimal());
+        Assert.Equal("00:25:00", quote.GetProperty("estimatedTime").GetString());
+        Assert.Equal("2026-11-18T12:31:00Z", quote.GetProperty("expiresAt").GetString());
+        // ce que PS7 a reçu : la commande et l'heure promise du COO
+        Assert.Equal(FauxCoo.CommandeAlice.ToString(), passerelle.Ps7.DernierDevis!.Reference);
+        Assert.Equal(new DateTime(2026, 11, 18, 12, 45, 0, DateTimeKind.Utc), passerelle.Ps7.DernierDevis.DeliverAt);
+
+        var acceptation = await coo.PostAsync($"/api/service/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance", null);
+        Assert.Equal(HttpStatusCode.OK, acceptation.StatusCode);
+        var mission = await acceptation.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("PENDING", mission.GetProperty("status").GetString());
+        Assert.Equal(FauxCoo.CommandeAlice.ToString(), mission.GetProperty("request").GetProperty("reference").GetString());
+
+        var inconnu = await coo.PostAsync($"/api/service/ps7/quotes/{Guid.NewGuid()}/acceptance", null);
+        Assert.Equal(HttpStatusCode.NotFound, inconnu.StatusCode);
+    }
+
+    [Fact]
+    public async Task Coo_ReadsJobAndTracking_WithUtcTimes()
+    {
+        var coo = passerelle.ServiceCoo();
+
+        var mission = await coo.GetFromJsonAsync<JsonElement>($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
+        Assert.Equal("ACCEPTED", mission.GetProperty("status").GetString());
+        Assert.Equal("2026-11-18T12:41:00Z", mission.GetProperty("deadline").GetString());
+        var followId = mission.GetProperty("followId").GetString();
+
+        var suivi = await coo.GetFromJsonAsync<JsonElement>($"/api/service/ps7/tracking/{followId}");
+        Assert.Equal("PICKED_UP", suivi.GetProperty("status").GetString());
+        Assert.Equal("Tom", suivi.GetProperty("driverName").GetString());
+        Assert.Equal(2.3481, suivi.GetProperty("position").GetProperty("longitude").GetDouble());
+    }
+
+    [Theory]
+    [InlineData("/api/service/ps7/jobs/pas-un-guid", HttpStatusCode.BadRequest)]
+    [InlineData("/api/service/ps7/jobs/00000000-0000-4000-8000-000000000099", HttpStatusCode.NotFound)]
     public async Task Job_Errors_AreJson(string chemin, HttpStatusCode attendu)
     {
-        var reponse = await passerelle.Client("alice").GetAsync(chemin);
+        var reponse = await passerelle.ServiceCoo().GetAsync(chemin);
 
         Assert.Equal(attendu, reponse.StatusCode);
         var erreur = await reponse.Content.ReadFromJsonAsync<ErreurApi>();
@@ -50,16 +113,16 @@ public class Ps7Tests(PasserelleFixture passerelle)
     }
 
     [Fact]
-    public async Task ServiceDownOrSlow_Gives502Or504()
+    public async Task Ps7DownOrSlow_Gives502Or504()
     {
-        var client = passerelle.Client("alice");
+        var coo = passerelle.ServiceCoo();
         try
         {
             passerelle.Ps7.Panne = new EndpointNotFoundException("pas de service");
-            Assert.Equal(HttpStatusCode.BadGateway, (await client.GetAsync($"/api/ps7/jobs/{FauxPs7.JobConnu}")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadGateway, (await coo.GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}")).StatusCode);
 
             passerelle.Ps7.Panne = new TimeoutException();
-            Assert.Equal(HttpStatusCode.GatewayTimeout, (await client.GetAsync($"/api/ps7/jobs/{FauxPs7.JobConnu}")).StatusCode);
+            Assert.Equal(HttpStatusCode.GatewayTimeout, (await coo.GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}")).StatusCode);
         }
         finally
         {
@@ -68,112 +131,51 @@ public class Ps7Tests(PasserelleFixture passerelle)
     }
 
     [Fact]
-    public async Task Quote_ThenAcceptance()
-    {
-        var client = passerelle.Client("alice");
-        var demande = new
-        {
-            pickup = new { latitude = 48.8428, longitude = 2.3496, name = "La Tavola" },
-            dropoff = new { latitude = 48.8483, longitude = 2.3448, name = "12 rue des Écoles" },
-            itemCount = 2,
-            urgency = "NORMAL",
-        };
-
-        var devis = await (await client.PostAsJsonAsync("/api/ps7/quotes", demande)).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("00:25:00", devis.GetProperty("estimatedTime").GetString());
-        Assert.Equal(7.45m, devis.GetProperty("price").GetDecimal());
-
-        var acceptation = await client.PostAsync($"/api/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance", null);
-        Assert.Equal(HttpStatusCode.OK, acceptation.StatusCode);
-        var mission = await acceptation.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("PENDING", mission.GetProperty("status").GetString());
-
-        var dejaAcceptee = await client.PostAsync($"/api/ps7/quotes/{Guid.NewGuid()}/acceptance", null);
-        Assert.Equal(HttpStatusCode.NotFound, dejaAcceptee.StatusCode);
-    }
-
-    [Fact]
     public async Task Quote_InvalidBody_Gives400()
     {
-        var client = passerelle.Client("alice");
+        var coo = passerelle.ServiceCoo();
 
-        var vide = await client.PostAsync("/api/ps7/quotes", new StringContent("pas du json", System.Text.Encoding.UTF8, "application/json"));
+        var vide = await coo.PostAsync("/api/service/ps7/quotes",
+            new StringContent("pas du json", System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, vide.StatusCode);
 
-        var invalide = await client.PostAsJsonAsync("/api/ps7/quotes", new { itemCount = 0 });
+        var invalide = await coo.PostAsJsonAsync("/api/service/ps7/quotes", new { itemCount = 0 });
         Assert.Equal(HttpStatusCode.BadRequest, invalide.StatusCode);
         Assert.Contains("ItemCount", (await invalide.Content.ReadFromJsonAsync<ErreurApi>())!.Message);
     }
 
     [Fact]
-    public async Task Cancellation_BeforePickup_CancelsTheJob()
+    public async Task Coo_CancelsTheJob_UntilItIsPickedUp()
     {
-        var alice = passerelle.Client("alice");
-        var jobId = await MissionPour(alice, FauxCoo.CommandeAlice);
+        var coo = passerelle.ServiceCoo();
+        var annulable = await MissionPour(FauxCoo.CommandeAlice);
+        var recuperee = await MissionPour(FauxCoo.CommandeAlice);
+        passerelle.Ps7.Missions[recuperee].Status = JobStatus.PICKED_UP;
 
-        await alice.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
-        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
+        var annulation = await coo.PostAsync($"/api/service/ps7/jobs/{annulable}/cancellation", null);
+        var encore = await coo.PostAsync($"/api/service/ps7/jobs/{annulable}/cancellation", null);
+        var trop = await coo.PostAsync($"/api/service/ps7/jobs/{recuperee}/cancellation", null);
 
-        Assert.Equal(HttpStatusCode.OK, annulation.StatusCode);
         Assert.Equal("CANCELLED", (await annulation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
-        var encore = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
         Assert.Equal(HttpStatusCode.OK, encore.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, trop.StatusCode);
+        Assert.Equal(JobStatus.PICKED_UP, passerelle.Ps7.Missions[recuperee].Status);
     }
 
     [Fact]
-    public async Task Cancellation_OfSomeoneElsesJob_IsForbidden()
+    public async Task ServiceCall_IsTracedAsComingFromTheCoo()
     {
-        var jobId = await MissionPour(passerelle.Client("alice"), FauxCoo.CommandeAlice);
+        await passerelle.ServiceCoo().GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
 
-        var bob = passerelle.Client("bob");
-        Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await bob.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null)).StatusCode);
-    }
-
-    [Fact]
-    public async Task Cancellation_AfterPickup_Gives409()
-    {
-        var alice = passerelle.Client("alice");
-        var jobId = await MissionPour(alice, FauxCoo.CommandeAlice);
-        passerelle.Ps7.Missions[Guid.Parse(jobId)].Status = Polyveroo.SharedLibrary.Models.Enums.JobStatus.PICKED_UP;
-        await alice.PostAsync($"/api/coo/orders/{FauxCoo.CommandeAlice}/cancellation", null);
-
-        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
-
-        Assert.Equal(HttpStatusCode.Conflict, annulation.StatusCode);
-    }
-
-    [Fact]
-    public async Task Cancellation_WhileTheOrderIsNotCancelled_Gives409()
-    {
-        var alice = passerelle.Client("alice");
-        var jobId = await MissionPour(alice, FauxCoo.CommandeAliceEnCours);
-
-        var annulation = await alice.PostAsync($"/api/ps7/jobs/{jobId}/cancellation", null);
-
-        Assert.Equal(HttpStatusCode.Conflict, annulation.StatusCode);
-        Assert.Equal("PENDING", passerelle.Ps7.Missions[Guid.Parse(jobId)].Status.ToString());
-    }
-
-    [Fact]
-    public async Task Quote_ForSomeoneElsesOrder_IsForbidden()
-    {
-        var reponse = await passerelle.Client("alice").PostAsJsonAsync("/api/ps7/quotes", new
-        {
-            pickup = new { latitude = 48.8428, longitude = 2.3496 },
-            dropoff = new { latitude = 48.8483, longitude = 2.3448 },
-            reference = FauxCoo.CommandeBob.ToString(),
-        });
-
-        Assert.Equal(HttpStatusCode.Forbidden, reponse.StatusCode);
+        Assert.Contains(passerelle.Factory.Journal.Lignes, ligne =>
+            ligne.StartsWith($"TRACE coo (service) -> passerelle (GET /api/service/ps7/jobs/{FauxPs7.JobConnu})"));
     }
 
     [Fact]
     public async Task Route_IsGivenToTheOrderOwnerOnly()
     {
         var alice = passerelle.Client("alice");
-        var jobId = await MissionPour(alice, FauxCoo.CommandeAliceEnCours);
+        var jobId = await MissionPour(FauxCoo.CommandeAliceEnCours);
 
         var trajet = await alice.GetFromJsonAsync<JsonElement>($"/api/ps7/jobs/{jobId}/route");
         var chemin = trajet.GetProperty("path").EnumerateArray().ToList();
@@ -196,17 +198,15 @@ public class Ps7Tests(PasserelleFixture passerelle)
         Assert.NotNull(passerelle.Coo.Derniere($"/api/orders/{FauxCoo.CommandeAlice}/cancellation"));
     }
 
-    // devis avec la commande en référence, puis acceptation
-    internal static async Task<string> MissionPour(HttpClient client, Guid orderId)
+    // mission créée comme le fait le COO : devis avec la commande en référence, puis acceptation
+    private Task<Guid> MissionPour(Guid orderId) => MissionPour(passerelle, orderId);
+
+    internal static async Task<Guid> MissionPour(PasserelleFixture passerelle, Guid orderId)
     {
-        var devis = await client.PostAsJsonAsync("/api/ps7/quotes", new
-        {
-            pickup = new { latitude = 48.8428, longitude = 2.3496, name = "La Tavola" },
-            dropoff = new { latitude = 48.8483, longitude = 2.3448, name = "12 rue des Écoles" },
-            reference = orderId.ToString(),
-        });
+        var coo = passerelle.ServiceCoo();
+        var devis = await coo.PostAsJsonAsync("/api/service/ps7/quotes", Demande(orderId));
         Assert.Equal(HttpStatusCode.OK, devis.StatusCode);
-        var acceptation = await client.PostAsync($"/api/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance", null);
-        return (await acceptation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        var acceptation = await coo.PostAsync($"/api/service/ps7/quotes/{FauxPs7.QuoteConnu}/acceptance", null);
+        return Guid.Parse((await acceptation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!);
     }
 }

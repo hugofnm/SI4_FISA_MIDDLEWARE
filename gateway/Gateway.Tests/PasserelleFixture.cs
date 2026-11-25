@@ -26,7 +26,7 @@ public sealed class PasserelleFactory(string frontUrl, string cooUrl, FauxPs7 ps
         builder.UseSetting("Gateway:JobServiceUrl", "http://127.0.0.1:1/JobService.svc");
         builder.UseSetting("Gateway:DriverServiceUrl", "http://127.0.0.1:1/DriverService.svc");
         builder.UseSetting("Gateway:TrackingServiceUrl", "http://127.0.0.1:1/TrackingService.svc");
-        builder.UseSetting("Gateway:BrokerUrl", "");
+        builder.UseSetting("Gateway:CleServiceCoo", PasserelleFixture.CleCoo);
         builder.UseSetting("Gateway:LivreurAutoPause", "00:00:00.010");
         builder.UseSetting("Gateway:Oidc:Authority", "http://keycloak.test/realms/polymiam");
         builder.UseSetting("Gateway:Oidc:ClientId", "polymiam-gateway");
@@ -54,6 +54,8 @@ public sealed class PasserelleFactory(string frontUrl, string cooUrl, FauxPs7 ps
 
 public sealed class PasserelleFixture : IAsyncLifetime
 {
+    public const string CleCoo = "cle-du-coo-pour-les-tests";
+
     public FauxServeur Coo { get; private set; } = null!;
     public FauxServeur Front { get; private set; } = null!;
     public FauxPs7 Ps7 { get; } = new();
@@ -75,6 +77,15 @@ public sealed class PasserelleFixture : IAsyncLifetime
             client.DefaultRequestHeaders.Add("X-Test-Roles", roles);
         if (restaurant is not null)
             client.DefaultRequestHeaders.Add("X-Test-Restaurant", restaurant);
+        return client;
+    }
+
+    // le COO : pas de session, la clé de service
+    public HttpClient ServiceCoo(string? cle = CleCoo)
+    {
+        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        if (cle is not null)
+            client.DefaultRequestHeaders.Add(ServiceEndpoints.EnTeteCle, cle);
         return client;
     }
 

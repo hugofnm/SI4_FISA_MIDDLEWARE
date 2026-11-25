@@ -12,7 +12,7 @@ public class AccesTests(PasserelleFixture passerelle)
     [InlineData("/api/me")]
     [InlineData("/api/coo/users")]
     [InlineData("/api/coo/admin/alerts")]
-    [InlineData("/api/ps7/jobs/6f1c2a3b-0000-4000-8000-000000000001")]
+    [InlineData("/api/ps7/jobs/6f1c2a3b-0000-4000-8000-000000000001/route")]
     public async Task ProtectedRoutes_WithoutSession_Give401Json_NotARedirect(string chemin)
     {
         var reponse = await passerelle.Client().GetAsync(chemin);
@@ -63,6 +63,22 @@ public class AccesTests(PasserelleFixture passerelle)
         var inconnue = await alice.GetAsync($"/api/coo/orders/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, inconnue.StatusCode);
         Assert.Equal("commande inconnue", (await inconnue.Content.ReadFromJsonAsync<ErreurApi>())!.Message);
+    }
+
+    [Theory]
+    [InlineData("POST", "/delivery-quote")]
+    [InlineData("GET", "/suggestions")]
+    public async Task QuoteAndSuggestions_AreRelayedToTheOwnerOnly(string methode, string suite)
+    {
+        var alice = passerelle.Client("alice");
+
+        var sienne = await alice.SendAsync(new HttpRequestMessage(new HttpMethod(methode), $"/api/coo/orders/{FauxCoo.CommandeAlice}{suite}"));
+        var autre = await alice.SendAsync(new HttpRequestMessage(new HttpMethod(methode), $"/api/coo/orders/{FauxCoo.CommandeBob}{suite}"));
+
+        Assert.Equal(HttpStatusCode.OK, sienne.StatusCode);
+        Assert.NotNull(passerelle.Coo.Derniere($"/api/orders/{FauxCoo.CommandeAlice}{suite}"));
+        Assert.Equal(HttpStatusCode.Forbidden, autre.StatusCode);
+        Assert.Null(passerelle.Coo.Derniere($"/api/orders/{FauxCoo.CommandeBob}{suite}"));
     }
 
     [Fact]
