@@ -25,6 +25,9 @@ const messageHeures = document.getElementById("message-heures");
 const boutonApprouver = document.getElementById("bouton-approuver");
 const montrerLieu = creerCarteLieux(document.getElementById("carte-lieu"), document.getElementById("carte-lieu-secours"));
 
+// début du refus de PS7 quand aucun livreur n'est en ligne près du restaurant
+const AUCUN_LIVREUR = "Aucun livreur disponible";
+
 let panier = null;
 let commande = null;
 let devisLivraison = null;
@@ -154,7 +157,11 @@ async function changerHeure() {
         devisLivraison = devis;
     } catch (cause) {
         if (numero !== version) return;
-        afficherErreurValidation(`Livraison impossible à ${formaterHeure(heure)} : ${message(cause)}`);
+        const texte = message(cause);
+        // PS7 refuse tous les devis tant qu'aucun livreur n'est en ligne : changer d'heure n'y changerait rien
+        afficherErreurValidation(texte.includes(AUCUN_LIVREUR)
+            ? "Aucun livreur n’est disponible pour le moment : revenez plus tard."
+            : `Livraison impossible à ${formaterHeure(heure)} : ${texte}`);
     }
     afficherPrix();
 }
