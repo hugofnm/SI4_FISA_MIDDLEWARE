@@ -8,7 +8,7 @@ public class JobDetails
     // trajet le plus rapide pickup -> dropoff, à pied ou avec un vélo JCDecaux
     public Route Route { get; set; } = new();
 
-    // trajet du livreur depuis sa position jusqu'au restaurant, à pied par les rues
+    // trajet du livreur depuis sa position jusqu'au restaurant, à pied ou en Vélo'v si c'est plus rapide
     public Route Approach { get; set; } = new();
 
     // tournée complète depuis la position du livreur : ses missions en cours + celle-ci + celles regroupées
@@ -17,6 +17,7 @@ public class JobDetails
     // autres missions en attente qu'on peut prendre dans la même tournée sans être en retard
     public List<Guid> GroupedJobIds { get; set; } = new();
 
-    // false si la tournée fait dépasser l'heure promise d'au moins une mission
+    // false si la tournée fait dépasser l'heure promise d'au moins une mission : l'acceptation reste possible,
+    // AcceptJob repousse alors ces heures à la fin estimée de la tournée
     public bool DeadlinesRespected { get; set; }
 }

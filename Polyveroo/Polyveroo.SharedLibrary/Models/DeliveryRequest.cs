@@ -11,6 +11,9 @@ public class DeliveryRequest
     // identifiant côté client (ex : la commande PolyMiam), gardé avec la mission pour relier les événements
     public string? Reference { get; set; }
     public Urgency Urgency { get; set; } = Urgency.NORMAL;
+    // heure de livraison promise par le client (UTC), null = au plus tôt.
+    // PS7 refuse un devis qui ne peut pas la tenir, puis en fait l'heure limite de la mission
+    public DateTime? DeliverAt { get; set; }
 
     public List<string> Validate()
     {

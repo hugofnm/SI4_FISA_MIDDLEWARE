@@ -9,9 +9,15 @@ public class DeliveryJob
     public DeliveryRequest Request { get; set; } = new();
     public decimal Price { get; set; }
     public double Distance { get; set; } // en mètres, reprise du devis
-    // heure de livraison promise au client (UTC) = acceptation du devis + EstimatedTime
+    // heure de livraison promise au client (UTC) : Request.DeliverAt, sinon acceptation du devis + EstimatedTime ;
+    // repoussée à l'acceptation si la tournée du livreur ne permet plus de la tenir
     public DateTime Deadline { get; set; }
+    // heure (UTC) à partir de laquelle la mission est proposée aux livreurs : une livraison programmée
+    // n'est pas prise des heures à l'avance (voir JobOptions.OfferWindow)
+    public DateTime AvailableFrom { get; set; }
     public JobStatus Status { get; set; } = JobStatus.PENDING;
     public Guid? DriverId { get; set; }
     public Guid? FollowId { get; set; }
+    // rempli quand la mission passe FAILED
+    public FailureReason? FailureReason { get; set; }
 }
