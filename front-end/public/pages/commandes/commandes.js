@@ -1,7 +1,7 @@
 import { ErreurApi } from "/utils/api/client.js";
 import { lireCompte } from "/utils/api/compte.js";
 import { listerCommandes, suivreLivraison } from "/utils/api/coo.js";
-import { formaterDate, formaterHeure, formaterNombreArticles, formaterPrix } from "/utils/format.js";
+import { formaterCreneauLivraison, formaterDate, formaterHeure, formaterNombreArticles, formaterPrix } from "/utils/format.js";
 import { STATUTS_LIVRAISON } from "/utils/libelles.js";
 import { PAGES } from "/utils/site.js";
 
@@ -116,13 +116,13 @@ function creerBadge(commande) {
 function momentDeLivraison(commande) {
     const livraison = commande.livraison;
     if (estProgrammee(commande)) {
-        return `${libelleJour(livraison.requestedDeliveryTime)} à ${formaterHeure(livraison.requestedDeliveryTime)}`;
+        return `${libelleJour(livraison.requestedDeliveryTime)}, ${formaterCreneauLivraison(livraison.requestedDeliveryTime)}`;
     }
     if (livraison?.estimatedArrivalTime) {
         return `Arrivée estimée à ${formaterHeure(livraison.estimatedArrivalTime)}`;
     }
     if (livraison?.requestedDeliveryTime) {
-        return `Livraison prévue à ${formaterHeure(livraison.requestedDeliveryTime)}`;
+        return `Livraison prévue ${formaterCreneauLivraison(livraison.requestedDeliveryTime)}`;
     }
     return "Recherche d'un livreur en cours";
 }

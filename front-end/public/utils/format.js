@@ -18,6 +18,14 @@ export function formaterCreneau(debut, fin) {
     return `${formaterHeure(debut)}–${formaterHeure(fin)}`;
 }
 
+// un créneau de livraison est désigné par sa fin (l'heure limite envoyée au COO et à PS7)
+export const MINUTES_CRENEAU = 30;
+
+export function formaterCreneauLivraison(fin) {
+    const debut = new Date(new Date(fin).getTime() - MINUTES_CRENEAU * 60_000);
+    return formaterCreneau(debut, fin);
+}
+
 export function formaterDuree(minimum, maximum) {
     return `${minimum}–${maximum} min`;
 }
