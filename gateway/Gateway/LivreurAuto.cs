@@ -12,8 +12,9 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
 {
     public const string Nom = "Livreur auto";
     private const int PointsTrajet = 10;
-    // en attendant sa première mission il est sur le campus, sinon PS7 refuserait tous les devis faute de livreur
-    private static readonly Position Campus = new(45.784258, 4.840034, "Campus");
+    // en attendant sa première mission il est au point de rendez-vous des livreurs (barycentre des restaurants,
+    // comme dans l'espace livreur), sinon PS7 refuserait tous les devis faute de livreur
+    private static readonly Position RendezVous = new(45.776215, 4.835287, "Point de rendez-vous");
 
     // missions en cours de traitement et livreurs déjà pris, pour ne pas les donner deux fois
     private readonly ConcurrentDictionary<Guid, bool> _missions = new();
@@ -120,9 +121,9 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
                 return enLigne;
 
             var livreur = autos.FirstOrDefault() ?? ps7.CreateDriver(new Driver { Name = $"{Nom} 1" });
-            ps7.UpdateDriverPosition(livreur.Id, Campus);
+            ps7.UpdateDriverPosition(livreur.Id, RendezVous);
             ps7.SetDriverStatus(livreur.Id, DriverStatus.AVAILABLE);
-            logger.LogInformation("{Livreur} en ligne sur le campus", livreur.Name);
+            logger.LogInformation("{Livreur} en ligne au point de rendez-vous", livreur.Name);
             return ps7.GetDriver(livreur.Id);
         }
     }

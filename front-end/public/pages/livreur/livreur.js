@@ -6,7 +6,7 @@ import {
     lireDetailsMission, lireMoi, listerMesMissions, listerMissionsEnAttente, signalerEchec
 } from "/utils/api/livreur.js";
 import { formaterHeure, formaterPrix } from "/utils/format.js";
-import { CAMPUS, pointAuHasard } from "/utils/lieux.js";
+import { RENDEZ_VOUS } from "/utils/lieux.js";
 import { lire, ecrire } from "/utils/stockage.js";
 
 // pour la démo : un trajet prend 3 s, peu importe la distance
@@ -572,10 +572,10 @@ function resteApres() {
 
 elements.boutonStatut.addEventListener("click", () => avecOccupation(async () => {
     if (moi.status === "OFFLINE") {
-        // position de départ factice sur le campus : sans position, PS7 ne le compterait pas pour les devis
-        await envoyerPosition({ ...pointAuHasard(CAMPUS.position, 0, 250), name: CAMPUS.titre });
+        // sans position, PS7 ne le compterait pas pour les devis ; ensuite il se déplace avec ses livraisons
+        await envoyerPosition({ ...RENDEZ_VOUS.position, name: RENDEZ_VOUS.titre });
         moi = await changerStatut("AVAILABLE");
-        notifier("Vous êtes en ligne sur le campus.");
+        notifier("Vous êtes en ligne au point de rendez-vous des livreurs.");
     } else {
         fermerMission();
         moi = await changerStatut("OFFLINE");
