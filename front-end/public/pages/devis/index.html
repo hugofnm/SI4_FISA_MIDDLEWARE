@@ -48,40 +48,35 @@
         </section>
 
         <form class="colonnes devis__formulaire" id="formulaire-devis" hidden>
-            <div class="pile">
-                <section class="carte pile" aria-labelledby="titre-livraison">
-                    <div>
-                        <p class="entete-page__sur-titre">Étape finale</p>
-                        <h2 class="carte__titre" id="titre-livraison">Où et quand livrer ?</h2>
-                    </div>
-                    <div class="plan devis-plan">
-                        <div class="plan__canvas" id="carte-lieu" role="img" aria-label="Plan des lieux de livraison sur le campus"></div>
-                        <p class="plan__secours" id="carte-lieu-secours" hidden>La carte n’est pas disponible pour le moment.</p>
-                    </div>
-                    <div class="champ">
-                        <label class="champ__libelle" for="lieu">Lieu de livraison sur le campus</label>
-                        <select class="champ__saisie" id="lieu" name="lieu"></select>
-                        <p class="champ__aide" id="adresse-lieu"></p>
-                    </div>
-                    <fieldset class="devis-heures">
-                        <legend class="champ__libelle">Heure de livraison</legend>
-                        <div class="devis-heures__liste" id="liste-heures"></div>
-                        <p class="texte-discret devis-heures__message" id="message-heures" role="status"></p>
-                    </fieldset>
-                    <a class="devis__lien" id="lien-modifier-panier" href="/pages/panier/">Modifier mon panier</a>
-                </section>
-
-                <section class="carte pile" aria-labelledby="titre-commande">
-                    <div>
-                        <p class="entete-page__sur-titre" id="nom-restaurant"></p>
-                        <h2 class="carte__titre" id="titre-commande">Détail de la commande</h2>
-                    </div>
-                    <ul class="devis__articles" id="liste-articles"></ul>
-                </section>
-            </div>
+            <section class="carte pile" aria-labelledby="titre-livraison">
+                <div>
+                    <p class="entete-page__sur-titre">Étape finale</p>
+                    <h2 class="carte__titre" id="titre-livraison">Où et quand livrer ?</h2>
+                </div>
+                <div class="plan devis-plan">
+                    <div class="plan__canvas" id="carte-lieu" role="img" aria-label="Plan des lieux de livraison sur le campus"></div>
+                    <p class="plan__secours" id="carte-lieu-secours" hidden>La carte n’est pas disponible pour le moment.</p>
+                </div>
+                <div class="champ">
+                    <label class="champ__libelle" for="lieu">Lieu de livraison sur le campus</label>
+                    <select class="champ__saisie" id="lieu" name="lieu"></select>
+                    <p class="champ__aide" id="adresse-lieu"></p>
+                </div>
+                <fieldset class="devis-heures">
+                    <legend class="champ__libelle">Heure de livraison</legend>
+                    <div class="devis-heures__liste" id="liste-heures"></div>
+                    <p class="texte-discret devis-heures__message" id="message-heures" role="status"></p>
+                </fieldset>
+                <a class="devis__lien" id="lien-modifier-panier" href="/pages/panier/">Modifier mon panier</a>
+            </section>
 
             <aside class="carte pile devis__prix" aria-labelledby="titre-prix">
-                <h2 class="carte__titre" id="titre-prix">Prix de votre commande</h2>
+                <h2 class="carte__titre" id="titre-prix">Récapitulatif de la commande</h2>
+                <div class="devis__commande">
+                    <p class="entete-page__sur-titre" id="nom-restaurant"></p>
+                    <ul class="devis__articles" id="liste-articles" aria-label="Plats commandés"></ul>
+                </div>
+                <hr class="carte__separateur">
                 <p class="carte__ligne"><span>Repas</span><span id="prix-repas"></span></p>
                 <p class="carte__ligne"><span>Frais de livraison</span><span id="prix-livraison"></span></p>
                 <p class="carte__ligne texte-discret"><span>Poids estimé du colis</span><span id="poids-livraison"></span></p>
