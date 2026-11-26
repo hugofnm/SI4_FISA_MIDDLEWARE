@@ -435,9 +435,10 @@ async function ouvrirMission(job) {
     plan.cadrer([moi.position, job.request.pickup, job.request.dropoff], true);
     afficherCarte();
     try {
-        // sans livraison en cours, sa position de campus est factice : on le place au hasard près du restaurant
-        // de la mission, avant que PS7 calcule son trajet d'approche ; en livraison il ne se téléporte pas
-        if (mesCourses.length === 0) {
+        // tant qu'il est à sa position factice du passage en ligne, on le place au hasard près du restaurant
+        // de la mission, avant que PS7 calcule son trajet d'approche ; ensuite il garde sa vraie position
+        // (près du restaurant, ou là où il a livré) et ne se téléporte plus
+        if (moi.position?.name === CAMPUS.titre) {
             moi = await envoyerPosition(pointAuHasard(job.request.pickup, 200, 600));
             if (missionOuverte?.job.id !== job.id) return;
             plan.cadrer([moi.position, job.request.pickup, job.request.dropoff], true);
