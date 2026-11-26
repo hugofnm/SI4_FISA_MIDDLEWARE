@@ -173,16 +173,42 @@ function afficherMessageCarte(texte, action) {
     zoneCarte.replaceChildren(bloc);
 }
 
+// Regroupe les plats par type, dans l'ordre d'un repas (entrées, plats, desserts, boissons).
+// Les plats sans catégorie finissent dans « Autres ».
+function groupesDePlats(liste) {
+    const groupes = categoriesPresentes()
+        .map(categorie => ({
+            libelle: CATEGORIES[categorie] ?? categorie,
+            plats: liste.filter(plat => plat.category === categorie)
+        }));
+    const sansCategorie = liste.filter(plat => !plat.category);
+    groupes.push({ libelle: "Autres", plats: sansCategorie });
+    return groupes.filter(groupe => groupe.plats.length > 0);
+}
+
+function creerSectionCategorie(groupe, index) {
+    const section = element("section", "categorie-carte");
+    const idTitre = `titre-categorie-${index}`;
+    section.setAttribute("aria-labelledby", idTitre);
+
+    const titreCategorie = element("h3", "categorie-carte__titre", groupe.libelle);
+    titreCategorie.id = idTitre;
+
+    const ul = element("ul", "liste-plats");
+    ul.setAttribute("role", "list");
+    ul.append(...groupe.plats.map(creerCartePlat));
+
+    section.append(titreCategorie, ul);
+    return section;
+}
+
 function afficherPlats() {
     const liste = platsAffiches();
     if (liste.length === 0) {
         afficherMessageCarte("Ce restaurant n'a pas encore publié sa carte.");
         return;
     }
-    const ul = element("ul", "liste-plats");
-    ul.setAttribute("role", "list");
-    ul.append(...liste.map(creerCartePlat));
-    zoneCarte.replaceChildren(ul);
+    zoneCarte.replaceChildren(...groupesDePlats(liste).map(creerSectionCategorie));
 }
 
 // Panier contextuel

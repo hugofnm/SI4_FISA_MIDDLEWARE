@@ -4,11 +4,11 @@ import {
     choisirHeure, choisirLieu, demanderDevisLivraison, lireHeuresLivraison, payerCommande, suivreLivraison, validerCommande
 } from "/utils/api/coo.js";
 import { signature, synchroniserBrouillon } from "/utils/brouillon.js";
-import { formaterDate, formaterHeure, formaterPoids, formaterPrix } from "/utils/format.js";
+import { formaterCreneauLivraison, formaterDate, formaterPoids, formaterPrix } from "/utils/format.js";
 import { LIEUX_LIVRAISON, lieuParId } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
 import { choisirLieuPrefere, CLES, ecrire, lire, lirePanier, supprimer, viderPanier } from "/utils/stockage.js";
-import { creerCarteLieux, creerChoixPlusTard } from "/pages/devis/livraison.js";
+import { creerCarteLieux, creerChoixPlusTard, creneauxLivraison } from "/pages/devis/livraison.js";
 
 // un devis qui expire dans moins de 30 s est redemandé avant de payer (même marge que le COO)
 const MARGE_DEVIS = 30_000;
@@ -81,18 +81,19 @@ function creerHeure(heure, cochee) {
     saisie.value = heure;
     saisie.checked = cochee;
     const texte = element("span");
-    texte.append(element("strong", "", formaterHeure(heure)), element("small", "", libelleJour(heure)));
+    texte.append(element("strong", "", formaterCreneauLivraison(heure)), element("small", "", libelleJour(heure)));
     option.append(saisie, texte);
     return option;
 }
 
 function afficherHeures(heures) {
-    listeHeures.replaceChildren(...heures.map((heure, index) => creerHeure(heure, index === 0)));
-    const plusTard = creerChoixPlusTard(heures, creerHeure);
+    const creneaux = creneauxLivraison(heures);
+    listeHeures.replaceChildren(...creneaux.map((heure, index) => creerHeure(heure, index === 0)));
+    const plusTard = creerChoixPlusTard(creneaux, creerHeure);
     if (plusTard) listeHeures.append(plusTard);
-    messageHeures.textContent = heures.length === 0
-        ? "Le restaurant ne propose plus d’heure de livraison aujourd’hui."
-        : "Heures proposées selon la préparation du restaurant et la livraison.";
+    messageHeures.textContent = creneaux.length === 0
+        ? "Le restaurant ne propose plus de créneau de livraison aujourd’hui."
+        : "Créneaux proposés selon la préparation du restaurant et la livraison.";
 }
 
 function heureChoisie() {
@@ -120,7 +121,7 @@ async function changerLieu() {
     afficherErreurValidation("");
     devisLivraison = null;
     listeHeures.replaceChildren();
-    messageHeures.textContent = "Recherche des heures de livraison…";
+    messageHeures.textContent = "Recherche des créneaux de livraison…";
     afficherPrix(true);
 
     let heures;
@@ -158,10 +159,10 @@ async function changerHeure() {
     } catch (cause) {
         if (numero !== version) return;
         const texte = message(cause);
-        // PS7 refuse tous les devis tant qu'aucun livreur n'est en ligne : changer d'heure n'y changerait rien
+        // PS7 refuse tous les devis tant qu'aucun livreur n'est en ligne : changer de créneau n'y changerait rien
         afficherErreurValidation(texte.includes(AUCUN_LIVREUR)
             ? "Aucun livreur n’est disponible pour le moment : revenez plus tard."
-            : `Livraison impossible à ${formaterHeure(heure)} : ${texte}`);
+            : `Livraison impossible sur le créneau ${formaterCreneauLivraison(heure)} : ${texte}`);
     }
     afficherPrix();
 }
@@ -191,7 +192,7 @@ function afficherConfirmation(commandePayee, heure, lieu, livraison) {
     document.getElementById("texte-confirme").textContent =
         `Repas ${formaterPrix(commandePayee.finalPrice)}${promotion} · livraison ${formaterPrix(prixLivraison)} · total ${formaterPrix(commandePayee.finalPrice + prixLivraison)}.`;
     document.getElementById("texte-livraison-confirmee").textContent =
-        `Livraison prévue à ${formaterHeure(heure)} (${libelleJour(heure).toLowerCase()}), ${lieu.titre}.`;
+        `Livraison prévue sur le créneau ${formaterCreneauLivraison(heure)} (${libelleJour(heure).toLowerCase()}), ${lieu.titre}.`;
 
     const avertissement = document.getElementById("avertissement-livraison");
     avertissement.textContent = texteLivraison(livraison);
@@ -209,7 +210,7 @@ formulaire.addEventListener("submit", async evenement => {
     const heure = heureChoisie();
     const lieu = lieuChoisi();
     if (!heure || !devisLivraison) {
-        afficherErreurValidation("Choisissez une heure de livraison.");
+        afficherErreurValidation("Choisissez un créneau de livraison.");
         return;
     }
     if (signature(lirePanier()) !== signature(panier)) {
@@ -246,7 +247,7 @@ formulaire.addEventListener("submit", async evenement => {
         if (cause instanceof ErreurApi && cause.statut === 402) {
             afficherErreurValidation("Le paiement a été refusé. Votre commande reste à payer : vous pouvez réessayer.");
         } else if (cause instanceof ErreurApi && cause.statut === 409 && etape === "validation") {
-            afficherErreurValidation(`${cause.message}. Choisissez une autre heure.`);
+            afficherErreurValidation(`${cause.message}. Choisissez un autre créneau.`);
             changerLieu();
         } else {
             afficherErreurValidation(message(cause));
