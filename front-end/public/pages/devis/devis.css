@@ -12,6 +12,10 @@
     font-weight: var(--graisse-forte);
 }
 
+.devis__commande > .entete-page__sur-titre {
+    margin-bottom: var(--espace-s);
+}
+
 .devis__articles > li {
     display: flex;
     justify-content: space-between;
