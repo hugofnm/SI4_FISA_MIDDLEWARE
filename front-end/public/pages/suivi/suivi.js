@@ -2,7 +2,7 @@ import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
 import { annulerCommande, lireCommande, suivreLivraison } from "/utils/api/coo.js";
 import { lireTrajetLivraison } from "/utils/api/ps7.js";
-import { formaterHeure } from "/utils/format.js";
+import { formaterCreneauLivraison, formaterHeure } from "/utils/format.js";
 import { lieuParTitre, positionLivraison } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
 import { CLES, lire } from "/utils/stockage.js";
@@ -255,7 +255,7 @@ function afficherMission(mission) {
     elements.description.textContent = echec ? "Le livreur a signalé un problème. Le campus est prévenu."
         : annulee ? "Cette livraison a été annulée."
         : livree ? "Votre livraison est terminée."
-        : decalee ? `Livraison décalée à ${heure} (prévue à ${heureOuTexte(mission.heureDemandee)}) · ${mission.lieu}`
+        : decalee ? `Livraison décalée à ${heure} (créneau demandé ${formaterCreneauLivraison(mission.heureDemandee)}) · ${mission.lieu}`
         : `Livraison prévue à ${heure} · ${mission.lieu}`;
     elements.badge.textContent = echec ? "Livraison échouée" : annulee ? "Livraison annulée" : enAttente ? "✓ Commande payée"
         : livree ? "✓ Livraison effectuée" : "✓ Un livreur a accepté";
