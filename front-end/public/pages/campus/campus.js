@@ -1,7 +1,7 @@
 import { Plan } from "/components/plan/plan.js";
 import { ErreurApi } from "/utils/api/client.js";
-import { lireSeuils, lireVueCampus, listerAlertes, modifierSeuils } from "/utils/api/campus.js";
-import { formaterHeure, formaterPrix } from "/utils/format.js";
+import { lireSeuils, lireStatistiques, lireVueCampus, listerAlertes, modifierSeuils } from "/utils/api/campus.js";
+import { formaterHeure, formaterPourcentage, formaterPrix } from "/utils/format.js";
 
 const ACTUALISATION = 2_000;
 
@@ -14,6 +14,9 @@ const elements = {
     enAttente: document.getElementById("chiffre-attente"),
     alertes: document.getElementById("chiffre-alertes"),
     tuileAlertes: document.getElementById("tuile-alertes"),
+    commandes: document.getElementById("chiffre-commandes"),
+    echecs: document.getElementById("chiffre-echecs"),
+    tauxEchec: document.getElementById("chiffre-taux"),
     listeAlertes: document.getElementById("liste-alertes"),
     videAlertes: document.getElementById("vide-alertes"),
     listeLivreurs: document.getElementById("liste-livreurs"),
@@ -131,6 +134,14 @@ function afficherAlertes(alertes) {
         alerte.status === "ACTIVE" ? "alerte" : "neutre")));
 }
 
+/* ---------- Bilan des commandes ---------- */
+
+function afficherStatistiques(statistiques) {
+    elements.commandes.textContent = statistiques.totalOrders;
+    elements.echecs.textContent = statistiques.failedOrders;
+    elements.tauxEchec.textContent = formaterPourcentage(statistiques.failureRate);
+}
+
 function afficherSeuils(seuils) {
     elements.taux.value = Math.round(seuils.failureRateThreshold * 100);
     elements.echantillon.value = seuils.sampleSize;
@@ -141,9 +152,10 @@ async function actualiser() {
     if (actualisationEnCours || document.hidden) return;
     actualisationEnCours = true;
     try {
-        const [vue, alertes] = await Promise.all([lireVueCampus(), listerAlertes()]);
+        const [vue, alertes, statistiques] = await Promise.all([lireVueCampus(), listerAlertes(), lireStatistiques()]);
         afficherVue(vue);
         afficherAlertes(alertes);
+        afficherStatistiques(statistiques);
         elements.erreur.hidden = true;
         elements.miseAJour.textContent = `Mis à jour à ${new Date().toLocaleTimeString("fr-FR")}`;
     } catch (cause) {

@@ -65,6 +65,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 
         new("alertes", "GET", "/admin/alerts", Acces.Admin),
         new("seuils", "GET,PUT", "/admin/monitoring/thresholds", Acces.Admin),
+        new("statistiques", "GET", "/admin/monitoring/statistics", Acces.Admin),
     ];
 
     private readonly InMemoryConfigProvider _config;

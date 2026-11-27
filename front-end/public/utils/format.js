@@ -1,5 +1,6 @@
 const prix = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const heure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const pourcentage = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 export function formaterPrix(montant) {
@@ -8,6 +9,11 @@ export function formaterPrix(montant) {
 
 export function formaterHeure(valeur) {
     return heure.format(new Date(valeur));
+}
+
+// part dans [0, 1] -> « 15,8 % »
+export function formaterPourcentage(part) {
+    return pourcentage.format(Number(part) || 0);
 }
 
 export function formaterDate(valeur) {

@@ -106,6 +106,7 @@ public static class FauxCoo
         app.MapGet("/api/orders/{orderId}/suggestions", () => new[] { new { id = "mochi", name = "Mochi" } });
         app.MapPost("/api/orders/{orderId}/cancellation", (Guid orderId) => Results.Ok(new { id = orderId, status = "CANCELLED" }));
         app.MapGet("/api/admin/alerts", () => Array.Empty<object>());
+        app.MapGet("/api/admin/monitoring/statistics", () => new { totalOrders = 0, failedOrders = 0, failureRate = 0.0 });
         app.MapGet("/api/restaurants/{restaurantId}/schedules/{date}", (string restaurantId, string date) =>
             Results.Ok(new { restaurantId, date }));
         // renvoient le corps reçu, pour vérifier qu'il est relayé tel quel
