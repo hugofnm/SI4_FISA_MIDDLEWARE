@@ -12,6 +12,9 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
 {
     public const string Nom = "Livreur auto";
     private const int PointsTrajet = 10;
+    // en attendant sa première mission il est au point de rendez-vous des livreurs (barycentre des restaurants,
+    // comme dans l'espace livreur), sinon PS7 refuserait tous les devis faute de livreur
+    private static readonly Position RendezVous = new(45.776215, 4.835287, "Point de rendez-vous");
 
     // missions en cours de traitement et livreurs déjà pris, pour ne pas les donner deux fois
     private readonly ConcurrentDictionary<Guid, bool> _missions = new();
@@ -24,10 +27,17 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
             return;
         logger.LogInformation("Livreur automatique activé : les nouvelles missions sont acceptées et livrées seules");
 
+        var enLigne = false;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
+                // PS7 peut démarrer après la passerelle : on réessaie jusqu'à y arriver
+                if (!enLigne)
+                {
+                    MettreEnLigne();
+                    enLigne = true;
+                }
                 foreach (var job in ps7.GetPendingJobs())
                 {
                     if (!_missions.TryAdd(job.Id, true))
@@ -97,6 +107,24 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
         {
             if (livreur is not null)
                 _occupes.TryRemove(livreur.Id, out _);
+        }
+    }
+
+    // un livreur auto en ligne avant le premier devis, réutilisé s'il l'est déjà
+    public Driver MettreEnLigne()
+    {
+        lock (_choix)
+        {
+            var autos = ps7.GetDrivers().Where(d => d.Name.StartsWith(Nom, StringComparison.Ordinal)).ToList();
+            var enLigne = autos.FirstOrDefault(d => d.Status != DriverStatus.OFFLINE);
+            if (enLigne is not null)
+                return enLigne;
+
+            var livreur = autos.FirstOrDefault() ?? ps7.CreateDriver(new Driver { Name = $"{Nom} 1" });
+            ps7.UpdateDriverPosition(livreur.Id, RendezVous);
+            ps7.SetDriverStatus(livreur.Id, DriverStatus.AVAILABLE);
+            logger.LogInformation("{Livreur} en ligne au point de rendez-vous", livreur.Name);
+            return ps7.GetDriver(livreur.Id);
         }
     }
 

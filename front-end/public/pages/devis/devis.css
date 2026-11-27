@@ -12,6 +12,10 @@
     font-weight: var(--graisse-forte);
 }
 
+.devis__commande > .entete-page__sur-titre {
+    margin-bottom: var(--espace-s);
+}
+
 .devis__articles > li {
     display: flex;
     justify-content: space-between;
@@ -62,7 +66,7 @@
 
 .devis-heures__liste {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
     gap: var(--espace-s);
 }
 

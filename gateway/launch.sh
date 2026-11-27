@@ -11,6 +11,8 @@ COO_STOCKAGE=${COO_STOCKAGE:-postgres}
 COO_PORT=8082
 # 1 = livreur automatique dans la passerelle (option --auto)
 LIVREUR_AUTO=${LIVREUR_AUTO:-0}
+# 1 = le COO démarre avec des livraisons passées juste sous le seuil d'alerte (commande demo)
+DEMO_ECHECS=0
 FRONT_PORT=8083
 PASSERELLE_PORT=${PASSERELLE_PORT:-8080}
 PORTS_PS7="5001 5002 5003 5004 5034 5081"
@@ -87,6 +89,10 @@ Commandes :
                      remise à zéro pour une démo propre : efface les bases (missions, devis, livreurs,
                      messages ActiveMQ, comptes Keycloak inscrits, commandes du COO) puis relance tout.
                      Garde gateway/.env (mots de passe). --yes : sans confirmation
+  demo [--yes] [--auto] [--trace]
+                     préparation de la présentation : comme « reset --logs », et le COO démarre avec
+                     des livraisons passées juste sous le seuil du taux d'échec (19 dont 3 en échec avec
+                     les seuils par défaut) : une livraison en échec de plus ouvre l'alerte dans l'espace campus
   logs [service...]  affiche les journaux en couleur (Ctrl+C pour quitter)
                      services : $SERVICES (tous par défaut)
   logs --trace       suit chaque appel : page du front -> passerelle -> COO / PS7 / Keycloak
@@ -103,6 +109,7 @@ Exemples :
   ./gateway/launch.sh start --logs
   PASSERELLE_PORT=8090 ./gateway/launch.sh restart
   ./gateway/launch.sh reset --yes --auto
+  ./gateway/launch.sh demo --yes
   ./gateway/launch.sh logs passerelle coo
   ./gateway/launch.sh logs --trace
 
@@ -178,6 +185,34 @@ services_lances() {
     return 1
 }
 
+# PolyMiam d'après sa ligne de commande : passerelle, front, services PS7 ou COO (y compris leur « dotnet run » / mvn)
+est_polymiam() {
+    case $(ps -o command= -p "$1" 2>/dev/null) in
+        *Gateway/bin/*/Gateway* | *gateway/Gateway* | *PolyMiam.FrontService* | *Polyveroo* | *com.polymiam.apps.OrderServiceServer*)
+            return 0 ;;
+    esac
+    return 1
+}
+
+# services PolyMiam qui tiennent encore nos ports sans être dans .pids (lancés depuis une autre copie du dépôt,
+# ou .pids perdu) : on arrête leur groupe s'il a été lancé par ce script, sinon le seul processus
+restes_polymiam() {
+    command -v lsof >/dev/null 2>&1 || return 0
+    local port pid groupe moi
+    moi=$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')
+    for port in $PASSERELLE_PORT $FRONT_PORT $PORTS_PS7 $COO_PORT; do
+        for pid in $(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null); do
+            est_polymiam "$pid" || continue
+            groupe=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')
+            if [ -n "$groupe" ] && [ "$groupe" != "$moi" ] && est_polymiam "$groupe"; then
+                echo "-$groupe"
+            else
+                echo "$pid"
+            fi
+        done
+    done | sort -u
+}
+
 stop() {
     if [ -f "$PIDS_FICHIER" ]; then
         info "Arrêt des services"
@@ -190,6 +225,14 @@ stop() {
             kill -KILL -- "-$pid" 2>/dev/null || true
         done < "$PIDS_FICHIER"
         rm -f "$PIDS_FICHIER"
+    fi
+    local restes cible
+    restes=$(restes_polymiam)
+    if [ -n "$restes" ]; then
+        info "Arrêt des services PolyMiam lancés ailleurs (autre copie du dépôt ou .pids perdu)"
+        for cible in $restes; do kill -TERM -- "$cible" 2>/dev/null || true; done
+        sleep 3
+        for cible in $restes; do kill -KILL -- "$cible" 2>/dev/null || true; done
     fi
     if docker info >/dev/null 2>&1; then
         charger_env
@@ -310,7 +353,9 @@ start() {
     done
     if [ -n "$occupes" ]; then
         printf '\033[1;31mErreur :\033[0m ports déjà pris :%b\n' "$occupes" >&2
-        if port_occupe "$PASSERELLE_PORT"; then
+        if [ -n "$(restes_polymiam)" ]; then
+            echo "C'est PolyMiam lancé ailleurs (une autre copie du dépôt ?) : ./gateway/launch.sh stop l'arrête." >&2
+        elif port_occupe "$PASSERELLE_PORT"; then
             echo "Sur $PASSERELLE_PORT c'est souvent l'ancienne passerelle du COO (ApiGatewayServer) : arrête-la," >&2
             echo "ou change de port : PASSERELLE_PORT=8090 ./gateway/launch.sh start" >&2
         fi
@@ -388,6 +433,7 @@ docker compose -f gateway/compose.yaml down -v"
             POLYMIAM_STORAGE="$COO_STOCKAGE" \
             PS7_GATEWAY_URL="http://localhost:$PASSERELLE_PORT" \
             POLYMIAM_DB_URL="jdbc:postgresql://localhost:${POLYMIAM_DB_PORT:-5432}/polymiam" \
+            POLYMIAM_DEMO_ECHECS="$([ "$DEMO_ECHECS" = 1 ] && echo true || echo false)" \
             mvn -q compile exec:java -Dexec.mainClass=com.polymiam.apps.OrderServiceServer
     fi
     info "Front"
@@ -415,6 +461,11 @@ docker compose -f gateway/compose.yaml down -v"
     if [ "$problemes" = 0 ]; then
         info "PolyMiam est lancé"
         [ "$LIVREUR_AUTO" = 1 ] && info "Livreur automatique actif : les commandes sont acceptées et livrées sans l'espace livreur"
+        if [ "$DEMO_ECHECS" = 1 ] && [ "$lancer_coo" = 1 ]; then
+            local resume
+            resume=$(grep -o 'Démo alertes : .*' "$LOGS/coo.log" | tail -n 1 || true)
+            info "${resume:-Démo alertes : livraisons passées chargées dans le COO}"
+        fi
     else
         attention "PolyMiam est lancé mais des services sont en erreur (voir au-dessus)"
     fi
@@ -477,6 +528,14 @@ case "$commande" in
         ;;
     reset)
         options_lancement "$@"
+        reset "$OUI" || exit 0
+        suite_start
+        ;;
+    demo)
+        # reset --logs par défaut, --trace reste possible
+        SUITE=--logs
+        options_lancement "$@"
+        DEMO_ECHECS=1
         reset "$OUI" || exit 0
         suite_start
         ;;

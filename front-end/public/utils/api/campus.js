@@ -8,6 +8,10 @@ export function listerAlertes() {
     return appelerApi("/api/coo/admin/alerts");
 }
 
+export function lireStatistiques() {
+    return appelerApi("/api/coo/admin/monitoring/statistics");
+}
+
 export function lireSeuils() {
     return appelerApi("/api/coo/admin/monitoring/thresholds");
 }

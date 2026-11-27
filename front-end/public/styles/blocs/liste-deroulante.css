@@ -1,0 +1,55 @@
+/* Listes déroulantes dans le thème : liste d'options arrondie, survol et choix en vert.
+   Seuls les navigateurs qui gèrent appearance: base-select (Chrome, Edge 135+) l'appliquent ;
+   les autres gardent la liste native. */
+@supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+        appearance: base-select;
+    }
+
+    select {
+        align-items: center;
+        gap: var(--espace-s);
+        cursor: pointer;
+    }
+
+    select::picker-icon {
+        color: var(--couleur-texte-discret);
+        transition: rotate var(--duree-transition);
+    }
+
+    select:open::picker-icon {
+        rotate: 180deg;
+    }
+
+    ::picker(select) {
+        margin-block: var(--espace-xs);
+        padding: var(--espace-xs);
+        border: 1px solid var(--couleur-bordure);
+        border-radius: var(--arrondi-carte);
+        background: var(--couleur-surface);
+        box-shadow: 0 12px 32px rgb(23 35 29 / 0.12);
+    }
+
+    select option {
+        padding: var(--espace-s) var(--espace-m);
+        border-radius: var(--arrondi-bouton);
+        cursor: pointer;
+    }
+
+    select option:hover,
+    select option:focus-visible {
+        outline: none;
+        background: var(--couleur-champ);
+    }
+
+    select option:checked {
+        background: var(--couleur-vert-clair);
+        color: var(--couleur-vert);
+        font-weight: var(--graisse-moyenne);
+    }
+
+    select option::checkmark {
+        color: var(--couleur-vert);
+    }
+}

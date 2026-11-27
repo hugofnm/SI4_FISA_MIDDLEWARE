@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 : "${KC_ADMIN_PASSWORD:?définir KC_ADMIN_PASSWORD (le même que pour docker compose)}"
 : "${POLYMIAM_TEST_PASSWORD:?définir POLYMIAM_TEST_PASSWORD (mot de passe des comptes de test)}"
 
+# Git Bash convertit sinon le chemin du programme dans le conteneur en chemin Windows.
+export MSYS_NO_PATHCONV=1
+
 kcadm() {
     docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"
 }

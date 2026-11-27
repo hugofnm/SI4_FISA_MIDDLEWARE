@@ -22,6 +22,7 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 ol,
@@ -39,7 +40,8 @@ ol {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
     font-weight: var(--graisse-forte);
     line-height: 1.25;
 }

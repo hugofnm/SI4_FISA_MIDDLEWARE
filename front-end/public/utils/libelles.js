@@ -34,5 +34,5 @@ export const STATUTS_LIVRAISON = {
     DELIVERED: "Livrée",
     FAILED: "Échec de livraison",
     CANCELLED: "Annulée",
-    CLOSED: "Terminée"
+    CLOSED: "Échec de livraison"
 };

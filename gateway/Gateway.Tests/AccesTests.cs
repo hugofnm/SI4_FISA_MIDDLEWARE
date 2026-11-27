@@ -103,11 +103,13 @@ public class AccesTests(PasserelleFixture passerelle)
         Assert.Equal(HttpStatusCode.Forbidden, reponse.StatusCode);
     }
 
-    [Fact]
-    public async Task AdminRoutes_NeedTheAdminRole()
+    [Theory]
+    [InlineData("/api/coo/admin/alerts")]
+    [InlineData("/api/coo/admin/monitoring/statistics")]
+    public async Task AdminRoutes_NeedTheAdminRole(string chemin)
     {
-        Assert.Equal(HttpStatusCode.Forbidden, (await passerelle.Client("alice").GetAsync("/api/coo/admin/alerts")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await passerelle.Client("alice", "admin").GetAsync("/api/coo/admin/alerts")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await passerelle.Client("alice").GetAsync(chemin)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await passerelle.Client("alice", "admin").GetAsync(chemin)).StatusCode);
     }
 
     [Fact]
