@@ -122,6 +122,18 @@ public class LivreurTests(PasserelleFixture passerelle)
         Assert.False(await Auto().LivrerAsync(passerelle.Ps7.Missions[jobId], CancellationToken.None));
     }
 
+    [Fact]
+    public void AutoDriver_IsOnlineBeforeTheFirstQuote()
+    {
+        var livreur = Auto().MettreEnLigne();
+
+        Assert.StartsWith(LivreurAuto.Nom, livreur.Name);
+        Assert.NotEqual(DriverStatus.OFFLINE, livreur.Status);
+        Assert.Empty(livreur.Position.Validate());
+        // déjà en ligne : pas un 2e livreur
+        Assert.Equal(livreur.Id, Auto().MettreEnLigne().Id);
+    }
+
     private LivreurAuto Auto() =>
         passerelle.Factory.Services.GetServices<IHostedService>().OfType<LivreurAuto>().Single();
 
