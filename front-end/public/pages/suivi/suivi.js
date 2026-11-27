@@ -113,6 +113,9 @@ async function lireSuivi() {
         restaurantNom: commande.restaurantName,
         lieu: commande.deliveryLocation?.title ?? "votre lieu de livraison",
         statut: statutAffiche(commande, livraison),
+        causeEchec: livraison?.failureCause ?? null,
+        statutCommande: commande.status,
+        statutPaiement: commande.paymentStatus,
         annulationDemandee: livraison?.cancellationRequested ?? false,
         creeLe: payeeIci?.id === orderId ? payeeIci.creeLe : null,
         heurePrevue: livraison?.estimatedArrivalTime ?? livraison?.requestedDeliveryTime ?? commande.requestedDeliveryTime,
@@ -239,6 +242,31 @@ function afficherEtapes(mission) {
         heureOuTexte(mission.heurePrevue));
 }
 
+function issueEchec(mission) {
+    if (mission.causeEchec === "CUSTOMER_FAULT") {
+        return {
+            description: "Le livreur a signalé que vous étiez absent au lieu de livraison.",
+            consequence: mission.statutPaiement === "SUCCESSFUL"
+                ? "La livraison est terminée. Votre commande reste payée."
+                : "La livraison est terminée. L’état du paiement n’est pas confirmé."
+        };
+    }
+    if (mission.causeEchec === "OPERATOR_INITIATIVE") {
+        return {
+            description: "Le livreur a signalé un problème empêchant la livraison.",
+            consequence: mission.statutPaiement === "REFUNDED"
+                ? "Votre commande a été annulée et votre paiement est remboursé."
+                : mission.statutCommande === "CANCELLED"
+                    ? "Votre commande a été annulée. Le remboursement n’est pas confirmé."
+                    : "L’échec est enregistré. L’annulation et le remboursement ne sont pas encore confirmés."
+        };
+    }
+    return {
+        description: "Le livreur a signalé un problème empêchant la livraison.",
+        consequence: "Le suivi de cette livraison est terminé."
+    };
+}
+
 function afficherMission(mission) {
     missionCourante = mission;
     const creation = mission.statut === "CREATION";
@@ -246,13 +274,14 @@ function afficherMission(mission) {
     const livree = mission.statut === "DELIVERED";
     const echec = mission.statut === "FAILED";
     const annulee = mission.statut === "CANCELLED" || echec;
+    const incident = echec ? issueEchec(mission) : null;
     const heure = heureOuTexte(mission.heurePrevue, "l’heure choisie");
     const decalee = new Date(mission.heurePrevue) - new Date(mission.heureDemandee) >= 60_000;
 
     elements.numero.textContent = `Commande n° ${mission.numero} · ${mission.restaurantNom}`;
     elements.titre.textContent = echec ? "La livraison n’a pas pu aboutir" : annulee ? "Livraison annulée" : enAttente ? "Commande confirmée"
         : livree ? "Votre repas est arrivé" : "Votre repas arrive";
-    elements.description.textContent = echec ? "Le livreur a signalé un problème. Le campus est prévenu."
+    elements.description.textContent = echec ? incident.description
         : annulee ? "Cette livraison a été annulée."
         : livree ? "Votre livraison est terminée."
         : decalee ? `Livraison décalée à ${heure} (créneau demandé ${formaterCreneauLivraison(mission.heureDemandee)}) · ${mission.lieu}`
@@ -262,7 +291,8 @@ function afficherMission(mission) {
     elements.titreStatut.textContent = echec ? "Problème de livraison" : annulee ? "Commande annulée"
         : creation ? "Création de la livraison" : enAttente ? "Recherche d’un livreur"
         : livree ? "Commande livrée" : `Livraison prévue à ${heure}`;
-    elements.texteStatut.textContent = annulee ? "Le suivi de cette commande est terminé."
+    elements.texteStatut.textContent = echec ? incident.consequence
+        : annulee ? "Le suivi de cette commande est terminé."
         : mission.annulationDemandee ? "Annulation demandée : elle sera confirmée dès que le service de livraison répond."
         : creation ? "Le service de livraison n’a pas encore confirmé la course, PolyMiam réessaie automatiquement."
         : enAttente ? `Le restaurant prépare votre repas pour ${heure}.`

@@ -76,6 +76,10 @@ function statutLivraison(commande) {
     return commande.livraison?.status ?? commande.deliveryStatus;
 }
 
+function causeEchec(commande) {
+    return commande.livraison?.failureCause ?? commande.failureCause;
+}
+
 function estTerminee(commande) {
     return COMMANDE_TERMINEE.includes(commande.orderStatus) || LIVRAISON_TERMINEE.includes(statutLivraison(commande));
 }
@@ -153,7 +157,14 @@ function creerListeCommandesPassees(liste, niveauTitre) {
         const gauche = element("div");
         const details = [date, formaterNombreArticles(nombreArticles(commande))];
         const statut = statutLivraison(commande);
-        if (statut && statut !== "DELIVERED" && statut !== "CLOSED") {
+        const cause = causeEchec(commande);
+        if (cause === "CUSTOMER_FAULT") {
+            details.push("Livraison échouée : client absent");
+        } else if (cause === "OPERATOR_INITIATIVE") {
+            details.push(commande.paymentStatus === "REFUNDED"
+                ? "Livraison échouée : paiement remboursé"
+                : "Livraison échouée");
+        } else if (statut && statut !== "DELIVERED") {
             details.push(STATUTS_LIVRAISON[statut] ?? statut);
         } else if (commande.orderStatus === "CANCELLED") {
             details.push("Annulée");
