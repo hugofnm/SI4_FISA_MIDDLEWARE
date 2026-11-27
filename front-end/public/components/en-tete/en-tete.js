@@ -76,7 +76,7 @@ class EnTete extends HTMLElement {
             this.ajouterLien(LIENS[2]);
         } else {
             LIENS.forEach(lien => this.ajouterLien(lien));
-            this.ajouterEspaces();
+            this.adapterAuCompte();
         }
 
         this.querySelector(".en-tete__panier").href = PAGES.panier;
@@ -98,9 +98,29 @@ class EnTete extends HTMLElement {
         this.menu.insertBefore(item, avant);
     }
 
-    async ajouterEspaces() {
-        const compte = await lireCompteSiConnecte().catch(() => null);
-        const roles = compte?.roles ?? [];
+    afficherConnexion() {
+        const lien = this.menu.querySelector(`a[href="${PAGES.profil}"]`);
+        if (!lien) return;
+        const retour = `${location.pathname}${location.search}`;
+        lien.href = `${PAGES.connexion}?retour=${encodeURIComponent(retour)}`;
+        lien.textContent = "Se connecter";
+        lien.removeAttribute("aria-current");
+    }
+
+    // pas connecté : « Se connecter » à la place de « Profil » ; connecté : les espaces de ses rôles
+    async adapterAuCompte() {
+        let compte;
+        try {
+            compte = await lireCompteSiConnecte();
+        } catch {
+            // passerelle indisponible : on ne sait pas, on laisse « Profil »
+            return;
+        }
+        if (!compte) {
+            this.afficherConnexion();
+            return;
+        }
+        const roles = compte.roles ?? [];
         for (const espace of ESPACES) {
             if (roles.includes(espace.role)) {
                 this.ajouterLien(espace, this.menu.lastElementChild);
