@@ -17,6 +17,7 @@ const elements = {
     commandes: document.getElementById("chiffre-commandes"),
     echecs: document.getElementById("chiffre-echecs"),
     tauxEchec: document.getElementById("chiffre-taux"),
+    libelleTaux: document.getElementById("libelle-taux"),
     listeAlertes: document.getElementById("liste-alertes"),
     videAlertes: document.getElementById("vide-alertes"),
     listeLivreurs: document.getElementById("liste-livreurs"),
@@ -139,7 +140,11 @@ function afficherAlertes(alertes) {
 function afficherStatistiques(statistiques) {
     elements.commandes.textContent = statistiques.totalOrders;
     elements.echecs.textContent = statistiques.failedOrders;
+    // le taux porte sur les dernières commandes de l'échantillon des seuils, comme l'alerte
     elements.tauxEchec.textContent = formaterPourcentage(statistiques.failureRate);
+    const derniers = statistiques.sampledOrders ?? statistiques.totalOrders;
+    elements.libelleTaux.textContent = derniers < statistiques.totalOrders
+        ? `en échec sur les ${derniers} dernières` : "des commandes en échec";
 }
 
 function afficherSeuils(seuils) {
