@@ -185,6 +185,34 @@ services_lances() {
     return 1
 }
 
+# PolyMiam d'après sa ligne de commande : passerelle, front, services PS7 ou COO (y compris leur « dotnet run » / mvn)
+est_polymiam() {
+    case $(ps -o command= -p "$1" 2>/dev/null) in
+        *Gateway/bin/*/Gateway* | *gateway/Gateway* | *PolyMiam.FrontService* | *Polyveroo* | *com.polymiam.apps.OrderServiceServer*)
+            return 0 ;;
+    esac
+    return 1
+}
+
+# services PolyMiam qui tiennent encore nos ports sans être dans .pids (lancés depuis une autre copie du dépôt,
+# ou .pids perdu) : on arrête leur groupe s'il a été lancé par ce script, sinon le seul processus
+restes_polymiam() {
+    command -v lsof >/dev/null 2>&1 || return 0
+    local port pid groupe moi
+    moi=$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')
+    for port in $PASSERELLE_PORT $FRONT_PORT $PORTS_PS7 $COO_PORT; do
+        for pid in $(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null); do
+            est_polymiam "$pid" || continue
+            groupe=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')
+            if [ -n "$groupe" ] && [ "$groupe" != "$moi" ] && est_polymiam "$groupe"; then
+                echo "-$groupe"
+            else
+                echo "$pid"
+            fi
+        done
+    done | sort -u
+}
+
 stop() {
     if [ -f "$PIDS_FICHIER" ]; then
         info "Arrêt des services"
@@ -197,6 +225,14 @@ stop() {
             kill -KILL -- "-$pid" 2>/dev/null || true
         done < "$PIDS_FICHIER"
         rm -f "$PIDS_FICHIER"
+    fi
+    local restes cible
+    restes=$(restes_polymiam)
+    if [ -n "$restes" ]; then
+        info "Arrêt des services PolyMiam lancés ailleurs (autre copie du dépôt ou .pids perdu)"
+        for cible in $restes; do kill -TERM -- "$cible" 2>/dev/null || true; done
+        sleep 3
+        for cible in $restes; do kill -KILL -- "$cible" 2>/dev/null || true; done
     fi
     if docker info >/dev/null 2>&1; then
         charger_env
@@ -317,7 +353,9 @@ start() {
     done
     if [ -n "$occupes" ]; then
         printf '\033[1;31mErreur :\033[0m ports déjà pris :%b\n' "$occupes" >&2
-        if port_occupe "$PASSERELLE_PORT"; then
+        if [ -n "$(restes_polymiam)" ]; then
+            echo "C'est PolyMiam lancé ailleurs (une autre copie du dépôt ?) : ./gateway/launch.sh stop l'arrête." >&2
+        elif port_occupe "$PASSERELLE_PORT"; then
             echo "Sur $PASSERELLE_PORT c'est souvent l'ancienne passerelle du COO (ApiGatewayServer) : arrête-la," >&2
             echo "ou change de port : PASSERELLE_PORT=8090 ./gateway/launch.sh start" >&2
         fi
