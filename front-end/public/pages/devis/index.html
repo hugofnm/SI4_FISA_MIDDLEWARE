@@ -24,7 +24,7 @@
         <div class="entete-page">
             <p class="entete-page__sur-titre">Votre commande</p>
             <h1 class="entete-page__titre">Approuver le prix</h1>
-            <p class="entete-page__sous-titre">Choisissez le lieu et le créneau de livraison, puis approuvez le prix.</p>
+            <p class="entete-page__sous-titre">Choisissez le lieu et le créneau de livraison, validez la commande pour voir votre promotion, puis payez.</p>
         </div>
 
         <p class="carte devis__chargement" id="devis-chargement" role="status">Préparation de votre devis…</p>
@@ -78,13 +78,14 @@
                 </div>
                 <hr class="carte__separateur">
                 <p class="carte__ligne"><span>Repas</span><span id="prix-repas"></span></p>
+                <p class="carte__ligne devis__promotion" id="ligne-promotion" hidden><span id="libelle-promotion"></span><span id="prix-promotion"></span></p>
                 <p class="carte__ligne"><span>Frais de livraison</span><span id="prix-livraison"></span></p>
                 <p class="carte__ligne texte-discret"><span>Poids estimé du colis</span><span id="poids-livraison"></span></p>
                 <p class="carte__ligne texte-discret" id="ligne-delai" hidden><span>Trajet estimé du livreur</span><span id="delai-livraison"></span></p>
                 <hr class="carte__separateur">
-                <p class="carte__ligne devis__total"><strong>Total à approuver</strong><strong id="prix-total"></strong></p>
-                <p class="texte-discret devis__note">La meilleure promotion à laquelle vous avez droit est appliquée à la validation, juste avant le paiement.</p>
-                <button class="bouton bouton--principal bouton--large" id="bouton-approuver" type="submit" disabled>Approuver le devis</button>
+                <p class="carte__ligne devis__total"><strong id="libelle-total">Total</strong><strong id="prix-total"></strong></p>
+                <p class="texte-discret devis__note" id="note-promotion" role="status">La meilleure promotion à laquelle vous avez droit est calculée à la validation : vous la voyez avant de payer.</p>
+                <button class="bouton bouton--principal bouton--large" id="bouton-approuver" type="submit" disabled>Valider la commande</button>
                 <p class="champ__erreur devis__erreur-validation" id="erreur-validation" role="alert" hidden></p>
             </aside>
         </form>

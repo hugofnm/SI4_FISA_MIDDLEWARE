@@ -100,12 +100,28 @@ function heureChoisie() {
     return listeHeures.querySelector("input:checked")?.value ?? null;
 }
 
+// avant la validation le COO ne donne aucune réduction ; après, finalPrice est le prix du repas promotion déduite
+function afficherPromotion() {
+    const reduction = commandeValidee ? commande.discountAmount : 0;
+    document.getElementById("ligne-promotion").hidden = !(reduction > 0);
+    document.getElementById("libelle-promotion").textContent = `Promotion « ${commande?.appliedPromotion ?? ""} »`;
+    document.getElementById("prix-promotion").textContent = `−${formaterPrix(reduction)}`;
+    document.getElementById("libelle-total").textContent = commandeValidee ? "Total à payer" : "Total";
+    if (commandeValidee) {
+        document.getElementById("note-promotion").textContent = reduction > 0
+            ? `Promotion appliquée : vous économisez ${formaterPrix(reduction)}. Confirmez pour payer.`
+            : "Aucune promotion ne s’applique à cette commande. Confirmez pour payer.";
+    }
+}
+
 function afficherPrix(enCours = false) {
     const repas = commande?.basePrice ?? 0;
+    const repasAPayer = commandeValidee ? commande.finalPrice : repas;
     document.getElementById("prix-repas").textContent = formaterPrix(repas);
+    afficherPromotion();
     document.getElementById("prix-livraison").textContent = devisLivraison ? formaterPrix(devisLivraison.price)
         : enCours ? "Calcul…" : "Indisponible";
-    document.getElementById("prix-total").textContent = devisLivraison ? formaterPrix(repas + Number(devisLivraison.price)) : "—";
+    document.getElementById("prix-total").textContent = devisLivraison ? formaterPrix(repasAPayer + Number(devisLivraison.price)) : "—";
     document.getElementById("poids-livraison").textContent = devisLivraison ? formaterPoids(devisLivraison.weight) : "—";
     document.getElementById("ligne-delai").hidden = !devisLivraison;
     document.getElementById("delai-livraison").textContent = devisLivraison ? `${devisLivraison.estimatedMinutes} min` : "";
@@ -214,7 +230,7 @@ formulaire.addEventListener("submit", async evenement => {
         return;
     }
     if (signature(lirePanier()) !== signature(panier)) {
-        afficherErreurValidation("Le panier a changé. Retournez au panier avant de valider le devis.");
+        afficherErreurValidation("Le panier a changé. Retournez au panier avant de valider la commande.");
         return;
     }
     if (Date.parse(devisLivraison.expiresAt) - Date.now() < MARGE_DEVIS) {
@@ -229,10 +245,13 @@ formulaire.addEventListener("submit", async evenement => {
     choixLieu.disabled = true;
     let etape = "validation";
     try {
+        // 1er clic : le COO applique la promotion et fige le prix, on l'affiche avant de payer
         if (!commandeValidee) {
             boutonApprouver.textContent = "Validation…";
             commande = await validerCommande(commande.id);
             commandeValidee = true;
+            afficherPrix();
+            return;
         }
         etape = "paiement";
         boutonApprouver.textContent = "Paiement…";
@@ -256,7 +275,7 @@ formulaire.addEventListener("submit", async evenement => {
         choixLieu.disabled = commandeValidee;
         // la commande validée garde son heure
         listeHeures.querySelectorAll("input, select").forEach(saisie => { saisie.disabled = commandeValidee; });
-        boutonApprouver.textContent = "Approuver le devis";
+        boutonApprouver.textContent = commandeValidee ? "Confirmer et payer" : "Valider la commande";
         boutonApprouver.disabled = !devisLivraison || !heureChoisie();
     }
 });
@@ -276,7 +295,7 @@ function afficherArticles() {
 async function preparerDevis() {
     panier = lirePanier();
     if (panier.lignes.length === 0 || !panier.restaurantId) {
-        afficherErreur("Votre panier est vide. Ajoutez des plats avant de demander un devis.");
+        afficherErreur("Votre panier est vide. Ajoutez des plats avant de valider la commande.");
         return;
     }
 

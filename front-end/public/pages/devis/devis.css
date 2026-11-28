@@ -102,3 +102,12 @@
 .devis-heures__message:empty {
     display: none;
 }
+
+.devis__promotion {
+    color: var(--couleur-vert);
+    font-weight: var(--graisse-moyenne);
+}
+
+.devis__promotion[hidden] {
+    display: none;
+}
