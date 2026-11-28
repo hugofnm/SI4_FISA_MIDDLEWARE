@@ -31,7 +31,7 @@ Prérequis : Visual Studio 2026 avec la charge de travail **Développement ASP.N
 3. Sélectionner le profil de démarrage **Polyveroo - tous les services** dans la barre d'outils, puis appuyer sur **F5**. Visual Studio restaure et compile les projets et démarre les six services SOAP.
 4. Pour vérifier un service, ouvrir par exemple http://localhost:5001/QuoteService.svc?wsdl ou http://localhost:5004/TrackingService.svc?wsdl. Les autres services sont accessibles sur les ports 5002 (Job), 5003 (Driver), 5034 (JCDecaux) et 5081 (Routing). Voir [TrackingService](Polyveroo/Polyveroo.TrackingService/README.md) pour le suivi et ses limites.
 
-Il n'y a pas d'interface utilisateur : les services s'utilisent via SOAP. Les requêtes de test sont dans [`docs/test-endpoint`](docs/test-endpoint) :
+Les services s'utilisent via SOAP (le front PolyMiam passe par la passerelle, voir [plus bas](#lancer-polymiam-complet-front-passerelle-coo)). Les requêtes de test sont dans [`docs/test-endpoint`](docs/test-endpoint) :
 `Polyveroo-Scenario.postman_collection.json` déroule les 6 scénarios du sujet dans l'ordre (Postman > Import, puis **Run collection**),
 les identifiants (livreur, devis, mission, suivi) sont récupérés automatiquement d'une requête à l'autre.
 
@@ -62,9 +62,26 @@ Les tests (aucun service, broker ni base à lancer, ils utilisent SQLite en mém
 
 ```bash
 dotnet test Polyveroo/Polyveroo.slnx
+dotnet test gateway/Gateway.slnx      # passerelle : routes, accès par rôle, traduction REST -> SOAP
 ```
 
-Ils sont aussi lancés par GitHub Actions sur chaque push et pull request vers `develop` et `main`.
+Les tests Polyveroo sont aussi lancés par GitHub Actions sur chaque push et pull request vers `develop` et `main`.
+
+## Lancer PolyMiam complet (front, passerelle, COO)
+
+Le front PolyMiam (`front-end`, port 8083) et la passerelle (`gateway`, port 8080, Keycloak pour la connexion) relient ces services
+au backend du COO (STEATS, en Java). Prérequis : Docker, SDK .NET 10, JDK 21 et Maven 3.9+, curl et openssl, et le dépôt du COO
+cloné à côté de celui-ci (`../coo-si4-26-27-coo-steats-group-2`, sinon `COO_DIR=/chemin/du/coo` devant la commande).
+
+```bash
+./gateway/launch.sh start          # Docker (ActiveMQ, PostgreSQL, Keycloak), les 6 services PS7, le COO, le front et la passerelle
+./gateway/launch.sh demo --yes     # avant une présentation : bases remises à zéro puis tout relancé
+./gateway/launch.sh stop
+```
+
+- Site : http://localhost:8080 ; espace livreur : http://localhost:8080/pages/livreur/ (leo, ines) ; espace campus : http://localhost:8080/pages/campus/ (admin-campus).
+- Comptes de test : alice, bob, chloe, resto, admin-campus, leo, ines. Les mots de passe sont dans `gateway/.env`, créé au premier lancement et jamais commité.
+- `--auto` après `start` ou `demo` : un livreur automatique accepte et livre chaque commande. `./gateway/launch.sh help` pour les autres commandes.
 
 ## Clés API
 
