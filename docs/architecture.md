@@ -158,7 +158,7 @@ sequenceDiagram
 ## Politique tarifaire
 
 ```text
-prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem + Weight × PricePerKilogram) × facteurDisponibilité × facteurUrgence
+prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem + Weight × PricePerKilogram) × facteurUrgence
 ```
 
 | Paramètre | Valeur | Justification |
@@ -167,12 +167,16 @@ prix = (BasePrice + distanceKm × PricePerKilometer + ItemCount × PricePerItem 
 | `PricePerKilometer` | 1,20 € | la distance est celle de l'itinéraire réel (ORS), pas à vol d'oiseau |
 | `PricePerItem` | 0,75 € | voir le choix du critère plus bas |
 | `PricePerKilogram` | 1,00 € | un colis lourd fatigue plus le livreur à pied ou à vélo ; `Weight` (kg) vaut 0 si le client ne le connait pas |
-| disponibilité | ×1,30 si aucun livreur libre, ×1,15 pour 1 ou 2, ×1 sinon | quand il y a peu de livreurs `AVAILABLE` dans un rayon de 10 km, la course est plus chère et plus longue. Les livreurs `DELIVERING` ne comptent pas : ils pourront peut-être regrouper la mission, mais pas tout de suite |
 | urgence | ×0,90 LOW, ×1 NORMAL, ×1,30 HIGH | une livraison urgente ne peut pas attendre un regroupement |
 
-Délai annoncé = durée du trajet + attente d'un livreur (20 min si aucun, 5 min pour 1 ou 2) + 3 min de préparation + 1 min par article
-+ 2 min si l'urgence n'est pas HIGH. Sans heure demandée, ce délai donne l'**heure promise** de la mission (`DeliveryJob.Deadline`)
-à l'acceptation du devis ; voir [Heure promise](#heure-promise-livraison-immédiate-ou-programmée) pour une heure demandée par le client.
+Délai annoncé = durée du trajet + 3 min de préparation + 1 min par article + 2 min si l'urgence n'est pas HIGH.
+Sans heure demandée, ce délai donne l'**heure promise** de la mission (`DeliveryJob.Deadline`) à l'acceptation du devis ;
+voir [Heure promise](#heure-promise-livraison-immédiate-ou-programmée) pour une heure demandée par le client.
+
+Disponibilité des livreurs : le devis est **refusé** s'il n'y a aucun livreur en ligne (`AVAILABLE` ou `DELIVERING`) dans un rayon
+de 10 km autour du restaurant (`Drivers:SearchRadiusMeters`). Un livreur `DELIVERING` compte car il peut regrouper la mission.
+Au début on majorait le prix et le délai quand il y avait peu de livreurs (×1,30 / ×1,15, jusqu'à 20 min d'attente), mais sans
+livreur du tout on promettait une heure intenable : on a préféré refuser et ne plus faire varier le prix selon le nombre de livreurs.
 
 Critères choisis : le **nombre d'articles** et le **poids**. Le nombre d'articles est toujours connu et c'est ce qui remplit le sac
 du livreur ; le poids est facultatif (0 par défaut) mais un repas lourd coûte plus à porter. Le COO l'estime selon la catégorie
@@ -244,7 +248,7 @@ Une erreur n'est jamais mise en cache, la requête suivante refait l'appel.
 
 Volontairement **pas** en cache :
 
-- la disponibilité des livreurs : relue à chaque devis, une valeur périmée donnerait un mauvais prix ;
+- la disponibilité des livreurs : relue à chaque devis, une valeur périmée ferait accepter un devis que personne ne peut livrer ;
 - l'optimisation de tournée : le départ est la position actuelle du livreur, la même requête ne revient quasiment jamais ;
 - le statut d'une livraison : `GetDeliveryStatus` relit toujours JobService et DriverService.
 
