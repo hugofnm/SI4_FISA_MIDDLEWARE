@@ -9,6 +9,7 @@
   <Project Path="Polyveroo.QuoteService/Polyveroo.QuoteService.csproj" />
   <Project Path="Polyveroo.RoutingService\Polyveroo.RoutingService.csproj" />
   <Project Path="Polyveroo.DriverService/Polyveroo.DriverService.csproj" />
+  <Project Path="Polyveroo.TrackingService.Tests/Polyveroo.TrackingService.Tests.csproj" />
   <Project Path="Polyveroo.TrackingService/Polyveroo.TrackingService.csproj" />
   <Project Path="Polyveroo.TrackingClient/Polyveroo.TrackingClient.csproj" />
 </Solution>
