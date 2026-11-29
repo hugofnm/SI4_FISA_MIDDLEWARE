@@ -26,6 +26,11 @@ export function lireDetailsMission(jobId) {
     return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}`);
 }
 
+// tournée optimisée de toutes mes livraisons en cours
+export function lireTournee() {
+    return appelerApi(`${PREFIXE}/tour`);
+}
+
 export function accepterMission(jobId) {
     return appelerApi(`${PREFIXE}/jobs/${encodeURIComponent(jobId)}/acceptance`, { methode: "POST" });
 }
