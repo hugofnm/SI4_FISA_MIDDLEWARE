@@ -2,6 +2,8 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Events;
 
+// Utilise : FailureReason (motif de l'échec).
+// Utilisée par : TrackingService (publié quand le livreur signale un échec) ; TrackingClient (fin du suivi à la réception).
 public record DeliveryFailed
 {
     public Guid FollowId { get; init; }

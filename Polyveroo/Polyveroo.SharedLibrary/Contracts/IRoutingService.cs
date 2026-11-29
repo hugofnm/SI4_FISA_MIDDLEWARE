@@ -3,6 +3,9 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
+// Utilise : Route (itinéraire calculé), Position (départ / arrivée), DeliveryJob (arrêts d'une tournée groupée).
+// Utilisée par : RoutingService (implémentation) ; QuoteDependencies (distance / durée pour le prix),
+// JobDependencies (trajets et tournée des JobDetails) ; Ps7Client [passerelle].
 [ServiceContract]
 public interface IRoutingService
 {

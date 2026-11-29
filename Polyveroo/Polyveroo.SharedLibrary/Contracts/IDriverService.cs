@@ -4,6 +4,9 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
+// Utilise : Driver (CRUD des livreurs), Position (livreurs proches, mise à jour de position), DriverStatus (changement de statut).
+// Utilisée par : DriverService (implémentation) ; JobDependencies, QuoteDependencies, TrackingDependencies (appels WCF aux livreurs) ;
+// Ps7Client [passerelle] (exposer les livreurs).
 [ServiceContract]
 public interface IDriverService
 {

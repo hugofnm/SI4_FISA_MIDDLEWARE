@@ -2,6 +2,10 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Models;
 
+// Utilise : Position (pickup / dropoff et leur validation), Urgency (niveau d'urgence).
+// Utilisée par : Quote, DeliveryJob (demande d'origine), IQuoteService (entrée du devis) ;
+// QuoteService (validation, prix, stockage), JobService (stockage avec la mission) ;
+// passerelle : Ps7Endpoints, ServiceEndpoints, Ps7Client (construire et envoyer la demande).
 public class DeliveryRequest
 {
     public Position Pickup { get; set; } = new();

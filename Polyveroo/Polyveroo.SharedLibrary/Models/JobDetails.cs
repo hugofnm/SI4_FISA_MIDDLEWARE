@@ -1,5 +1,7 @@
 namespace Polyveroo.SharedLibrary.Models;
 
+// Utilise : DeliveryJob (mission consultée), Route (trajet, approche et tournée).
+// Utilisée par : IJobService (retour de GetJobDetails) ; JobService (le construit) ; Ps7Client, LivreurAuto [passerelle].
 // ce que voit un livreur quand il consulte une mission (scénario 3)
 public class JobDetails
 {

@@ -3,6 +3,8 @@ using Polyveroo.SharedLibrary.Models;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
+// Utilise : Station (stations renvoyées), Position (recherche de la station la plus proche).
+// Utilisée par : JCDecauxProxyService (implémentation) ; JCDecauxProxyClient [RoutingService] (trouver les Vélo'v d'un trajet).
 [ServiceContract]
 public interface IJCDecauxProxyService
 {
