@@ -32,6 +32,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         _logger = logger;
     }
 
+    // stations Vélo'v d'une ville. Pas utilisée par le front (tests Postman)
     public List<Station> GetStations(string city)
     {
         if (string.IsNullOrWhiteSpace(city))
@@ -51,6 +52,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         return GetAllStations().Where(s => contractNames.Contains(s.City)).ToList();
     }
 
+    // station ouverte la plus proche avec un vélo (needBike) ou une place libre. Appelée par RoutingService pour savoir si un trajet en Vélo'v est possible
     public Station? GetClosestStation(Position position, bool needBike)
     {
         var errors = position?.Validate(nameof(position)) ?? [$"{nameof(position)} est obligatoire."];
@@ -62,13 +64,15 @@ public class JCDecauxProxyService : IJCDecauxProxyService
             .MinBy(s => position!.DistanceTo(s.Position));
     }
 
+    // contrats JCDecaux (villes couvertes), gardés en cache
     private List<JCDecauxContract> GetContracts() =>
         _contractsCache.Get(ContractsKey, _options.ContractsTtl, () => CallJCDecaux(_client.GetContracts));
 
-    // les stations de Lyon (JCDecauxOptions.Contract), chargées en tâche de fond par StationsRefresher
+    // stations de Lyon déjà chargées en tâche de fond par StationsRefresher, erreur si pas encore chargées
     private List<Station> GetAllStations() =>
         _stations.Stations ?? throw new FaultException("API JCDecaux indisponible : stations pas encore chargées.");
 
+    // appelle l'API JCDecaux et transforme une panne en erreur SOAP lisible
     private T CallJCDecaux<T>(Func<T> call)
     {
         try
@@ -82,6 +86,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         }
     }
 
+    // convertit une station JCDecaux en Station du projet. Utilisée par StationsRefresher
     public static Station ToStation(JCDecauxStation s) => new()
     {
         Number = s.Number,
@@ -94,6 +99,7 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         AvailableBikeStands = s.AvailableBikeStands
     };
 
+    // compare deux noms de ville sans tenir compte de la casse ni des accents
     private static bool SameName(string a, string b) =>
         string.Compare(a.Trim(), b.Trim(), CultureInfo.InvariantCulture,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;

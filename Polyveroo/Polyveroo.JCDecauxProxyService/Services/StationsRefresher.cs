@@ -22,6 +22,7 @@ public class StationsRefresher : BackgroundService
     // null tant que le premier chargement n'a pas réussi
     public List<Station>? Stations { get; private set; }
 
+    // boucle lancée au démarrage du proxy : recharge les stations régulièrement, garde l'ancienne liste en cas d'erreur
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)

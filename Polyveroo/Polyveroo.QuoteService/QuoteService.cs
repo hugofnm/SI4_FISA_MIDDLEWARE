@@ -14,6 +14,7 @@ public sealed class QuoteService : IQuoteService
     private readonly QuoteOptions _options;
     private readonly ILogger<QuoteService> _logger;
 
+    // vérifie la config et débloque les devis restés « en cours d'acceptation » après un arrêt
     public QuoteService(IQuoteDependencies dependencies, IDbContextFactory<QuoteDbContext> dbFactory,
         IOptions<QuoteOptions> options, ILogger<QuoteService> logger)
     {
@@ -29,6 +30,7 @@ public sealed class QuoteService : IQuoteService
         db.Quotes.Where(q => q.IsBeingAccepted).ExecuteUpdate(q => q.SetProperty(x => x.IsBeingAccepted, false));
     }
 
+    // calcule un devis (prix, délai, expiration) avec l'itinéraire et les livreurs dispo. Appelée par le COO quand on choisit un créneau de livraison sur la page devis du front
     public Quote RequestQuote(DeliveryRequest request)
     {
         if (request is null)
@@ -89,6 +91,7 @@ public sealed class QuoteService : IQuoteService
         return quote;
     }
 
+    // accepte le devis et crée la mission chez JobService (une seule, même si rejouée). Appelée par le COO quand on clique sur « Payer » dans le front
     public DeliveryJob AcceptQuote(Guid quoteId)
     {
         if (quoteId == Guid.Empty)
@@ -145,6 +148,7 @@ public sealed class QuoteService : IQuoteService
         }
     }
 
+    // appelle un autre service PS7 et renvoie une erreur SOAP lisible s'il plante
     private static T CallService<T>(string service, Func<T> call)
     {
         try
@@ -170,6 +174,7 @@ public sealed class QuoteService : IQuoteService
         }
     }
 
+    // copie de la demande, heure de livraison remise en UTC
     private static DeliveryRequest Copy(DeliveryRequest request) => new()
     {
         Pickup = Copy(request.Pickup),
@@ -181,7 +186,7 @@ public sealed class QuoteService : IQuoteService
         DeliverAt = AsUtc(request.DeliverAt)
     };
 
-    // SOAP ou la base peuvent perdre le fuseau : une heure sans fuseau est en UTC
+    // remet une heure en UTC : SOAP ou la base peuvent perdre le fuseau, une heure sans fuseau est en UTC
     private static DateTime? AsUtc(DateTime? value) => value switch
     {
         null => null,
@@ -189,8 +194,10 @@ public sealed class QuoteService : IQuoteService
         { } other => DateTime.SpecifyKind(other, DateTimeKind.Utc)
     };
 
+    // copie d'une position
     private static Position Copy(Position position) => new(position.Latitude, position.Longitude, position.Name);
 
+    // copie d'un devis, pour l'enregistrer en base
     private static Quote Copy(Quote quote) => new()
     {
         Id = quote.Id,

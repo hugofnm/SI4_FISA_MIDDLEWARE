@@ -23,6 +23,7 @@ public class JobService : IJobService
     private readonly JobOptions _options;
     private readonly ILogger<JobService> _logger;
 
+    // au démarrage, publie les événements restés en attente avant un arrêt
     public JobService(IDbContextFactory<JobDbContext> dbFactory, IJobEventPublisher publisher,
         IJobDependencies dependencies, IOptions<JobOptions> options, ILogger<JobService> logger)
     {
@@ -35,6 +36,7 @@ public class JobService : IJobService
         FlushPendingEvents();
     }
 
+    // crée la mission depuis un devis accepté et publie NewDeliveryJob. Appelée par QuoteService.AcceptQuote, quand on clique sur « Payer » dans le front (via le COO)
     public DeliveryJob CreateJob(Quote quote)
     {
         if (quote is null)
@@ -72,19 +74,21 @@ public class JobService : IJobService
         return job;
     }
 
+    // renvoie une mission. Appelée par le COO pour relire l'état de la commande (page de suivi du front) et pour afficher le tracé de la livraison
     public DeliveryJob GetJob(Guid jobId)
     {
         using var db = _dbFactory.CreateDbContext();
         return FindById(db.Jobs.AsNoTracking(), jobId);
     }
 
-    // missions que les livreurs peuvent prendre maintenant (pas les livraisons programmées plus tard)
+    // missions que les livreurs peuvent prendre maintenant (pas les livraisons programmées plus tard). Appelée toutes les 2 s par l'espace livreur (missions disponibles) et par la vue campus
     public List<DeliveryJob> GetPendingJobs()
     {
         using var db = _dbFactory.CreateDbContext();
         return OfferedJobs(db.Jobs.AsNoTracking()).ToList();
     }
 
+    // missions en cours d'un livreur (acceptées ou récupérées). Appelée toutes les 2 s par l'espace livreur (ses livraisons) et par TrackingService
     public List<DeliveryJob> GetDriverJobs(Guid driverId)
     {
         if (driverId == Guid.Empty)
@@ -93,6 +97,7 @@ public class JobService : IJobService
         return ActiveJobsOf(db.Jobs.AsNoTracking(), driverId).ToList();
     }
 
+    // détail d'une mission pour un livreur : trajets, tournée, délais tenus ou non, missions à regrouper. Appelée quand le livreur clique sur une mission disponible dans le front
     public JobDetails GetJobDetails(Guid jobId, Guid driverId)
     {
         if (driverId == Guid.Empty)
@@ -148,6 +153,7 @@ public class JobService : IJobService
         return details;
     }
 
+    // tournée optimisée de toutes les livraisons en cours du livreur. Appelée par l'espace livreur quand il en a plusieurs et que l'une change (acceptée, récupérée, livrée)
     public Route GetDriverTour(Guid driverId)
     {
         if (driverId == Guid.Empty)
@@ -165,6 +171,7 @@ public class JobService : IJobService
         return ComputeTour(driver.Position, current);
     }
 
+    // le livreur prend la mission : ACCEPTED, followId créé, JobAccepted publié. Appelée quand on clique sur « Accepter la mission » dans l'espace livreur
     public Guid AcceptJob(Guid jobId, Guid driverId)
     {
         if (driverId == Guid.Empty)
@@ -214,12 +221,14 @@ public class JobService : IJobService
         return followId;
     }
 
+    // renvoie une mission par son followId. Appelée après chaque action du livreur (récupération, livraison, échec) et par TrackingService
     public DeliveryJob GetJobByFollowId(Guid followId)
     {
         using var db = _dbFactory.CreateDbContext();
         return FindByFollowId(db.Jobs.AsNoTracking(), followId);
     }
 
+    // passe la mission PICKED_UP. Appelée par TrackingService.ConfirmPickup (clic sur « J'ai récupéré le repas »)
     public void PickUpJob(Guid followId)
     {
         using var db = _dbFactory.CreateDbContext();
@@ -231,6 +240,7 @@ public class JobService : IJobService
         Save(db, "La mission a changé d'état en même temps, réessayer.");
     }
 
+    // passe la mission DELIVERED et libère le livreur s'il n'a plus rien. Appelée par TrackingService.CompleteDelivery (clic sur « Confirmer la livraison »)
     public void CompleteJob(Guid followId)
     {
         Guid? driverId;
@@ -248,6 +258,7 @@ public class JobService : IJobService
         ReleaseDriverIfIdle(driverId);
     }
 
+    // passe la mission FAILED avec son motif et libère le livreur. Appelée par TrackingService.ReportFailure (clic sur « Signaler l'échec »)
     public void FailJob(Guid followId, FailureReason reason)
     {
         if (!Enum.IsDefined(reason))
@@ -268,6 +279,7 @@ public class JobService : IJobService
         ReleaseDriverIfIdle(driverId);
     }
 
+    // annule la mission tant que le repas n'est pas récupéré. Appelée par le COO quand le client clique sur « Annuler la commande » dans la page de suivi
     public void CancelJob(Guid jobId)
     {
         Guid? driverId;
@@ -287,6 +299,7 @@ public class JobService : IJobService
         ReleaseDriverIfIdle(driverId);
     }
 
+    // publie dans ActiveMQ, dans l'ordre, les événements enregistrés en base. Appelée après une création / acceptation de mission et toutes les 5 s par JobEventRetryService
     public void FlushPendingEvents()
     {
         lock (_flushSync)
@@ -316,7 +329,7 @@ public class JobService : IJobService
         }
     }
 
-    // en ligne et avec une position connue : sans elle pas de tournée, donc pas de vérification des délais
+    // récupère le livreur, erreur s'il est hors ligne ou sans position (sans elle pas de tournée, donc pas de vérification des délais)
     private Driver GetDriverWithPosition(Guid driverId)
     {
         var driver = CallService("DriverService", () => _dependencies.GetDriver(driverId));
@@ -327,6 +340,7 @@ public class JobService : IJobService
         return driver;
     }
 
+    // erreur si la mission n'est plus en attente ou pas encore proposée (livraison programmée)
     private static void EnsureOffered(DeliveryJob job)
     {
         if (job.Status != JobStatus.PENDING)
@@ -335,15 +349,18 @@ public class JobService : IJobService
             throw new FaultException($"La mission {job.Id} est une livraison programmée, proposée à partir de {job.AvailableFrom:HH:mm} UTC.");
     }
 
+    // missions en attente déjà proposables aux livreurs
     private static IQueryable<DeliveryJob> OfferedJobs(IQueryable<DeliveryJob> jobs)
     {
         var now = DateTime.UtcNow;
         return jobs.Where(j => j.Status == JobStatus.PENDING && j.AvailableFrom <= now);
     }
 
+    // demande à RoutingService la tournée optimisée depuis une position
     private Route ComputeTour(Position start, List<DeliveryJob> jobs) =>
         CallService("RoutingService", () => _dependencies.ComputeGroupedRoute(start, jobs));
 
+    // vrai si la tournée finit avant toutes les heures promises
     // version simple : toute la tournée doit finir avant la plus proche des heures promises.
     // c'est plus strict que nécessaire (la 1re livraison arrive avant la fin) mais Route n'a pas les heures de passage
     private static bool RespectsDeadlines(Route tour, List<DeliveryJob> jobs)
@@ -357,6 +374,7 @@ public class JobService : IJobService
         return true;
     }
 
+    // change le statut du livreur sans faire échouer la mission si DriverService ne répond pas
     private void TrySetDriverStatus(Guid driverId, DriverStatus status)
     {
         try
@@ -370,7 +388,7 @@ public class JobService : IJobService
         }
     }
 
-    // nettoyage après une fin de mission : le livreur redevient dispo s'il n'a plus de mission en cours
+    // le livreur redevient disponible s'il n'a plus de mission en cours. Appelée après une livraison, un échec ou une annulation
     private void ReleaseDriverIfIdle(Guid? driverId)
     {
         if (driverId is null)
@@ -392,6 +410,7 @@ public class JobService : IJobService
         }
     }
 
+    // enregistre en base, erreur lisible si la mission a changé en même temps
     // Status est un jeton de concurrence (cf JobDbContext) : si quelqu'un l'a changé entre la lecture
     // et l'écriture, SaveChanges échoue au lieu d'écraser l'autre modification
     private static void Save(JobDbContext db, string conflictMessage)
@@ -406,6 +425,7 @@ public class JobService : IJobService
         }
     }
 
+    // enregistre un événement à publier, dans la même transaction que la mission
     private static void Queue<T>(JobDbContext db, T value, string topic = "") => db.PendingEvents.Add(new PendingJobEvent
     {
         Type = typeof(T).Name,
@@ -413,6 +433,7 @@ public class JobService : IJobService
         Payload = JsonSerializer.Serialize(value)
     });
 
+    // copie de la demande, pour ne pas garder l'objet reçu
     private static DeliveryRequest Copy(DeliveryRequest request) => new()
     {
         Pickup = new Position(request.Pickup.Latitude, request.Pickup.Longitude, request.Pickup.Name),
@@ -424,9 +445,11 @@ public class JobService : IJobService
         DeliverAt = request.DeliverAt
     };
 
+    // missions en cours (ACCEPTED ou PICKED_UP) d'un livreur
     private static IQueryable<DeliveryJob> ActiveJobsOf(IQueryable<DeliveryJob> jobs, Guid driverId) =>
         jobs.Where(j => j.DriverId == driverId && (j.Status == JobStatus.ACCEPTED || j.Status == JobStatus.PICKED_UP));
 
+    // cherche une mission par son id, erreur si introuvable
     private static DeliveryJob FindById(IQueryable<DeliveryJob> jobs, Guid jobId)
     {
         if (jobId == Guid.Empty) throw new FaultException("L'identifiant de la mission est obligatoire.");
@@ -434,6 +457,7 @@ public class JobService : IJobService
             ?? throw new FaultException($"La mission {jobId} est introuvable.");
     }
 
+    // cherche une mission par son followId, erreur si introuvable
     private static DeliveryJob FindByFollowId(IQueryable<DeliveryJob> jobs, Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -441,7 +465,7 @@ public class JobService : IJobService
             ?? throw new FaultException($"Suivi {followId} introuvable.");
     }
 
-    // même chose que dans QuoteService : on renvoie une erreur SOAP lisible quand un service appelé plante
+    // appelle un autre service PS7 et renvoie une erreur SOAP lisible s'il plante (comme dans QuoteService)
     private static T CallService<T>(string service, Func<T> call)
     {
         try

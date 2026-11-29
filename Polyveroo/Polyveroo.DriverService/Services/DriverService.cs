@@ -20,6 +20,7 @@ public class DriverService : IDriverService
         _logger = logger;
     }
 
+    // crée un livreur (hors ligne au départ). Appelée la 1re fois qu'un livreur ouvre l'espace livreur du front, et par le livreur auto
     public Driver CreateDriver(Driver driver)
     {
         if (driver is null)
@@ -41,10 +42,13 @@ public class DriverService : IDriverService
         return created;
     }
 
+    // renvoie un livreur. Appelée toutes les 2 s par l'espace livreur du front (statut, position), et par JobService / TrackingService
     public Driver GetDriver(Guid driverId) => _store.Get(driverId) ?? throw NotFound(driverId);
 
+    // liste tous les livreurs. Appelée à l'ouverture de l'espace livreur (retrouver son livreur par son nom) et par la vue campus de l'admin
     public List<Driver> GetDrivers() => _store.GetAll();
 
+    // renomme un livreur. Pas utilisée par le front (tests Postman)
     public Driver UpdateDriver(Driver driver)
     {
         if (driver is null)
@@ -55,6 +59,7 @@ public class DriverService : IDriverService
         return _store.Update(driver.Id, d => d.Name = name) ?? throw NotFound(driver.Id);
     }
 
+    // supprime un livreur, refusé s'il est en livraison. Pas utilisée par le front (tests Postman)
     public void DeleteDriver(Guid driverId)
     {
         var removed = _store.Remove(driverId, d =>
@@ -68,6 +73,7 @@ public class DriverService : IDriverService
         _logger.LogInformation("Livreur {DriverId} supprimé", driverId);
     }
 
+    // livreurs en ligne proches d'une position, du plus proche au plus loin. Appelée par QuoteService à chaque devis (quand on choisit un créneau dans le front)
     public List<Driver> GetAvailableDrivers(Position position)
     {
         ThrowIfAny(position?.Validate(nameof(position)) ?? [$"{nameof(position)} est obligatoire."]);
@@ -81,6 +87,7 @@ public class DriverService : IDriverService
             .ToList();
     }
 
+    // change le statut du livreur. Appelée quand on clique sur « Passer en ligne » / « Passer hors ligne » dans l'espace livreur, et par JobService (DELIVERING / AVAILABLE)
     public void SetStatus(Guid driverId, DriverStatus status)
     {
         if (!Enum.IsDefined(status))
@@ -90,6 +97,7 @@ public class DriverService : IDriverService
         _logger.LogInformation("Livreur {DriverId} -> {Status}", driverId, status);
     }
 
+    // enregistre la position du livreur. Appelée quand il passe en ligne dans l'espace livreur, puis par TrackingService pendant qu'il roule
     public void UpdatePosition(Guid driverId, Position position)
     {
         ThrowIfAny(position?.Validate(nameof(position)) ?? [$"{nameof(position)} est obligatoire."]);
@@ -99,14 +107,17 @@ public class DriverService : IDriverService
         _logger.LogDebug("Livreur {DriverId} en {Position}", driverId, copy);
     }
 
+    // erreur si le nom est vide
     private static List<string> ValidateName(string? name) =>
         string.IsNullOrWhiteSpace(name) ? ["Name est obligatoire."] : [];
 
+    // lève une erreur SOAP avec tous les messages, s'il y en a
     private static void ThrowIfAny(List<string> errors)
     {
         if (errors.Count > 0)
             throw new FaultException(string.Join(" ", errors));
     }
 
+    // erreur « livreur introuvable »
     private static FaultException NotFound(Guid driverId) => new($"Livreur {driverId} introuvable.");
 }

@@ -14,6 +14,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
     // un objet par livreur déjà vu, ça reste petit
     private readonly ConcurrentDictionary<Guid, object> _driverLocks = new();
 
+    // état de la livraison avec la position et le nom du livreur. Appelée par le COO quand la page de suivi du front s'actualise (chaque seconde)
     public DeliveryStatus GetDeliveryStatus(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -30,6 +31,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         return result!;
     }
 
+    // enregistre la position du livreur et la publie à tous ses clients en cours. Appelée pendant que le livreur roule (après « Partir vers le restaurant » / « Partir vers le client »)
     public void UpdatePosition(Guid followId, Position position)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -55,6 +57,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         });
     }
 
+    // repas récupéré : publie DeliveryPickedUp puis passe la mission PICKED_UP. Appelée quand on clique sur « J'ai récupéré le repas » dans l'espace livreur
     public void ConfirmPickup(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -69,6 +72,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         });
     }
 
+    // livraison faite : publie DeliveryCompleted puis passe la mission DELIVERED. Appelée quand on clique sur « Confirmer la livraison » dans l'espace livreur
     public void CompleteDelivery(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -82,6 +86,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         });
     }
 
+    // échec : publie DeliveryFailed puis passe la mission FAILED. Appelée quand on clique sur « Signaler l'échec » dans l'espace livreur
     public void ReportFailure(Guid followId, FailureReason reason)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");
@@ -96,6 +101,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         });
     }
 
+    // relit la mission et lance l'action sous le verrou de son livreur
     private void WithDriverLock(Guid followId, Action<DeliveryJob> action)
     {
         Execute(() =>
@@ -116,12 +122,14 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
         });
     }
 
+    // erreur si la livraison n'est pas en cours
     private static void EnsureActive(DeliveryJob job)
     {
         if (job.Status is not (JobStatus.ACCEPTED or JobStatus.PICKED_UP))
             throw new FaultException("Cette livraison n'est pas en cours.");
     }
 
+    // lance l'action et transforme toute panne en erreur SOAP lisible
     private void Execute(Action action)
     {
         try { action(); }
