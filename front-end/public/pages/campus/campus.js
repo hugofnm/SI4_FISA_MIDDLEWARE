@@ -38,6 +38,8 @@ const STATUTS_MISSION = { ACCEPTED: "vers le restaurant", PICKED_UP: "repas réc
 const TYPES_ALERTE = { HIGH_FAILURE_RATE: "Taux d’échec élevé", MAJOR_DELAY: "Retard important" };
 
 let actualisationEnCours = false;
+// incrémenté à chaque enregistrement des seuils : un bilan lu avant n'est plus affiché
+let versionSeuils = 0;
 
 function message(cause) {
     return cause instanceof ErreurApi ? cause.message : "Une erreur inattendue est survenue.";
@@ -156,11 +158,13 @@ function afficherSeuils(seuils) {
 async function actualiser() {
     if (actualisationEnCours || document.hidden) return;
     actualisationEnCours = true;
+    const version = versionSeuils;
     try {
         const [vue, alertes, statistiques] = await Promise.all([lireVueCampus(), listerAlertes(), lireStatistiques()]);
         afficherVue(vue);
         afficherAlertes(alertes);
-        afficherStatistiques(statistiques);
+        // bilan lu avant un changement de seuils : calculé sur l'ancien échantillon
+        if (version === versionSeuils) afficherStatistiques(statistiques);
         elements.erreur.hidden = true;
         elements.miseAJour.textContent = `Mis à jour à ${new Date().toLocaleTimeString("fr-FR")}`;
     } catch (cause) {
@@ -177,9 +181,18 @@ elements.formulaire.addEventListener("submit", async evenement => {
     elements.retour.textContent = "";
     try {
         afficherSeuils(await modifierSeuils(Number(elements.taux.value) / 100, Number(elements.echantillon.value)));
-        elements.retour.textContent = "Seuils enregistrés, ils comptent dès la prochaine livraison terminée.";
+        elements.retour.textContent = "Seuils enregistrés. La part d’échecs est recalculée tout de suite ; les alertes, dès la prochaine livraison terminée.";
     } catch (cause) {
         elements.retour.textContent = message(cause);
+        return;
+    }
+    // le COO calcule la part d'échecs avec les seuils en vigueur : on la relit sans attendre le prochain tour
+    const version = ++versionSeuils;
+    try {
+        const statistiques = await lireStatistiques();
+        if (version === versionSeuils) afficherStatistiques(statistiques);
+    } catch {
+        // le prochain tour d'actualisation réessaiera et affichera l'erreur
     }
 });
 
