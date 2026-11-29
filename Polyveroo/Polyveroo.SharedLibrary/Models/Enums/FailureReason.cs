@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Polyveroo.SharedLibrary.Models.Enums;
 
+// Rôle : motif d'échec d'une livraison.
 // Utilise : aucune classe de SharedLibrary.
 // Utilisée par : DeliveryJob, DeliveryFailed, IJobService, ITrackingService ; JobService, TrackingService (signaler l'échec) ;
 // LivreurEndpoints, Ps7Client [passerelle] (motif choisi par le livreur).

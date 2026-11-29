@@ -4,6 +4,7 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
+// Rôle : contrat WCF du service des missions (création, acceptation, récupération, livraison, échec, annulation).
 // Utilise : DeliveryJob (missions), Quote (créer une mission depuis un devis), JobDetails (vue livreur), FailureReason (motif d'échec).
 // Utilisée par : JobService (implémentation) ; QuoteDependencies (créer la mission à l'acceptation du devis),
 // TrackingDependencies (récupération, livraison, échec) ; Ps7Client [passerelle].

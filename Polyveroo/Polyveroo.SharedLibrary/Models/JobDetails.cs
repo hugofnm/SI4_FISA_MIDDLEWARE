@@ -1,5 +1,6 @@
 namespace Polyveroo.SharedLibrary.Models;
 
+// Rôle : le détail d'une mission présenté à un livreur avant de l'accepter (trajets, tournée, regroupements).
 // Utilise : DeliveryJob (mission consultée), Route (trajet, approche et tournée).
 // Utilisée par : IJobService (retour de GetJobDetails) ; JobService (le construit) ; Ps7Client, LivreurAuto [passerelle].
 // ce que voit un livreur quand il consulte une mission (scénario 3)

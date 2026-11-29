@@ -2,6 +2,7 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Models;
 
+// Rôle : la demande de livraison du client (pickup, dropoff, colis, urgence, heure voulue) et sa validation.
 // Utilise : Position (pickup / dropoff et leur validation), Urgency (niveau d'urgence).
 // Utilisée par : Quote, DeliveryJob (demande d'origine), IQuoteService (entrée du devis) ;
 // QuoteService (validation, prix, stockage), JobService (stockage avec la mission) ;
