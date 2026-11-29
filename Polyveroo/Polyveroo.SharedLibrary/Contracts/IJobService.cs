@@ -4,6 +4,10 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
+// Rôle : contrat WCF du service des missions (création, acceptation, récupération, livraison, échec, annulation).
+// Utilise : DeliveryJob (missions), Quote (créer une mission depuis un devis), JobDetails (vue livreur), FailureReason (motif d'échec).
+// Utilisée par : JobService (implémentation) ; QuoteDependencies (créer la mission à l'acceptation du devis),
+// TrackingDependencies (récupération, livraison, échec) ; Ps7Client [passerelle].
 [ServiceContract]
 public interface IJobService
 {
@@ -22,6 +26,10 @@ public interface IJobService
     // driverId en plus du diagramme : il faut sa position et sa tournée en cours pour le regroupement
     [OperationContract]
     JobDetails GetJobDetails(Guid jobId, Guid driverId);
+
+    // tournée optimisée des missions en cours du livreur, depuis sa position (arrêts "Pickup job x" / "Dropoff job x")
+    [OperationContract]
+    Route GetDriverTour(Guid driverId);
 
     [OperationContract]
     Guid AcceptJob(Guid jobId, Guid driverId); // renvoie le followId

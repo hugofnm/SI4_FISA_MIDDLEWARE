@@ -26,6 +26,7 @@ public interface IPs7Client
     List<DeliveryJob> GetPendingJobs();
     List<DeliveryJob> GetDriverJobs(Guid driverId);
     JobDetails GetJobDetails(Guid jobId, Guid driverId);
+    Route GetDriverTour(Guid driverId);
     Guid AcceptJob(Guid jobId, Guid driverId);
     DeliveryJob GetJobByFollowId(Guid followId);
     void UpdateTrackingPosition(Guid followId, Position position);
@@ -68,6 +69,7 @@ public sealed class Ps7Client : IPs7Client
     public List<DeliveryJob> GetPendingJobs() => Call(_jobs, client => client.GetPendingJobs());
     public List<DeliveryJob> GetDriverJobs(Guid driverId) => Call(_jobs, client => client.GetDriverJobs(driverId));
     public JobDetails GetJobDetails(Guid jobId, Guid driverId) => Call(_jobs, client => client.GetJobDetails(jobId, driverId));
+    public Route GetDriverTour(Guid driverId) => Call(_jobs, client => client.GetDriverTour(driverId));
     public Guid AcceptJob(Guid jobId, Guid driverId) => Call(_jobs, client => client.AcceptJob(jobId, driverId));
     public DeliveryJob GetJobByFollowId(Guid followId) => Call(_jobs, client => client.GetJobByFollowId(followId));
     public void UpdateTrackingPosition(Guid followId, Position position) => Call(_tracking, client => client.UpdatePosition(followId, position));

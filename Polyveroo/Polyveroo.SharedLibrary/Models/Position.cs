@@ -1,5 +1,10 @@
 namespace Polyveroo.SharedLibrary.Models;
 
+// Rôle : un point GPS (latitude, longitude, nom), avec validation et calcul de distance.
+// Utilise : aucune classe de SharedLibrary.
+// Utilisée par : DeliveryRequest, Driver, Station, Step, Route, DeliveryStatus, PositionUpdated et les contrats
+// IDriverService, IJCDecauxProxyService, IRoutingService, ITrackingService ; presque tous les services et la passerelle
+// (coordonnées, validation, DistanceTo pour les calculs de distance).
 public class Position
 {
     // en double et pas en string comme sur le diagramme, sinon faut parser à chaque calcul de distance

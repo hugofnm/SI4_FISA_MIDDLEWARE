@@ -221,6 +221,8 @@ public sealed class FauxPs7 : IPs7Client
 
     public JobDetails GetJobDetails(Guid jobId, Guid driverId) => new() { Job = Missions[jobId], DeadlinesRespected = true };
 
+    public Route GetDriverTour(Guid driverId) => new();
+
     public Guid AcceptJob(Guid jobId, Guid driverId)
     {
         var mission = Missions[jobId];

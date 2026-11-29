@@ -1,5 +1,9 @@
 namespace Polyveroo.SharedLibrary.Models;
 
+// Rôle : une station Vélo'v JCDecaux (emplacement, ouverture, vélos et places libres).
+// Utilise : Position (emplacement de la station).
+// Utilisée par : IJCDecauxProxyService ; JCDecauxProxyService (conversion de l'API JCDecaux),
+// JCDecauxProxyClient [RoutingService] (choisir les stations Vélo'v).
 // à voir sur l'api jdecaux ce quon recoit
 public class Station
 {

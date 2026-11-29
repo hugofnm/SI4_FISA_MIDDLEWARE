@@ -27,20 +27,21 @@ public class RoutingService : IRoutingService
         _logger = logger;
     }
 
+    // trajet le plus rapide entre deux points, à pied ou en Vélo'v. Appelée par QuoteService (devis), JobService (détail d'une mission) et pour le tracé de la page de suivi du front
     public Route ComputeFastestRoute(Position from, Position to)
     {
         CheckFromTo(from, to);
         return Fastest(from, to);
     }
 
-    // la version simple pour les autres services : à pied, à vol d'oiseau, jamais d'appel ORS
+    // estimation simple à pied, à vol d'oiseau, jamais d'appel ORS. Pas utilisée par le front (tests Postman)
     public Route EstimateRoute(Position from, Position to)
     {
         CheckFromTo(from, to);
         return NewWalkRoute(from, to, _haversine.Walk(from, to));
     }
 
-    // marche seule, ou marche -> vélo JCDecaux -> marche si c'est plus rapide
+    // marche seule, ou marche -> Vélo'v -> marche si c'est plus rapide. Utilisée pour un trajet simple et pour chaque étape d'une tournée
     private Route Fastest(Position from, Position to)
     {
         var walk = NewWalkRoute(from, to, CallOrs(() => Walk(from, to)));
@@ -93,6 +94,7 @@ public class RoutingService : IRoutingService
         }
     }
 
+    // tournée optimisée de plusieurs missions (ordre des arrêts, puis chaque étape au plus rapide). Appelée par JobService : détail et acceptation d'une mission, tournée de l'espace livreur
     public Route ComputeGroupedRoute(Position start, List<DeliveryJob> jobs)
     {
         if (jobs == null)
@@ -155,16 +157,19 @@ public class RoutingService : IRoutingService
         route.Path.AddRange(leg.Path.Count > 0 ? leg.Path : new List<Position> { from, to });
     }
 
+    // distance et durée à pied (ORS, sinon à vol d'oiseau)
     private OrsSummary Walk(Position from, Position to)
     {
         return WithFallback(() => _ors.GetDirections(from, to), () => _haversine.Walk(from, to));
     }
 
+    // distance et durée à vélo (ORS, sinon à vol d'oiseau)
     private OrsSummary Bike(Position from, Position to)
     {
         return WithFallback(() => _ors.GetBikeDirections(from, to), () => _haversine.Bike(from, to));
     }
 
+    // appelle ORS, ou l'estimation à vol d'oiseau si ORS est désactivé ou en panne
     private T WithFallback<T>(Func<T> ors, Func<T> haversine)
     {
         if (!_options.Enabled)
@@ -182,6 +187,7 @@ public class RoutingService : IRoutingService
         }
     }
 
+    // transforme une erreur ORS en erreur SOAP lisible
     private T CallOrs<T>(Func<T> call)
     {
         try
@@ -195,6 +201,7 @@ public class RoutingService : IRoutingService
         }
     }
 
+    // erreur si le départ ou l'arrivée est invalide
     private static void CheckFromTo(Position from, Position to)
     {
         var errors = new List<string>();
@@ -204,6 +211,7 @@ public class RoutingService : IRoutingService
             throw new FaultException(string.Join(" ", errors));
     }
 
+    // construit un itinéraire à pied (Départ -> Arrivée)
     private static Route NewWalkRoute(Position from, Position to, OrsSummary walk)
     {
         var route = new Route();
@@ -215,6 +223,7 @@ public class RoutingService : IRoutingService
         return route;
     }
 
+    // messages d'erreur d'une position (absente ou invalide)
     private static List<string> CheckPosition(Position? position, string field)
     {
         if (position == null)
@@ -222,6 +231,7 @@ public class RoutingService : IRoutingService
         return position.Validate(field);
     }
 
+    // crée une étape nommée de l'itinéraire
     private static Step NewStep(string name, Position position)
     {
         return new Step { Name = name, Position = position };

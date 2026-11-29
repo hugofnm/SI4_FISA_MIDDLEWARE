@@ -4,6 +4,9 @@ using Apache.NMS.ActiveMQ;
 
 namespace Polyveroo.SharedLibrary.Messaging;
 
+// Rôle : utilitaire qui publie un message (JSON) sur un topic ActiveMQ.
+// Utilise : aucune classe de SharedLibrary (seulement Apache.NMS).
+// Utilisée par : JobEventPublisher [JobService], ActiveMqEventPublisher [TrackingService] (publier les événements sur ActiveMQ).
 public static class ActiveMqPublisher
 {
     public static void Publish(string brokerUrl, string? username, string? password,

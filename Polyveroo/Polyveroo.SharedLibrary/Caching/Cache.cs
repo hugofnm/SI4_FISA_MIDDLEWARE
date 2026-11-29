@@ -2,6 +2,9 @@ using System.Collections.Concurrent;
 
 namespace Polyveroo.SharedLibrary.Caching;
 
+// Rôle : cache mémoire générique clé -> valeur avec expiration, pour éviter de rappeler les API externes.
+// Utilise : aucune classe de SharedLibrary.
+// Utilisée par : OrsClient [RoutingService] (cache des trajets ORS), JCDecauxProxyService (cache des contrats et stations JCDecaux).
 // cache mémoire avec durée de validité (ttl), une erreur de factory n'est pas mise en cache
 public class Cache<T>
 {

@@ -3,7 +3,7 @@ import { Plan, positionValide } from "/components/plan/plan.js";
 import { ErreurApi } from "/utils/api/client.js";
 import {
     accepterMission, avancer, changerStatut, confirmerLivraison, confirmerRecuperation, envoyerPosition,
-    lireDetailsMission, lireMoi, listerMesMissions, listerMissionsEnAttente, signalerEchec
+    lireDetailsMission, lireMoi, lireTournee, listerMesMissions, listerMissionsEnAttente, signalerEchec
 } from "/utils/api/livreur.js";
 import { formaterHeure, formaterPrix } from "/utils/format.js";
 import { RENDEZ_VOUS } from "/utils/lieux.js";
@@ -102,6 +102,78 @@ function trajetDepuis(job, route, approche) {
         : { points: [job.request.pickup, ...(route?.steps ?? []).map(step => step.position), job.request.dropoff], suitLaRoute: false, ...commun };
 }
 let occupe = false;
+
+// plusieurs livraisons : PS7 calcule une seule tournée optimisée (ordre des restaurants et des clients mélangés)
+// arrets : [{ job, recuperation, position, chemin, velo }] dans l'ordre, le premier est celui où on va
+let tournee = null;
+// état des livraisons pour lequel la tournée a été calculée : on ne la redemande que s'il change
+let signatureTournee = "";
+
+// l'index du chemin le plus proche de l'arrêt (le tracé ORS ne passe pas pile dessus)
+function indexArret(chemin, depart, arret) {
+    let meilleur = depart;
+    for (let i = depart; i < chemin.length; i++) {
+        if (distance(chemin[i], arret) < distance(chemin[meilleur], arret)) meilleur = i;
+        if (distance(chemin[i], arret) <= DISTANCE_ARRIVEE) return i;
+    }
+    return meilleur;
+}
+
+// découpe la tournée renvoyée par PS7 en arrêts ("Pickup job x" / "Dropoff job x"), chacun avec son bout de tracé
+function arretsDepuis(route) {
+    const arrets = [];
+    let etapesTroncon = [];
+    let debut = 0;
+    for (const step of route.steps ?? []) {
+        const morceaux = /^(Pickup|Dropoff) job (.+)$/.exec(step.name ?? "");
+        if (!morceaux) {
+            etapesTroncon.push(step);
+            continue;
+        }
+        const job = mesCourses.find(mission => mission.id === morceaux[2]);
+        const fin = indexArret(route.path ?? [], debut, step.position);
+        if (job) {
+            arrets.push({
+                job,
+                recuperation: morceaux[1] === "Pickup",
+                position: step.position,
+                chemin: (route.path ?? []).slice(debut, fin + 1),
+                velo: stationsVelo({ steps: etapesTroncon })
+            });
+        }
+        etapesTroncon = [];
+        debut = fin;
+    }
+    return arrets;
+}
+
+async function actualiserTournee() {
+    const signature = mesCourses.length > 1 ? JSON.stringify(mesCourses.map(job => [job.id, job.status])) : "";
+    if (!signature) {
+        tournee = null;
+        signatureTournee = "";
+        return;
+    }
+    if (signature === signatureTournee) return;
+    signatureTournee = signature;
+    // l'ancienne ne correspond plus aux livraisons : on ne la montre pas pendant le calcul
+    tournee = null;
+    try {
+        const arrets = arretsDepuis(await lireTournee());
+        tournee = arrets.length ? { arrets } : null;
+    } catch {
+        // sans tournée on garde l'affichage livraison par livraison, on réessaiera à la prochaine actualisation
+        tournee = null;
+        signatureTournee = "";
+    }
+}
+
+// la tournée part du dernier état connu : l'arrêt où on est déjà ne compte plus pour le tracé restant
+function arretsRestants() {
+    if (!tournee) return [];
+    const [premier, ...suite] = tournee.arrets;
+    return estArrive(moi.position, premier.position) ? suite : tournee.arrets;
+}
 
 /* ---------- Petits utilitaires ---------- */
 
@@ -207,10 +279,11 @@ let signatureCourses = "";
 
 function afficherListeCourses() {
     const plusieurs = mesCourses.length > 1;
-    elements.surTitreCourse.textContent = plusieurs ? `${mesCourses.length} livraisons en cours` : "Livraison en cours";
+    elements.surTitreCourse.textContent = plusieurs
+        ? `${mesCourses.length} livraisons en cours${tournee ? " · tournée optimisée" : ""}` : "Livraison en cours";
     elements.listeCourses.hidden = !plusieurs;
     // comme pour les missions : on ne refait les boutons que si quelque chose a changé
-    const signature = plusieurs ? JSON.stringify([mesCourses.map(job => [job.id, job.status]), course.id, occupe]) : "";
+    const signature = plusieurs ? JSON.stringify([mesCourses.map(job => [job.id, job.status]), course.id, occupe, Boolean(tournee)]) : "";
     if (signature === signatureCourses) return;
     signatureCourses = signature;
     elements.listeCourses.replaceChildren(...(plusieurs ? mesCourses : []).map(job => {
@@ -219,7 +292,8 @@ function afficherListeCourses() {
         bouton.type = "button";
         bouton.className = "livreur__course-choix";
         bouton.setAttribute("aria-pressed", String(job.id === course.id));
-        bouton.disabled = occupe;
+        // avec une tournée c'est elle qui choisit la livraison en cours
+        bouton.disabled = occupe || Boolean(tournee);
         const titre = document.createElement("span");
         titre.className = "livreur__course-titre";
         titre.textContent = libelleTrajet(job);
@@ -234,7 +308,7 @@ function afficherListeCourses() {
 }
 
 function choisirCourse(id) {
-    if (occupe || id === course?.id) return;
+    if (occupe || tournee || id === course?.id) return;
     course = mesCourses.find(job => job.id === id) ?? course;
     notifier("");
     afficher();
@@ -256,6 +330,10 @@ function afficherCourse() {
     elements.texteCourse.textContent = `${pluriel(course.request.itemCount, "article")} · `
         + `${formaterPrix(course.price)} · à livrer avant ${formaterHeure(course.deadline)}`;
     elements.etapes.replaceChildren();
+    if (tournee) {
+        afficherEtapesTournee(etape);
+        return;
+    }
     const veloAller = trajets.get(course.id)?.veloApproche;
     if (veloAller) {
         ajouterEtape(`Prendre un Vélo'v à la station ${veloAller.prise.nom}`, etape > 0 ? "terminee" : "active");
@@ -274,6 +352,33 @@ function afficherCourse() {
     elements.boutonCourse.textContent = occupe ? (aVelo ? "À vélo…" : "En route…")
         : etape === 0 && veloAller ? "Partir vers le restaurant en Vélo'v"
         : etape === 2 && velo ? "Partir vers le client en Vélo'v" : ACTIONS[etape];
+    elements.boutonCourse.disabled = occupe;
+    elements.boutonEchec.disabled = occupe;
+}
+
+// tous les arrêts de la tournée, seul le premier est en cours
+function afficherEtapesTournee(etape) {
+    tournee.arrets.forEach((arret, index) => {
+        const lieu = nomLieu(arret.position, arret.recuperation ? "le restaurant" : "chez le client");
+        const enCours = index === 0;
+        const arrive = enCours && (etape === 1 || etape === 3);
+        // deux commandes au même restaurant (ou même client) : on n'y va qu'une fois
+        const precedent = tournee.arrets[index - 1];
+        if (precedent && distance(precedent.position, arret.position) <= DISTANCE_ARRIVEE) {
+            ajouterEtape(arret.recuperation ? `Récupérer le repas (${libelleTrajet(arret.job)})` : "Remettre la commande", "a-venir");
+            return;
+        }
+        if (arret.velo) {
+            ajouterEtape(`Vélo'v de ${arret.velo.prise.nom} à ${arret.velo.depot.nom}`, arrive ? "terminee" : enCours ? "active" : "a-venir");
+        }
+        ajouterEtape(`Aller à ${lieu}`, arrive ? "terminee" : enCours && !arret.velo ? "active" : "a-venir");
+        ajouterEtape(arret.recuperation ? `Récupérer le repas (${libelleTrajet(arret.job)})` : "Remettre la commande",
+            arrive ? "active" : "a-venir");
+    });
+    const velo = (etape === 0 || etape === 2) && tournee.arrets[0].velo;
+    elements.boutonCourse.textContent = occupe ? (velo ? "À vélo…" : "En route…")
+        : etape === 0 || etape === 2 ? `Partir vers ${nomLieu(tournee.arrets[0].position, "le prochain arrêt")}${velo ? " en Vélo'v" : ""}`
+        : ACTIONS[etape];
     elements.boutonCourse.disabled = occupe;
     elements.boutonEchec.disabled = occupe;
 }
@@ -332,6 +437,26 @@ function afficherCarte() {
     } else {
         for (const job of enAttente) placerMission(job, true, false);
     }
+    // la tournée : tout le chemin restant, le prochain tronçon en plus visible
+    if (tournee && !missionOuverte) {
+        const restants = arretsRestants();
+        plan.tracer("trajet", restants.flatMap(arret => arret.chemin), true, true);
+        cles.add("trajet");
+        if (restants.length) {
+            plan.tracer("approche", restants[0].chemin, true);
+            cles.add("approche");
+        }
+        for (const [index, arret] of restants.entries()) {
+            if (!arret.velo) continue;
+            plan.placer(`tournee-prise-${index}`, arret.velo.prise.position, `Vélo'v · prise · ${arret.velo.prise.nom}`, "station");
+            plan.placer(`tournee-depot-${index}`, arret.velo.depot.position, `Vélo'v · dépôt · ${arret.velo.depot.nom}`, "station");
+            cles.add(`tournee-prise-${index}`);
+            cles.add(`tournee-depot-${index}`);
+        }
+        plan.garder(cles);
+        plan.cadrer(points);
+        return;
+    }
     // la mission qu'on regarde passe avant la livraison affichée
     const trajet = missionOuverte ? trajets.get(missionOuverte.job.id) : course ? trajetSuivi(etapeCourse()) : null;
     if (trajet) {
@@ -377,6 +502,9 @@ async function actualiser() {
         mesCourses = (await listerMesMissions()).sort(parHeureLimite);
         // on reste sur la livraison choisie ; si elle est finie on passe à la plus pressée
         course = mesCourses.find(job => job.id === avant) ?? mesCourses[0] ?? null;
+        // recalculée dès qu'une livraison est acceptée, récupérée ou terminée
+        await actualiserTournee();
+        if (tournee) course = mesCourses.find(job => job.id === tournee.arrets[0].job.id) ?? course;
         const nouvelleCourse = course && course.id !== avant;
         enAttente = moi.status !== "OFFLINE" ? await listerMissionsEnAttente() : [];
         if (missionOuverte && !enAttente.some(job => job.id === missionOuverte.job.id)) {
@@ -540,8 +668,12 @@ async function rouler(chemin, nomCible) {
 async function faireEtape() {
     const { pickup, dropoff } = course.request;
     const etape = etapeCourse();
+    const arret = tournee?.arrets[0];
     await avecOccupation(async () => {
-        if (etape === 0) {
+        if (arret && (etape === 0 || etape === 2)) {
+            await rouler([moi.position, ...arret.chemin.slice(1)], arret.position.name);
+            notifier(`Arrivé à ${nomLieu(arret.position, "l'arrêt")}.`);
+        } else if (etape === 0) {
             // par les rues si on a le trajet d'approche, sinon tout droit
             const approche = trajets.get(course.id)?.approche;
             await rouler(approche ? [moi.position, ...approche.slice(1)] : [moi.position, pickup], pickup.name);

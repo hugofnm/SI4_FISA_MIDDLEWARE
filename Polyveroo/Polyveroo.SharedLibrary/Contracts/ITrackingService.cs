@@ -4,6 +4,9 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Contracts;
 
+// Rôle : contrat WCF du suivi de livraison (état, position du livreur, récupération, livraison, échec).
+// Utilise : DeliveryStatus (état du suivi), Position (position du livreur), FailureReason (motif d'échec).
+// Utilisée par : TrackingService (implémentation) ; Ps7Client [passerelle] (suivi client et actions du livreur).
 [ServiceContract]
 public interface ITrackingService
 {

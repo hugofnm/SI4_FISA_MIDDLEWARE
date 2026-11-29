@@ -2,6 +2,12 @@ using Polyveroo.SharedLibrary.Models.Enums;
 
 namespace Polyveroo.SharedLibrary.Models;
 
+// Rôle : une mission de livraison créée depuis un devis accepté, avec son statut et son livreur.
+// Utilise : DeliveryRequest (demande d'origine), JobStatus (cycle de vie), FailureReason (motif si FAILED).
+// Utilisée par : IJobService, IQuoteService, IRoutingService (contrats), JobDetails (mission consultée) ;
+// JobService (stockage et logique des missions), QuoteService (mission créée à l'acceptation),
+// RoutingService / OrsClient / HaversineEstimator (arrêts d'une tournée), TrackingService (mission suivie) ;
+// passerelle : Ps7Client, Ps7Endpoints, LivreurEndpoints, LivreurAuto.
 public class DeliveryJob
 {
     public Guid Id { get; set; } = Guid.NewGuid();

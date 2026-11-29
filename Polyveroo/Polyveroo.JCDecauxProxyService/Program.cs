@@ -14,12 +14,14 @@ builder.Services.Configure<JCDecauxOptions>(builder.Configuration.GetSection(JCD
 builder.Services.AddHttpClient<JCDecauxClient>((sp, http) =>
 {
     http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<JCDecauxOptions>>().Value.BaseUrl);
-    http.Timeout = TimeSpan.FromSeconds(10);
+    // les stations sont chargées en tâche de fond (StationsRefresher), on peut attendre un réseau lent
+    http.Timeout = TimeSpan.FromSeconds(60);
 });
 
 // singleton pour que le cache survive entre les requêtes
 builder.Services.AddSingleton<Cache<List<JCDecauxContract>>>();
-builder.Services.AddSingleton<Cache<List<Station>>>();
+builder.Services.AddSingleton<StationsRefresher>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<StationsRefresher>());
 builder.Services.AddTransient<JCDecauxProxyService>();
 
 builder.Services.AddServiceModelServices();

@@ -85,6 +85,10 @@ public static class LivreurEndpoints
                 return details;
             }));
 
+        // tournée de toutes ses livraisons en cours, recalculée par PS7 depuis sa position
+        livreur.MapGet("/tour", (HttpContext context, Livreurs livreurs, IPs7Client ps7) =>
+            Ps7Endpoints.Appeler(() => ps7.GetDriverTour(livreurs.Moi(context.User).Id)));
+
         livreur.MapPost("/jobs/{jobId}/acceptance", (string jobId, HttpContext context, Livreurs livreurs, IPs7Client ps7) =>
             Ps7Endpoints.AvecId(jobId, id => new { jobId = id, followId = ps7.AcceptJob(id, livreurs.Moi(context.User).Id) }));
 

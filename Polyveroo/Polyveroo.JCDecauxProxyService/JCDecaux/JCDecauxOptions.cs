@@ -9,6 +9,9 @@ public class JCDecauxOptions
     // via dotnet user-secrets, jamais commitée
     public string ApiKey { get; set; } = "";
 
+    // la seule ville livrée par PolyMiam : on ne charge que ses stations
+    public string Contract { get; set; } = "lyon";
+
     public TimeSpan ContractsTtl { get; set; } = TimeSpan.FromHours(24);
 
     public TimeSpan StationsTtl { get; set; } = TimeSpan.FromSeconds(60);
