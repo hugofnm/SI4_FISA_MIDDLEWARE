@@ -88,6 +88,24 @@ public class JobDetailsTests : IDisposable
     }
 
     [Fact]
+    public void GetDriverTour_GroupsAllCurrentJobs()
+    {
+        var driver = _dependencies.AddDriver();
+        Assert.Empty(_jobs.GetDriverTour(driver.Id).Steps);
+
+        var first = _jobs.CreateJob(TestJobs.Quote(Bellecour, PartDieu, TimeSpan.FromHours(1)));
+        var second = _jobs.CreateJob(TestJobs.Quote(Villeurbanne, PartDieu, TimeSpan.FromHours(1)));
+        _jobs.AcceptJob(first.Id, driver.Id);
+        _jobs.AcceptJob(second.Id, driver.Id);
+
+        var tour = _jobs.GetDriverTour(driver.Id);
+
+        var tourJobs = _dependencies.GroupedCalls[^1].Select(j => j.Id).OrderBy(id => id).ToList();
+        Assert.Equal(new[] { first.Id, second.Id }.OrderBy(id => id), tourJobs);
+        Assert.Equal(TimeSpan.FromMinutes(20), tour.Duration);
+    }
+
+    [Fact]
     public void OfflineDriver_CannotConsultNorAccept()
     {
         var driver = _dependencies.AddDriver(DriverStatus.OFFLINE);

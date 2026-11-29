@@ -148,6 +148,23 @@ public class JobService : IJobService
         return details;
     }
 
+    public Route GetDriverTour(Guid driverId)
+    {
+        if (driverId == Guid.Empty)
+            throw new FaultException("L'identifiant du livreur est obligatoire.");
+
+        List<DeliveryJob> current;
+        using (var db = _dbFactory.CreateDbContext())
+        {
+            current = ActiveJobsOf(db.Jobs.AsNoTracking(), driverId).ToList();
+        }
+        // rien en cours : pas besoin d'appeler le routage
+        if (current.Count == 0)
+            return new Route();
+        var driver = GetDriverWithPosition(driverId);
+        return ComputeTour(driver.Position, current);
+    }
+
     public Guid AcceptJob(Guid jobId, Guid driverId)
     {
         if (driverId == Guid.Empty)

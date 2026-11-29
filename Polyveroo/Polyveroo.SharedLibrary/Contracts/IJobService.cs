@@ -27,6 +27,10 @@ public interface IJobService
     [OperationContract]
     JobDetails GetJobDetails(Guid jobId, Guid driverId);
 
+    // tournée optimisée des missions en cours du livreur, depuis sa position (arrêts "Pickup job x" / "Dropoff job x")
+    [OperationContract]
+    Route GetDriverTour(Guid driverId);
+
     [OperationContract]
     Guid AcceptJob(Guid jobId, Guid driverId); // renvoie le followId
 
