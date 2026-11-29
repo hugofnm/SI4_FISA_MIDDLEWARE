@@ -1,7 +1,8 @@
+import { ouvrirModale } from "/components/modale/modale.js";
 import { ErreurApi } from "/utils/api/client.js";
 import { lireCompte } from "/utils/api/compte.js";
 import {
-    choisirHeure, choisirLieu, demanderDevisLivraison, lireHeuresLivraison, payerCommande, suivreLivraison, validerCommande
+    choisirHeure, choisirLieu, demanderDevisLivraison, lireHeuresLivraison, payerCommande, validerCommande
 } from "/utils/api/coo.js";
 import { signature, synchroniserBrouillon } from "/utils/brouillon.js";
 import { formaterCreneauLivraison, formaterDate, formaterPoids, formaterPrix } from "/utils/format.js";
@@ -17,7 +18,6 @@ const MARGE_DEVIS = 30_000;
 const chargement = document.getElementById("devis-chargement");
 const erreur = document.getElementById("devis-erreur");
 const formulaire = document.getElementById("formulaire-devis");
-const confirmation = document.getElementById("devis-confirme");
 const erreurValidation = document.getElementById("erreur-validation");
 const choixLieu = document.getElementById("lieu");
 const listeHeures = document.getElementById("liste-heures");
@@ -36,7 +36,6 @@ let version = 0;
 
 document.getElementById("lien-retour-erreur").href = PAGES.panier;
 document.getElementById("lien-modifier-panier").href = PAGES.panier;
-document.getElementById("lien-accueil").href = PAGES.accueil;
 
 function message(cause) {
     return cause instanceof ErreurApi ? cause.message : "Une erreur inattendue est survenue.";
@@ -108,10 +107,29 @@ function afficherPromotion() {
     document.getElementById("prix-promotion").textContent = `−${formaterPrix(reduction)}`;
     document.getElementById("libelle-total").textContent = commandeValidee ? "Total à payer" : "Total";
     if (commandeValidee) {
-        document.getElementById("note-promotion").textContent = reduction > 0
-            ? `Promotion appliquée : vous économisez ${formaterPrix(reduction)}. Confirmez pour payer.`
-            : "Aucune promotion ne s’applique à cette commande. Confirmez pour payer.";
+        document.getElementById("note-promotion").textContent = textePromotion(reduction);
     }
+}
+
+function textePromotion(reduction) {
+    return reduction > 0
+        ? `Promotion « ${commande.appliedPromotion} » appliquée : vous économisez ${formaterPrix(reduction)}.`
+        : "Aucune promotion ne s’applique à cette commande.";
+}
+
+// le récap à payer, promotion comprise, avant de débiter
+function demanderPaiement() {
+    const reduction = commande.discountAmount ?? 0;
+    const total = commande.finalPrice + Number(devisLivraison.price);
+    document.getElementById("paiement-repas").textContent = formaterPrix(commande.basePrice);
+    document.getElementById("paiement-ligne-promotion").hidden = !(reduction > 0);
+    document.getElementById("paiement-libelle-promotion").textContent = `Promotion « ${commande.appliedPromotion ?? ""} »`;
+    document.getElementById("paiement-promotion").textContent = `−${formaterPrix(reduction)}`;
+    document.getElementById("paiement-livraison").textContent = formaterPrix(devisLivraison.price);
+    document.getElementById("paiement-total").textContent = formaterPrix(total);
+    document.getElementById("note-paiement").textContent = textePromotion(reduction);
+    document.getElementById("bouton-payer").textContent = `Payer ${formaterPrix(total)}`;
+    return ouvrirModale(document.getElementById("modale-paiement"));
 }
 
 function afficherPrix(enCours = false) {
@@ -185,46 +203,10 @@ async function changerHeure() {
 
 /* ---------- Approbation ---------- */
 
-// ce qu'a fait le COO après le paiement : mission créée, ou création encore en attente de PS7
-function texteLivraison(livraison) {
-    switch (livraison?.status) {
-        case "REQUESTED":
-            return "Le service de livraison n’a pas encore confirmé la course : PolyMiam réessaie automatiquement "
-                + "et vous rembourse s’il ne peut pas livrer à l’heure.";
-        case "REJECTED":
-            return "Le service de livraison a refusé la course : une autre heure vous sera proposée, sinon la commande est remboursée.";
-        case undefined:
-            return "État de la livraison indisponible pour le moment : retrouvez-le dans le suivi.";
-        default:
-            return "";
-    }
-}
-
-function afficherConfirmation(commandePayee, heure, lieu, livraison) {
-    const prixLivraison = Number(devisLivraison?.price ?? 0);
-    const promotion = commandePayee.discountAmount > 0
-        ? ` (promotion « ${commandePayee.appliedPromotion} » : −${formaterPrix(commandePayee.discountAmount)})`
-        : "";
-    document.getElementById("texte-confirme").textContent =
-        `Repas ${formaterPrix(commandePayee.finalPrice)}${promotion} · livraison ${formaterPrix(prixLivraison)} · total ${formaterPrix(commandePayee.finalPrice + prixLivraison)}.`;
-    document.getElementById("texte-livraison-confirmee").textContent =
-        `Livraison prévue sur le créneau ${formaterCreneauLivraison(heure)} (${libelleJour(heure).toLowerCase()}), ${lieu.titre}.`;
-
-    const avertissement = document.getElementById("avertissement-livraison");
-    avertissement.textContent = texteLivraison(livraison);
-    avertissement.hidden = !avertissement.textContent;
-
-    document.getElementById("lien-suivi").href = `${PAGES.suivi}?id=${encodeURIComponent(commandePayee.id)}`;
-    formulaire.hidden = true;
-    confirmation.hidden = false;
-    document.getElementById("titre-confirme").focus();
-}
-
 formulaire.addEventListener("submit", async evenement => {
     evenement.preventDefault();
     afficherErreurValidation("");
     const heure = heureChoisie();
-    const lieu = lieuChoisi();
     if (!heure || !devisLivraison) {
         afficherErreurValidation("Choisissez un créneau de livraison.");
         return;
@@ -244,24 +226,28 @@ formulaire.addEventListener("submit", async evenement => {
     boutonApprouver.disabled = true;
     choixLieu.disabled = true;
     let etape = "validation";
+    let paye = false;
     try {
-        // 1er clic : le COO applique la promotion et fige le prix, on l'affiche avant de payer
+        // le COO applique la promotion et fige le prix, on l'affiche dans la fenêtre de paiement
         if (!commandeValidee) {
-            boutonApprouver.textContent = "Validation…";
+            boutonApprouver.textContent = "Calcul de la promotion…";
             commande = await validerCommande(commande.id);
             commandeValidee = true;
             afficherPrix();
-            return;
+            boutonApprouver.textContent = "Payer la commande";
         }
+        // annulé : la commande reste validée, un nouveau clic rouvre la fenêtre
+        if (await demanderPaiement() !== "payer") return;
         etape = "paiement";
         boutonApprouver.textContent = "Paiement…";
         // le COO paie, puis accepte lui-même le devis chez PS7 (création de la mission)
         const paiement = await payerCommande(commande.id);
         supprimer(CLES.brouillon);
-        const livraison = await suivreLivraison(paiement.order.id).catch(() => undefined);
         ecrire(CLES.commandeEnCours, { id: paiement.order.id, restaurantNom: paiement.order.restaurantName, creeLe: new Date().toISOString() });
         viderPanier();
-        afficherConfirmation(paiement.order, heure, lieu, livraison);
+        paye = true;
+        // payée : on part direct sur le suivi (replace pour ne pas revenir sur un devis déjà payé)
+        window.location.replace(`${PAGES.suivi}?id=${encodeURIComponent(paiement.order.id)}`);
     } catch (cause) {
         if (cause instanceof ErreurApi && cause.statut === 402) {
             afficherErreurValidation("Le paiement a été refusé. Votre commande reste à payer : vous pouvez réessayer.");
@@ -275,8 +261,9 @@ formulaire.addEventListener("submit", async evenement => {
         choixLieu.disabled = commandeValidee;
         // la commande validée garde son heure
         listeHeures.querySelectorAll("input, select").forEach(saisie => { saisie.disabled = commandeValidee; });
-        boutonApprouver.textContent = commandeValidee ? "Confirmer et payer" : "Valider la commande";
-        boutonApprouver.disabled = !devisLivraison || !heureChoisie();
+        // pendant la redirection vers le suivi on ne repaye pas
+        boutonApprouver.textContent = paye ? "Redirection vers le suivi…" : "Payer la commande";
+        boutonApprouver.disabled = paye || !devisLivraison || !heureChoisie();
     }
 });
 
