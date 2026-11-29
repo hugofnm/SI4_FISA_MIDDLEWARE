@@ -16,14 +16,16 @@ public class JCDecauxClient
 
     public List<JCDecauxContract> GetContracts() => Get<List<JCDecauxContract>>("v1/contracts");
 
-    public List<JCDecauxStation> GetAllStations() => Get<List<JCDecauxStation>>("v3/stations");
+    // les stations d'un seul contrat (ex. "lyon"), pas toute l'Europe
+    public List<JCDecauxStation> GetStations(string contract) =>
+        Get<List<JCDecauxStation>>("v1/stations", $"contract={Uri.EscapeDataString(contract)}&");
 
-    private T Get<T>(string path)
+    private T Get<T>(string path, string query = "")
     {
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
             throw new InvalidOperationException("JCDecaux:ApiKey n'est pas configurée (dotnet user-secrets set \"JCDecaux:ApiKey\" <clé>).");
 
-        var url = $"{path}?apiKey={Uri.EscapeDataString(_options.ApiKey)}";
+        var url = $"{path}?{query}apiKey={Uri.EscapeDataString(_options.ApiKey)}";
         using HttpResponseMessage response = _http.Send(new HttpRequestMessage(HttpMethod.Get, url));
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException($"JCDecaux a répondu {(int)response.StatusCode} sur {path}.", null, response.StatusCode);

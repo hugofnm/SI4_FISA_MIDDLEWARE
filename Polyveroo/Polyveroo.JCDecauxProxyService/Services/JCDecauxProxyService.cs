@@ -11,24 +11,23 @@ namespace Polyveroo.JCDecauxProxyService.Services;
 public class JCDecauxProxyService : IJCDecauxProxyService
 {
     private const string ContractsKey = "contracts";
-    private const string StationsKey = "stations";
 
     private readonly JCDecauxClient _client;
     private readonly Cache<List<JCDecauxContract>> _contractsCache;
-    private readonly Cache<List<Station>> _stationsCache;
+    private readonly StationsRefresher _stations;
     private readonly JCDecauxOptions _options;
     private readonly ILogger<JCDecauxProxyService> _logger;
 
     public JCDecauxProxyService(
         JCDecauxClient client,
         Cache<List<JCDecauxContract>> contractsCache,
-        Cache<List<Station>> stationsCache,
+        StationsRefresher stations,
         IOptions<JCDecauxOptions> options,
         ILogger<JCDecauxProxyService> logger)
     {
         _client = client;
         _contractsCache = contractsCache;
-        _stationsCache = stationsCache;
+        _stations = stations;
         _options = options.Value;
         _logger = logger;
     }
@@ -66,9 +65,9 @@ public class JCDecauxProxyService : IJCDecauxProxyService
     private List<JCDecauxContract> GetContracts() =>
         _contractsCache.Get(ContractsKey, _options.ContractsTtl, () => CallJCDecaux(_client.GetContracts));
 
-    // un seul appel JCDecaux pour toutes les villes, puis filtrage en mémoire
+    // les stations de Lyon (JCDecauxOptions.Contract), chargées en tâche de fond par StationsRefresher
     private List<Station> GetAllStations() =>
-        _stationsCache.Get(StationsKey, _options.StationsTtl, () => CallJCDecaux(_client.GetAllStations).Select(ToStation).ToList());
+        _stations.Stations ?? throw new FaultException("API JCDecaux indisponible : stations pas encore chargées.");
 
     private T CallJCDecaux<T>(Func<T> call)
     {
@@ -83,16 +82,16 @@ public class JCDecauxProxyService : IJCDecauxProxyService
         }
     }
 
-    private static Station ToStation(JCDecauxStation s) => new()
+    public static Station ToStation(JCDecauxStation s) => new()
     {
         Number = s.Number,
         City = s.ContractName,
         Name = s.Name,
         Address = s.Address ?? "",
         Position = new Position(s.Position.Latitude, s.Position.Longitude, s.Name),
-        IsOpen = s.Status == "OPEN" && s.Connected,
-        AvailableBikes = s.TotalStands?.Availabilities.Bikes ?? 0,
-        AvailableBikeStands = s.TotalStands?.Availabilities.Stands ?? 0
+        IsOpen = s.Status == "OPEN",
+        AvailableBikes = s.AvailableBikes,
+        AvailableBikeStands = s.AvailableBikeStands
     };
 
     private static bool SameName(string a, string b) =>
