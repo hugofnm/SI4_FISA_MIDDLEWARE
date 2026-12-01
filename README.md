@@ -44,7 +44,8 @@ cd Polyveroo && docker compose up -d && cd ..
 dotnet run --project Polyveroo/Polyveroo
 ```
 
-`docker compose up -d` lance ActiveMQ (61616, console sur 8161) et PostgreSQL 17 (5432), tous les deux seulement sur la machine locale.
+`docker compose up -d` lance ActiveMQ (OpenWire 61616, WebSocket/STOMP 61614, console sur 8161) et PostgreSQL 17 (5432), tous seulement sur la machine locale.
+Après une mise à jour du dépôt, utiliser `docker compose up -d --build` dans `Polyveroo` pour activer le connecteur WebSocket du broker existant.
 Au premier démarrage, chaque service crée sa base (`polyveroo_jobs`, `polyveroo_drivers`, `polyveroo_quotes`) et ses tables.
 `docker compose down` arrête tout en gardant les données ; `docker compose down -v` efface aussi les données (à faire si le modèle des tables a changé).
 

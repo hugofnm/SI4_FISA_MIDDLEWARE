@@ -6,6 +6,7 @@ import { formaterCreneauLivraison, formaterHeure } from "/utils/format.js";
 import { lieuParTitre, positionLivraison } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
 import { CLES, lire } from "/utils/stockage.js";
+import { ecouterSuivi } from "/utils/suivi-stomp.js";
 
 const orderId = new URLSearchParams(location.search).get("id") ?? lire(CLES.commandeEnCours)?.id ?? null;
 
@@ -52,6 +53,7 @@ const ETAPES = {
 
 let carte = null;
 let calques = null;
+let repereLivreur = null;
 let missionCourante = null;
 let statutPrecedent = null;
 let actualisationEnCours = false;
@@ -60,6 +62,11 @@ let erreurActualisation = false;
 // tracé restaurant -> client, demandé une seule fois
 let traceLivraison = [];
 let traceDemande = false;
+let followIdEcoute = null;
+let arreterEcoute = null;
+let attenteMission = null;
+let attenteEvenement = null;
+let attenteSecours = null;
 
 // même délai que le COO (DeliveryService.CANCELLATION_WINDOW), c'est lui qui tranche
 const DELAI_ANNULATION = 5_000;
@@ -81,7 +88,7 @@ function statutAffiche(commande, livraison) {
     return ETAPES[livraison?.status] ?? "CREATION";
 }
 
-// tout vient du COO, qui relit PS7 : mission, livreur, positions et statut (sur n'importe quel navigateur)
+// COO fournit l'état initial et les changements d'étape ; les positions suivantes arrivent par ActiveMQ.
 async function lireSuivi() {
     const [commande, livraison] = await Promise.all([
         lireCommande(orderId),
@@ -103,8 +110,8 @@ async function lireSuivi() {
         lireTrajetLivraison(jobId)
             .then(trajet => {
                 traceLivraison = (trajet.path ?? []).filter(estPositionValide).map(coordonnees);
-                // on recadre la carte sur le tracé à la prochaine actualisation
                 carteCadree = false;
+                if (missionCourante) afficherCarte(missionCourante);
             })
             .catch(() => { traceDemande = false; });
     }
@@ -123,6 +130,7 @@ async function lireSuivi() {
         heureDemandee: livraison?.requestedDeliveryTime ?? commande.requestedDeliveryTime,
         pickup: livraison?.pickup ?? null,
         dropoff: livraison?.dropoff ?? (lieu ? positionLivraison(lieu) : null),
+        followId: livraison?.followId ?? null,
         livreur: livraison?.driverName ? { nom: livraison.driverName, position: livraison.driverPosition } : null
     };
 }
@@ -169,6 +177,7 @@ function afficherCarte(mission) {
     }
 
     calques.clearLayers();
+    repereLivreur = null;
     const points = [];
     if (traceLivraison.length >= 2) {
         const vert = getComputedStyle(document.documentElement).getPropertyValue("--couleur-vert").trim() || "green";
@@ -185,7 +194,7 @@ function afficherCarte(mission) {
     }
     // le livreur n'apparaît qu'une fois le repas récupéré : le client n'a pas à suivre son trajet jusqu'au restaurant
     if (mission.statut === "PICKED_UP" && estPositionValide(mission.livreur?.position)) {
-        creerRepere(mission.livreur.position, `Livreur ${mission.livreur.nom}`, "suivi__repere--livreur").addTo(calques);
+        repereLivreur = creerRepere(mission.livreur.position, `Livreur ${mission.livreur.nom}`, "suivi__repere--livreur").addTo(calques);
         points.push(coordonnees(mission.livreur.position));
     }
     if (points.length === 0) {
@@ -319,6 +328,80 @@ function afficherMission(mission) {
         elements.notification.textContent = `Un livreur a accepté votre livraison : ${mission.livreur?.nom || "suivi disponible"}.`;
     }
     statutPrecedent = mission.statut;
+    synchroniserEcoute(mission);
+}
+
+function synchroniserEcoute(mission) {
+    window.clearTimeout(attenteMission);
+    attenteMission = null;
+    const terminee = ["DELIVERED", "FAILED", "CANCELLED"].includes(mission.statut);
+    if (terminee || !mission.followId) {
+        window.clearTimeout(attenteSecours);
+        arreterEcoute?.();
+        arreterEcoute = null;
+        followIdEcoute = null;
+        // Avant l'acceptation, le followId n'existe pas encore : on le demande ponctuellement à COO.
+        if (!terminee) attenteMission = window.setTimeout(actualiser, 5_000);
+        return;
+    }
+    if (followIdEcoute === mission.followId) return;
+    window.clearTimeout(attenteSecours);
+    arreterEcoute?.();
+    followIdEcoute = mission.followId;
+    arreterEcoute = ecouterSuivi(mission.followId, {
+        // La lecture à la connexion rattrape les événements émis pendant une coupure.
+        connexion: () => {
+            window.clearTimeout(attenteSecours);
+            attenteSecours = null;
+            actualiser();
+        },
+        deconnexion: () => {
+            // Si le broker est coupé, on garde un suivi dégradé sans revenir au polling à 1 s.
+            if (attenteSecours) return;
+            function secours() {
+                if (followIdEcoute !== mission.followId) return;
+                actualiser();
+                attenteSecours = window.setTimeout(secours, 10_000);
+            }
+            attenteSecours = window.setTimeout(secours, 10_000);
+        },
+        message: (corps, entetes) => {
+            let evenement;
+            try {
+                evenement = JSON.parse(corps);
+            } catch {
+                return;
+            }
+            if (evenement.FollowId?.toLowerCase() !== followIdEcoute?.toLowerCase()) return;
+            if (evenement.Position) {
+                // Les événements .NET gardent la casse PascalCase ; l'API COO utilise camelCase.
+                const position = {
+                    latitude: evenement.Position.Latitude,
+                    longitude: evenement.Position.Longitude,
+                    name: evenement.Position.Name
+                };
+                if (!estPositionValide(position) || !missionCourante?.livreur) return;
+                missionCourante.livreur.position = position;
+                if (missionCourante.statut === "PICKED_UP") {
+                    if (repereLivreur) repereLivreur.setLatLng(coordonnees(position));
+                    else afficherCarte(missionCourante);
+                }
+            } else {
+                // Pickup, fin et échec sont publiés juste avant la mise à jour de la mission PS7.
+                window.clearTimeout(attenteEvenement);
+                const attendu = { DeliveryPickedUp: "PICKED_UP", DeliveryCompleted: "DELIVERED", DeliveryFailed: "FAILED" }[entetes.type];
+                let tentatives = 0;
+                async function relireEtape() {
+                    await actualiser();
+                    const atteint = missionCourante?.statut === attendu
+                        || (attendu === "FAILED" && missionCourante?.statut === "CANCELLED");
+                    if (attendu && !atteint && ++tentatives < 4)
+                        attenteEvenement = window.setTimeout(relireEtape, 1_000);
+                }
+                attenteEvenement = window.setTimeout(relireEtape, 400);
+            }
+        }
+    });
 }
 
 function afficherErreur(texte) {
@@ -373,10 +456,13 @@ if (!orderId) {
     afficherErreur("Aucune commande à suivre. Retrouvez vos commandes dans l’onglet Commandes.");
 } else {
     actualiser();
-    // 1 s pour que la démo suive le livreur en direct
-    const minuterie = window.setInterval(actualiser, 1_000);
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) actualiser();
     });
-    window.addEventListener("pagehide", () => window.clearInterval(minuterie), { once: true });
+    window.addEventListener("pagehide", () => {
+        arreterEcoute?.();
+        window.clearTimeout(attenteMission);
+        window.clearTimeout(attenteEvenement);
+        window.clearTimeout(attenteSecours);
+    }, { once: true });
 }

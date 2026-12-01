@@ -659,9 +659,9 @@ async function rouler(chemin, nomCible) {
     const pause = DUREE_TRAJET / Math.max(points.length, 1);
     for (const [index, point] of points.entries()) {
         const position = { ...point, name: index === points.length - 1 ? nomCible : null };
+        await Promise.all([avancer(course.followId, position), attendre(pause)]);
         moi.position = position;
         plan.placer("moi", position, `${moi.name} (vous)`, "livreur");
-        await Promise.all([avancer(course.followId, position), attendre(pause)]);
     }
 }
 

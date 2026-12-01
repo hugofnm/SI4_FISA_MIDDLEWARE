@@ -14,7 +14,7 @@ public sealed class TrackingService(ITrackingDependencies dependencies, ITrackin
     // un objet par livreur déjà vu, ça reste petit
     private readonly ConcurrentDictionary<Guid, object> _driverLocks = new();
 
-    // état de la livraison avec la position et le nom du livreur. Appelée par le COO quand la page de suivi du front s'actualise (chaque seconde)
+    // état de la livraison avec la position et le nom du livreur. Appelée par le COO à l'ouverture du suivi, lors des changements d'étape et après une reconnexion.
     public DeliveryStatus GetDeliveryStatus(Guid followId)
     {
         if (followId == Guid.Empty) throw new FaultException("L'identifiant de suivi est obligatoire.");

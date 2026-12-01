@@ -64,11 +64,12 @@ une nouvelle mission doit arriver à tous les livreurs, et une livraison peut ê
 |---|---|---|---|
 | `polyveroo.delivery.jobs.new` | `NewDeliveryJob { JobId }` | JobService, à la création de la mission | les livreurs (`TrackingClient -- --drivers`) |
 | `polyveroo.delivery.jobs.accepted` | `JobAccepted { JobId, DriverId, FollowId }` | JobService, à l'acceptation | le client qui attend sa mission (`TrackingClient -- --job <jobId>`) |
-| `polyveroo.delivery.tracking.<followId>` | `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp`, `DeliveryCompleted`, `DeliveryFailed` | JobService puis TrackingService | le client de suivi (abonnement durable) |
+| `polyveroo.delivery.tracking.<followId>` | `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp`, `DeliveryCompleted`, `DeliveryFailed` | JobService puis TrackingService | TrackingClient (abonnement durable) et page de suivi PolyMiam (STOMP/WebSocket) |
 
 - Les messages sont du JSON (texte), persistants, avec le type d'événement dans `NMSType`.
 - Le topic de suivi est propre à chaque livraison (scénario 4). Il est créé par ActiveMQ au premier message, publié par JobService à l'acceptation.
-- L'abonnement de suivi est **durable** : un client déconnecté retrouve les positions publiées pendant son absence.
+- L'abonnement de `TrackingClient` est **durable** : ce client déconnecté retrouve les positions publiées pendant son absence.
+- La page de suivi PolyMiam ouvre un abonnement STOMP non durable sur le port WebSocket 61614 : les positions déplacent directement le repère. À l'ouverture et à la reconnexion, elle relit COO pour rattraper la dernière position. Avant l'attribution d'un `followId` ou si le broker est indisponible, elle interroge COO toutes les 5 ou 10 s respectivement.
 - JobService enregistre ses événements dans la table `pending_events`, dans la même transaction que la mission, avant de les publier (outbox).
   Si le broker est arrêté ils restent en base et sont réessayés toutes les 5 s : une mission n'est jamais perdue, son événement part au retour du broker.
   Un événement peut donc être reçu deux fois, les consommateurs peuvent dédoublonner avec la propriété `EventId`.
@@ -311,7 +312,7 @@ sequenceDiagram
   la passerelle au COO servent aux comptes et au contrôle d'accès.
 - l'annulation est demandée au COO, qui annule d'abord la mission PS7 : la commande n'est remboursée que si PS7 confirme, refusée
   si le repas est déjà récupéré, et terminée au passage suivant si PS7 ne répondait pas.
-- le navigateur ne parle plus à PS7 que pour le tracé restaurant -> client de la page de suivi ; l'espace livreur reste un client
+- le navigateur parle à PS7 pour le tracé restaurant -> client et au broker ActiveMQ en WebSocket pour les événements de la page de suivi ; l'espace livreur reste un client
   de PS7 à part entière (`/api/ps7/driver`).
 
 ## Limites connues

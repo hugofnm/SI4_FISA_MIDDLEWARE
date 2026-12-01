@@ -4,6 +4,7 @@ services:
     build: ./docker/activemq
     ports:
       - "127.0.0.1:61616:61616"
+      - "127.0.0.1:61614:61614" # STOMP sur WebSocket pour la carte de suivi
       - "127.0.0.1:8161:8161"
     volumes:
       - activemq-data:/opt/apache-activemq/data
