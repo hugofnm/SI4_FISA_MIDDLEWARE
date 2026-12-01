@@ -21,7 +21,7 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
     private readonly ConcurrentDictionary<Guid, bool> _occupes = new();
     private readonly object _choix = new();
 
-    // boucle de fond lancée au démarrage si l'option LivreurAuto est active (launch.sh --auto) : chaque seconde, prend les nouvelles missions PS7 et les livre
+    // boucle de fond lancée au démarrage si l'option LivreurAuto est active (Gateway__LivreurAuto=true ./gateway/launch.py start) : chaque seconde, prend les nouvelles missions PS7 et les livre
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.LivreurAuto)

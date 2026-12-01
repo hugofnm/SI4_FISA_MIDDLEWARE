@@ -43,8 +43,8 @@ ActiveMQ et PostgreSQL tournent dans Docker, avec un seul `compose.yaml` dans le
 | TrackingService | 5004 | Suivi : position, colis récupéré, fin de livraison, statut courant | Job, Driver, ActiveMQ | aucune (relit Job et Driver) |
 | JCDecauxProxyService | 5034 | Stations JCDecaux, station la plus proche avec vélo ou place libre | API JCDecaux | cache |
 | RoutingService | 5081 | Itinéraires à pied et à vélo JCDecaux, tournées groupées | ORS, proxy JCDecaux | cache |
-| ActiveMQ | 61616 (console 8161) | Broker de messages (MoM) | | messages persistants |
-| PostgreSQL 17 | 5432 | Base de données, une base par service | | volume Docker `postgres-data` |
+| ActiveMQ | 61616 (WebSocket/STOMP 61614, console 8161) | Broker de messages (MoM) | | messages persistants |
+| PostgreSQL 17 | 5432 (5433 avec `launch.py`, le COO prend 5432) | Base de données, une base par service | | volume Docker `postgres-data` |
 
 Pourquoi ce découpage :
 
@@ -245,7 +245,7 @@ Une erreur n'est jamais mise en cache, la requête suivante refait l'appel.
 |---|---|---|---|
 | Itinéraires ORS (`profil\|départ\|arrivée`) | RoutingService | 24 h | à pied et à vélo il n'y a pas de trafic, un trajet ne change pas dans la journée. Les mêmes trajets reviennent (devis puis consultation, trajet vélo entre deux stations) et l'offre gratuite ORS limite le nombre d'appels par jour |
 | Contrats JCDecaux (villes) | JCDecauxProxyService | 24 h | la liste des villes ne change presque jamais |
-| Stations JCDecaux (vélos et places) | JCDecauxProxyService | 60 s | la disponibilité change vite, mais un seul appel ramène toutes les stations de toutes les villes : 1 min de retard sur le nombre de vélos est acceptable pour choisir une station |
+| Stations JCDecaux (vélos et places) | JCDecauxProxyService | rechargées toutes les 60 s | seulement le contrat configuré (`lyon`), rechargé en tâche de fond (`StationsRefresher`) : l'API JCDecaux met parfois une minute à répondre, un calcul de trajet prend donc la dernière liste reçue sans l'attendre. En cas d'erreur l'ancienne liste est gardée. 1 min de retard sur le nombre de vélos est acceptable pour choisir une station |
 
 Volontairement **pas** en cache :
 
@@ -299,7 +299,7 @@ sequenceDiagram
 ```
 
 - `/api/service/ps7/*` est un accès **de service à service** : pas de session navigateur, mais la clé partagée
-  `Gateway:CleServiceCoo` (en-tête `X-Service-Key`, mise par `launch.sh`), et seulement devis, acceptation, lecture et annulation.
+  `Gateway:CleServiceCoo` (en-tête `X-Service-Key`, mise par `launch.py`), et seulement devis, acceptation, lecture et annulation.
 - `DeliveryRequest.Reference` (100 caractères max) garde l'id de la commande COO avec le devis puis la mission : la même
   référence, le même prix et le même délai se retrouvent dans les journaux du COO (`[livraison] devis ...`), de la passerelle
   (`TRACE coo (service) -> passerelle ...`) et de QuoteService (`Devis ... pour ...`).
