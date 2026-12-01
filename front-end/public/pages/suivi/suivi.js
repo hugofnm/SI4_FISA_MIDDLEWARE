@@ -215,7 +215,7 @@ function ajouterEtape(libelle, statut, heure) {
     const marque = document.createElement("span");
     marque.className = "suivi__etape-marque";
     marque.setAttribute("aria-hidden", "true");
-    marque.textContent = statut === "terminee" ? "✓" : "";
+    marque.textContent = statut === "terminee" ? "✓" : statut === "echouee" ? "✕" : "";
     const texte = document.createElement("span");
     texte.className = "suivi__etape-texte";
     texte.textContent = libelle;
@@ -229,7 +229,8 @@ function ajouterEtape(libelle, statut, heure) {
 function afficherEtapes(mission) {
     elements.etapes.replaceChildren();
     if (mission.statut === "CANCELLED" || mission.statut === "FAILED") {
-        ajouterEtape(mission.statut === "FAILED" ? "Livraison échouée" : "Livraison annulée", "terminee", "");
+        ajouterEtape(mission.statut === "FAILED" ? "Livraison échouée" : "Livraison annulée",
+            mission.statut === "FAILED" ? "echouee" : "terminee", "");
         return;
     }
     const progression = { CREATION: 1, PENDING: 1, ACCEPTED: 2, PICKED_UP: 3, DELIVERED: 4 }[mission.statut] ?? 1;

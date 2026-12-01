@@ -121,6 +121,13 @@
     font-weight: var(--graisse-forte);
 }
 
+.suivi__etape--echouee .suivi__etape-marque {
+    width: var(--espace-l);
+    border: 0;
+    color: var(--couleur-danger);
+    font-weight: var(--graisse-forte);
+}
+
 .suivi__etape--active .suivi__etape-marque {
     background: var(--couleur-vert);
     border-color: var(--couleur-vert);
