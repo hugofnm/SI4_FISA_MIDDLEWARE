@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace Gateway;
 
 // une ligne "TRACE" par appel d'API : page du front -> passerelle -> services appelés
-// lue par ./gateway/launch.sh logs --trace
+// lue par ./gateway/launch.py trace
 public static class Trace
 {
     public const string Marqueur = "TRACE";

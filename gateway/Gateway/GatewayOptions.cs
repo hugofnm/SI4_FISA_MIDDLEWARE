@@ -17,10 +17,10 @@ public class GatewayOptions
     public string RoutingServiceUrl { get; set; } = "http://localhost:5081/RoutingService.svc";
 
     // clé que le COO envoie (en-tête X-Service-Key) pour appeler PS7 par /api/service/ps7 ; dans les user-secrets
-    // ou Gateway__CleServiceCoo (launch.sh). Vide : le COO ne peut pas joindre PS7
+    // ou Gateway__CleServiceCoo (launch.py). Vide : le COO ne peut pas joindre PS7
     public string CleServiceCoo { get; set; } = "";
 
-    // démo sans espace livreur : un livreur automatique accepte et livre chaque mission (launch.sh --auto)
+    // démo sans espace livreur : un livreur automatique accepte et livre chaque mission (Gateway__LivreurAuto=true)
     public bool LivreurAuto { get; set; }
     public TimeSpan LivreurAutoPause { get; set; } = TimeSpan.FromSeconds(2);
 
