@@ -1,5 +1,5 @@
 #!/bin/sh
-# mots de passe des comptes de test + secret du client dans les user-secrets (appelé par launch.sh)
+# mots de passe des comptes de test + secret du client dans les user-secrets (appelé par launch.py)
 set -eu
 
 cd "$(dirname "$0")/.."

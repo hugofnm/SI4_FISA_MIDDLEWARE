@@ -299,7 +299,7 @@ sequenceDiagram
 ```
 
 - `/api/service/ps7/*` est un accès **de service à service** : pas de session navigateur, mais la clé partagée
-  `Gateway:CleServiceCoo` (en-tête `X-Service-Key`, mise par `launch.sh`), et seulement devis, acceptation, lecture et annulation.
+  `Gateway:CleServiceCoo` (en-tête `X-Service-Key`, mise par `launch.py`), et seulement devis, acceptation, lecture et annulation.
 - `DeliveryRequest.Reference` (100 caractères max) garde l'id de la commande COO avec le devis puis la mission : la même
   référence, le même prix et le même délai se retrouvent dans les journaux du COO (`[livraison] devis ...`), de la passerelle
   (`TRACE coo (service) -> passerelle ...`) et de QuoteService (`Devis ... pour ...`).
