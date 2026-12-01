@@ -52,6 +52,7 @@ app.MapReverseProxy(proxy =>
 {
     proxy.UseMiddleware<ErreursRelais>();
     proxy.UseMiddleware<ControleAcces>();
+    // ajoute chaque appel au COO dans la trace (./gateway/launch.sh logs --trace)
     proxy.Use((context, next) =>
     {
         if (context.GetReverseProxyFeature().Route.Config.ClusterId == GatewayRoutes.Coo)

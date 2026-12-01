@@ -7,11 +7,12 @@ namespace Gateway;
 // devis, mission, suivi et annulation passent par le COO (ServiceEndpoints)
 public static class Ps7Endpoints
 {
+    // route /api/ps7 appelée par le navigateur (utilisateurs connectés). Appelée une fois au démarrage dans Program.cs
     public static RouteGroupBuilder MapPs7(this IEndpointRouteBuilder app)
     {
         var ps7 = app.MapGroup("/api/ps7");
 
-        // tracé restaurant -> client pour la page de suivi : seulement au client de la commande (ou un admin),
+        // tracé restaurant -> client pour la page de suivi (ps7.js) : seulement au client de la commande (ou un admin),
         // et jamais le trajet du livreur jusqu'au restaurant
         ps7.MapGet("/jobs/{jobId}/route", async (string jobId, HttpContext context, IPs7Client ps7Client, CooClient coo) =>
         {
@@ -35,7 +36,7 @@ public static class Ps7Endpoints
         return ps7;
     }
 
-    // contrôle d'accès : null si la commande est bien à l'utilisateur, sinon l'erreur à renvoyer
+    // contrôle d'accès : null si la commande est bien à l'utilisateur, sinon l'erreur à renvoyer. Utilisée par la route du tracé
     private static async Task<IResult?> VerifierCommande(Guid commande, HttpContext context, CooClient coo)
     {
         try
@@ -52,6 +53,7 @@ public static class Ps7Endpoints
         }
     }
 
+    // vérifie que l'identifiant est un GUID (sinon 400) puis fait l'appel PS7. Utilisée par les routes livreur et service
     internal static IResult AvecId(string valeur, Func<Guid, object> appel)
     {
         if (!Guid.TryParse(valeur, out var id))
@@ -59,6 +61,7 @@ public static class Ps7Endpoints
         return Appeler(() => appel(id));
     }
 
+    // fait l'appel PS7 et renvoie 200 avec le résultat, ou l'erreur HTTP correspondante. Utilisée par toutes les routes PS7
     internal static IResult Appeler(Func<object> appel)
     {
         try
@@ -71,6 +74,7 @@ public static class Ps7Endpoints
         }
     }
 
+    // traduit une erreur PS7 en réponse HTTP (404, 409, 400, 502, 504), null si ce n'en est pas une. Utilisée par Appeler.
     // FaultException avant CommunicationException (elle en hérite)
     internal static IResult? Erreur(Exception e) => e switch
     {
@@ -87,7 +91,7 @@ public static class Ps7Endpoints
         _ => null,
     };
 
-    // le Kind se perd avec SOAP, on remet Utc pour avoir le Z
+    // remet les dates d'une mission en UTC (le Kind se perd avec SOAP) pour avoir le Z dans le JSON. Utilisée avant de renvoyer une mission au front ou au COO
     internal static DeliveryJob EnUtc(DeliveryJob job)
     {
         job.Deadline = Utc(job.Deadline);
@@ -96,6 +100,7 @@ public static class Ps7Endpoints
         return job;
     }
 
+    // même chose pour un devis. Utilisée quand le COO demande un devis
     internal static Quote EnUtc(Quote quote)
     {
         quote.ExpiresAt = Utc(quote.ExpiresAt);
@@ -103,12 +108,14 @@ public static class Ps7Endpoints
         return quote;
     }
 
+    // même chose pour l'heure de livraison demandée
     private static void EnUtc(DeliveryRequest? request)
     {
         if (request?.DeliverAt is { } heure)
             request.DeliverAt = Utc(heure);
     }
 
+    // convertit une date en UTC
     private static DateTime Utc(DateTime heure) =>
         heure.Kind == DateTimeKind.Local ? heure.ToUniversalTime() : DateTime.SpecifyKind(heure, DateTimeKind.Utc);
 }

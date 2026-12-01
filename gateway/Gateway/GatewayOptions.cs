@@ -37,6 +37,7 @@ public class OidcOptions
 
 public class GatewayOptionsValidator : IValidateOptions<GatewayOptions>
 {
+    // vérifie la configuration au démarrage (adresses des services, client Keycloak) : la passerelle refuse de démarrer s'il manque quelque chose. Appelée par ValidateOnStart dans Program.cs
     public ValidateOptionsResult Validate(string? name, GatewayOptions options)
     {
         var errors = new List<string>();
@@ -58,6 +59,7 @@ public class GatewayOptionsValidator : IValidateOptions<GatewayOptions>
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 
+    // ajoute une erreur si l'adresse n'est pas une URL http(s) complète. Utilisée par Validate
     private static void Check(List<string> errors, string key, string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))

@@ -15,7 +15,7 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
     // static car le client typé est recréé à chaque requête
     private static readonly SemaphoreSlim Verrou = new(1, 1);
 
-    // on retrouve le compte COO par le username, sinon on le crée
+    // retrouve le compte COO de l'utilisateur par son username Keycloak, sinon le crée (gardé 5 min en cache). Appelée par ControleAcces avant chaque requête au COO, par /api/me et par la vérification du tracé PS7
     public async Task<CompteCoo> CompteAsync(ClaimsPrincipal user, CancellationToken ct)
     {
         var username = user.Identity?.Name;
@@ -52,6 +52,7 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         }
     }
 
+    // renvoie l'utilisateur à qui appartient une commande (gardé 30 min en cache), ou l'erreur du COO. Appelée par ControleAcces et Ps7Endpoints pour vérifier qu'on touche à sa propre commande
     public async Task<Proprietaire> ProprietaireAsync(string orderId, CancellationToken ct)
     {
         var cle = "commande:" + orderId;
@@ -71,13 +72,16 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         return new Proprietaire(commande.UserId, StatusCodes.Status200OK, null, null);
     }
 
+    // true si l'erreur vient d'un COO éteint ou trop lent (et pas d'un navigateur qui a abandonné la requête). Utilisée dans les catch autour des appels à CooClient
     public static bool EstPanne(Exception e, HttpContext context) =>
         e is HttpRequestException || (e is TaskCanceledException && !context.RequestAborted.IsCancellationRequested);
 
+    // transforme cette panne en erreur JSON 502 (injoignable) ou 504 (trop lent) pour le front. Utilisée avec EstPanne
     public static IResult Erreur(Exception e) => e is TaskCanceledException
         ? Erreurs.Resultat(StatusCodes.Status504GatewayTimeout, "Le service de commande n'a pas répondu à temps.")
         : Erreurs.Resultat(StatusCodes.Status502BadGateway, "Le service de commande est injoignable.");
 
+    // statut campus lu dans le jeton Keycloak (STUDENT, STAFF ou NONE), envoyé au COO à la création du compte. Utilisée par CompteAsync
     private static string StatutCampus(ClaimsPrincipal user)
     {
         var statut = user.FindFirst(Authentification.ClaimStatutCampus)?.Value;

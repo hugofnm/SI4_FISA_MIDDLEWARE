@@ -11,7 +11,7 @@ public static class Trace
 
     private static readonly AsyncLocal<List<string>?> Appels = new();
 
-    // appelé par Ps7Client, CooClient et le relais YARP
+    // note un appel à un service (COO, PS7) dans la trace de la requête en cours. Appelée par Ps7Client, CooClient (TraceCoo) et le relais YARP
     public static void Ajouter(string service, string detail)
     {
         var appels = Appels.Value;
@@ -21,6 +21,7 @@ public static class Trace
             appels.Add($"{service} ({detail})");
     }
 
+    // mesure chaque requête /api, /auth et chaque retour de Keycloak, puis écrit sa ligne TRACE. Branchée en premier dans Program.cs
     public static IApplicationBuilder UseTrace(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         var chemin = context.Request.Path;
@@ -46,6 +47,7 @@ public static class Trace
         }
     });
 
+    // écrit la ligne TRACE : d'où vient la requête, quels services ont été appelés, statut et durée. Appelée à la fin de UseTrace
     private static void Ecrire(HttpContext context, List<string> appels, long millisecondes)
     {
         var requete = context.Request;
@@ -74,6 +76,7 @@ public static class Trace
 // pour voir les appels HTTP de CooClient dans la trace
 public sealed class TraceCoo : DelegatingHandler
 {
+    // note chaque requête HTTP de CooClient dans la trace avant de l'envoyer. Branché sur le HttpClient de CooClient dans Program.cs
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Trace.Ajouter("coo", $"{request.Method} {request.RequestUri?.PathAndQuery}");

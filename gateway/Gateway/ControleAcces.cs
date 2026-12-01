@@ -9,6 +9,7 @@ public sealed class ControleAcces(RequestDelegate next)
 {
     public const string CleCompte = "polymiam.compte-coo";
 
+    // avant chaque requête relayée au COO par un utilisateur connecté : retrouve son compte COO (pour les en-têtes X-User-*) puis applique le contrôle de la route. Branché dans Program.cs (MapReverseProxy)
     public async Task InvokeAsync(HttpContext context, CooClient coo)
     {
         var route = context.GetReverseProxyFeature().Route.Config;
@@ -36,7 +37,7 @@ public sealed class ControleAcces(RequestDelegate next)
         await next(context);
     }
 
-    // false = réponse déjà écrite
+    // applique le contrôle déclaré sur la route dans GatewayRoutes (sa commande, ses commandes, son restaurant…). false = refusé, réponse déjà écrite. Appelée par InvokeAsync
     private static async Task<bool> Verifier(string controle, HttpContext context, CompteCoo compte, CooClient coo)
     {
         var admin = context.User.IsInRole(Acces.Admin);
@@ -78,6 +79,7 @@ public sealed class ControleAcces(RequestDelegate next)
         }
     }
 
+    // création d'une commande (premier plat ajouté au panier, via brouillon.js) : force le userId du corps à celui de l'utilisateur connecté. Appelée par Verifier
     private static async Task<bool> ImposerUtilisateur(HttpContext context, CompteCoo compte)
     {
         JsonObject? corps;
@@ -115,5 +117,6 @@ public sealed class ControleAcces(RequestDelegate next)
         return true;
     }
 
+    // lit un paramètre de l'URL de la route (userId, orderId, restaurantId). Utilisée par Verifier
     private static string Valeur(HttpContext context, string nom) => context.Request.RouteValues[nom]?.ToString() ?? "";
 }

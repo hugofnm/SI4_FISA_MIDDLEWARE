@@ -8,33 +8,56 @@ using Route = Polyveroo.SharedLibrary.Models.Route;
 
 namespace Gateway;
 
+// appels SOAP de la passerelle vers PS7 ; une interface pour pouvoir la remplacer par un faux PS7 dans les tests
 public interface IPs7Client
 {
+    // relit une mission : pour le COO (ServiceEndpoints) et pour le tracé de la page de suivi
     DeliveryJob GetJob(Guid jobId);
+    // position et état du suivi d'une livraison : lu par le COO pour la page de suivi
     DeliveryStatus GetDeliveryStatus(Guid followId);
+    // infos d'un livreur : espace livreur et livreur auto
     Driver GetDriver(Guid driverId);
+    // demande un devis de livraison : quand le COO prépare la livraison d'une commande
     Quote RequestQuote(DeliveryRequest request);
+    // accepte un devis et crée la mission : quand le client paie
     DeliveryJob AcceptQuote(Guid quoteId);
+    // annule une mission : quand le client annule sa commande
     void CancelJob(Guid jobId);
+    // tracé restaurant -> client affiché sur la page de suivi
     Route ComputeFastestRoute(Position from, Position to);
 
     // côté livreur
+    // tous les livreurs : vue campus, recherche du livreur d'un compte, livreur auto
     List<Driver> GetDrivers();
+    // crée un livreur PS7 : première visite d'un livreur, ou nouveau livreur auto
     Driver CreateDriver(Driver driver);
+    // en ligne / hors ligne / disponible : bouton de statut de l'espace livreur et livreur auto
     void SetDriverStatus(Guid driverId, DriverStatus status);
+    // position d'un livreur hors livraison (point de rendez-vous, restaurant)
     void UpdateDriverPosition(Guid driverId, Position position);
+    // missions sans livreur : espace livreur, vue campus, livreur auto
     List<DeliveryJob> GetPendingJobs();
+    // missions en cours d'un livreur : espace livreur et vue campus
     List<DeliveryJob> GetDriverJobs(Guid driverId);
+    // détail d'une mission pour un livreur (trajets, délais) : clic sur une mission, livreur auto
     JobDetails GetJobDetails(Guid jobId, Guid driverId);
+    // tournée d'un livreur : carte de l'espace livreur
     Route GetDriverTour(Guid driverId);
+    // un livreur accepte une mission, renvoie l'id de suivi (followId)
     Guid AcceptJob(Guid jobId, Guid driverId);
+    // retrouve une mission par son id de suivi : routes /tracking de l'espace livreur
     DeliveryJob GetJobByFollowId(Guid followId);
+    // position du livreur pendant une livraison, vue par le client
     void UpdateTrackingPosition(Guid followId, Position position);
+    // repas récupéré au restaurant
     void ConfirmPickup(Guid followId);
+    // livraison terminée
     void CompleteDelivery(Guid followId);
+    // livraison en échec, avec un motif
     void ReportFailure(Guid followId, FailureReason reason);
 }
 
+// client WCF vers les 5 services PS7 : chaque méthode ci-dessous est un appel au service PS7 du même nom (voir IPs7Client).
 // même principe que QuoteDependencies
 public sealed class Ps7Client : IPs7Client
 {
@@ -44,6 +67,7 @@ public sealed class Ps7Client : IPs7Client
     private readonly ChannelFactory<ITrackingService> _tracking;
     private readonly ChannelFactory<IRoutingService> _routing;
 
+    // prépare une fabrique de connexions par service PS7, avec les adresses de la configuration. Créé une fois (singleton)
     public Ps7Client(IOptions<GatewayOptions> options)
     {
         var settings = options.Value;
@@ -77,6 +101,7 @@ public sealed class Ps7Client : IPs7Client
     public void CompleteDelivery(Guid followId) => Call(_tracking, client => client.CompleteDelivery(followId));
     public void ReportFailure(Guid followId, FailureReason reason) => Call(_tracking, client => client.ReportFailure(followId, reason));
 
+    // fabrique de connexions SOAP vers une adresse, avec les délais et la taille max des réponses. Utilisée par le constructeur
     private static ChannelFactory<T> CreateFactory<T>(string url) where T : class
     {
         return new ChannelFactory<T>(
@@ -87,6 +112,7 @@ public sealed class Ps7Client : IPs7Client
             new EndpointAddress(url));
     }
 
+    // ouvre une connexion, fait l'appel, puis la ferme (ou l'abandonne si erreur) ; note l'appel dans la trace. Utilisée par toutes les méthodes ci-dessus
     private static TResult Call<T, TResult>(ChannelFactory<T> factory, Func<T, TResult> action,
         [CallerMemberName] string operation = "") where T : class
     {
@@ -107,6 +133,7 @@ public sealed class Ps7Client : IPs7Client
         }
     }
 
+    // même chose pour les appels qui ne renvoient rien
     private static void Call<T>(ChannelFactory<T> factory, Action<T> action,
         [CallerMemberName] string operation = "") where T : class =>
         Call(factory, client =>

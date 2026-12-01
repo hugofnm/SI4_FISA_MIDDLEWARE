@@ -14,6 +14,7 @@ public static class Authentification
     public const string ClaimStatutCampus = "campus_status";
     public const string ClaimRestaurant = "restaurant_id";
 
+    // configure la connexion Keycloak : cookie de session polymiam.session, OpenID Connect (code + PKCE) et politiques de rôles. Appelée une fois au démarrage dans Program.cs
     public static IServiceCollection AddAuthentificationKeycloak(this IServiceCollection services, IHostEnvironment environment)
     {
         // en local tout est en http
@@ -72,6 +73,7 @@ public static class Authentification
                 options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             }
 
+            // connexion annulée ou refusée sur Keycloak : retour sur la page de connexion du front avec un message d'erreur
             options.Events.OnRemoteFailure = context =>
             {
                 context.Response.Redirect("/pages/connexion/?erreur=connexion");
@@ -89,17 +91,22 @@ public static class Authentification
         return services;
     }
 
+    // déclare les routes /auth/* et /api/me. Appelée une fois au démarrage dans Program.cs
     public static void MapAuthentification(this IEndpointRouteBuilder app)
     {
+        // bouton « Se connecter » de la page connexion, ou 401 reçue par client.js : envoie vers la page de login Keycloak
         app.MapGet("/auth/login", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
             Connecter(context, returnUrl, inscription: false, loggers));
 
+        // « Créer un compte » sur la page connexion : ouvre directement l'inscription Keycloak
         app.MapGet("/auth/register", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
             Connecter(context, returnUrl, inscription: true, loggers));
 
+        // « Modifier mes informations » sur la page profil : renvoie vers la page de compte Keycloak
         app.MapGet("/auth/compte", (IOptions<GatewayOptions> options) =>
             Results.Redirect(options.Value.Oidc.Authority.TrimEnd('/') + "/account"));
 
+        // « Se déconnecter » (pages profil et connexion) : efface le cookie puis ferme aussi la session Keycloak
         app.MapPost("/auth/logout", (HttpContext context) =>
         {
             if (context.User.Identity?.IsAuthenticated != true)
@@ -108,6 +115,7 @@ public static class Authentification
                 [CookieAuthenticationDefaults.AuthenticationScheme, Oidc]);
         });
 
+        // compte de l'utilisateur connecté (id COO, nom, rôles), 401 sinon. Appelée par compte.js : en-tête de chaque page, connexion, profil, commandes, devis
         app.MapGet("/api/me", async (HttpContext context, CooClient coo) =>
         {
             CompteCoo compte;
@@ -132,6 +140,7 @@ public static class Authentification
         }).RequireAuthorization(Acces.Connecte);
     }
 
+    // lance la connexion OIDC vers Keycloak, ou redirige tout de suite si l'utilisateur est déjà connecté. Utilisée par /auth/login et /auth/register
     private static async Task Connecter(HttpContext context, string? returnUrl, bool inscription, ILoggerFactory loggers)
     {
         var retour = CheminLocal(returnUrl);
@@ -156,6 +165,7 @@ public static class Authentification
         }
     }
 
+    // ne garde qu'un chemin de notre site (/pages/...), pour ne jamais renvoyer vers un autre site après la connexion. Utilisée par Connecter
     public static string CheminLocal(string? chemin)
     {
         if (string.IsNullOrEmpty(chemin) || chemin[0] != '/')
@@ -165,7 +175,7 @@ public static class Authentification
         return chemin;
     }
 
-    // anti CSRF en plus du SameSite
+    // anti CSRF en plus du SameSite : refuse les POST/PUT/DELETE/PATCH sur /api et /auth envoyés depuis un autre site. Branchée sur chaque requête dans Program.cs
     public static IApplicationBuilder UseVerificationOrigine(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         var requete = context.Request;

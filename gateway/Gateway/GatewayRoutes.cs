@@ -70,6 +70,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 
     private readonly InMemoryConfigProvider _config;
 
+    // construit les routes du relais YARP : une par route COO de la liste (/api/coo/...), plus une dernière qui envoie tout le reste au front. Créé une fois au démarrage
     public GatewayRoutes(IOptions<GatewayOptions> options)
     {
         var settings = options.Value;
@@ -95,8 +96,10 @@ public sealed class GatewayRoutes : IProxyConfigProvider
         _config = new InMemoryConfigProvider(routes, [Cluster(Front, settings.FrontUrl), Cluster(Coo, settings.CooUrl)]);
     }
 
+    // donne ces routes à YARP. Appelée par YARP au démarrage
     public IProxyConfig GetConfig() => _config.GetConfig();
 
+    // modifie chaque requête relayée : retire Cookie, Authorization et les X-User-* du navigateur, ajoute les X-User-* de l'utilisateur connecté et, pour le COO, réécrit le chemin. Branchée dans Program.cs (AddTransforms)
     public static void Transformations(TransformBuilderContext context)
     {
         context.AddRequestHeaderRemove("Cookie");
@@ -132,9 +135,10 @@ public sealed class GatewayRoutes : IProxyConfigProvider
         }
     }
 
-    // /api/coo/xxx -> /api/xxx
+    // /api/coo/xxx -> /api/xxx, le chemin attendu par le COO. Utilisée par Transformations et par la trace
     public static string CheminCoo(PathString chemin) => "/api" + chemin.Value![PrefixeCoo.Length..];
 
+    // décrit un service de destination (front ou COO) avec son adresse et 10 s de délai max. Utilisée par le constructeur
     private static ClusterConfig Cluster(string id, string url) => new()
     {
         ClusterId = id,
@@ -146,6 +150,7 @@ public sealed class GatewayRoutes : IProxyConfigProvider
 // YARP renvoie 502/504 sans corps, on ajoute le json
 public sealed class ErreursRelais(RequestDelegate next)
 {
+    // après chaque requête relayée : si le front ou le COO est éteint ou trop lent, écrit un message d'erreur JSON lisible. Branché dans Program.cs (MapReverseProxy)
     public async Task InvokeAsync(HttpContext context)
     {
         await next(context);

@@ -21,6 +21,7 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
     private readonly ConcurrentDictionary<Guid, bool> _occupes = new();
     private readonly object _choix = new();
 
+    // boucle de fond lancée au démarrage si l'option LivreurAuto est active (launch.sh --auto) : chaque seconde, prend les nouvelles missions PS7 et les livre
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.LivreurAuto)
@@ -59,6 +60,7 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
         }
     }
 
+    // fait toute une livraison : accepte la mission, récupère le repas, avance sur le tracé puis livre. Lancée par ExecuteAsync pour chaque nouvelle mission.
     // false si la mission n'a pas été livrée (prise par un autre livreur, annulée, PS7 en panne)
     public async Task<bool> LivrerAsync(DeliveryJob job, CancellationToken stop)
     {
@@ -110,7 +112,7 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
         }
     }
 
-    // un livreur auto en ligne avant le premier devis, réutilisé s'il l'est déjà
+    // met un livreur auto en ligne au point de rendez-vous (réutilisé s'il l'est déjà), sinon PS7 refuserait les devis faute de livreur. Appelée au début de ExecuteAsync
     public Driver MettreEnLigne()
     {
         lock (_choix)
@@ -128,7 +130,7 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
         }
     }
 
-    // un livreur auto libre, sinon on en crée un ; il se place au restaurant et passe disponible
+    // un livreur auto libre, sinon on en crée un ; il se place au restaurant et passe disponible. Appelée par LivrerAsync
     private Driver Choisir(Position restaurant)
     {
         Driver livreur;
@@ -144,7 +146,7 @@ public sealed class LivreurAuto(IOptions<GatewayOptions> options, IPs7Client ps7
         return livreur;
     }
 
-    // quelques points répartis sur le tracé, le dernier est l'arrivée
+    // quelques points répartis sur le tracé, le dernier est l'arrivée. Utilisée par LivrerAsync pour faire avancer le livreur
     private static List<Position> Echantillonner(List<Position> chemin)
     {
         var points = new List<Position>();
