@@ -44,8 +44,10 @@ else
 }
 
 var brokerUrl = Environment.GetEnvironmentVariable("POLYVEROO_BROKER_URL") ?? "tcp://localhost:61616";
-var username = Environment.GetEnvironmentVariable("POLYVEROO_BROKER_USERNAME");
-var password = Environment.GetEnvironmentVariable("POLYVEROO_BROKER_PASSWORD");
+// compte en lecture seule du broker (il ne peut que s'abonner) ; mot de passe dans gateway/.env (launch.py)
+var username = Environment.GetEnvironmentVariable("POLYVEROO_BROKER_USERNAME") ?? "lecteur";
+var password = Environment.GetEnvironmentVariable("POLYVEROO_BROKER_PASSWORD")
+               ?? Environment.GetEnvironmentVariable("POLYVEROO_BROKER_LECTEUR_PASSWORD");
 var factory = new ConnectionFactory(brokerUrl);
 using var connection = string.IsNullOrEmpty(username)
     ? factory.CreateConnection()

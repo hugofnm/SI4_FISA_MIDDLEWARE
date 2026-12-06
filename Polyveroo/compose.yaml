@@ -2,10 +2,16 @@
 services:
   activemq:
     build: ./docker/activemq
+    # seul OpenWire est ouvert : le navigateur passe par la passerelle (plus de WebSocket 61614)
     ports:
       - "127.0.0.1:61616:61616"
-      - "127.0.0.1:61614:61614" # STOMP sur WebSocket pour la carte de suivi
       - "127.0.0.1:8161:8161"
+    # mots de passe générés par ./gateway/launch.py dans gateway/.env (ou à exporter avant docker compose up)
+    environment:
+      POLYVEROO_BROKER_PS7_PASSWORD: ${POLYVEROO_BROKER_PS7_PASSWORD:?définir POLYVEROO_BROKER_PS7_PASSWORD (compte polyveroo, publie)}
+      POLYVEROO_BROKER_LECTEUR_PASSWORD: ${POLYVEROO_BROKER_LECTEUR_PASSWORD:?définir POLYVEROO_BROKER_LECTEUR_PASSWORD (compte lecteur, s'abonne)}
+      ACTIVEMQ_WEB_USER: admin
+      ACTIVEMQ_WEB_PASSWORD: ${ACTIVEMQ_WEB_PASSWORD:?définir ACTIVEMQ_WEB_PASSWORD (console web 8161)}
     volumes:
       - activemq-data:/opt/apache-activemq/data
 

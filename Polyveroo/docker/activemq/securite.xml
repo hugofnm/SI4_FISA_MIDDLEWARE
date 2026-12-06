@@ -1,0 +1,25 @@
+        <!-- Polyveroo : authentification et droits par topic (ajouté par le Dockerfile avant </broker>) -->
+        <plugins>
+            <!-- mots de passe lus dans l'environnement du conteneur (compose.yaml) -->
+            <simpleAuthenticationPlugin anonymousAccessAllowed="false">
+                <users>
+                    <authenticationUser username="polyveroo" password="${POLYVEROO_BROKER_PS7_PASSWORD}" groups="publieurs"/>
+                    <authenticationUser username="lecteur" password="${POLYVEROO_BROKER_LECTEUR_PASSWORD}" groups="lecteurs"/>
+                </users>
+            </simpleAuthenticationPlugin>
+            <!-- read = s'abonner, write = publier, admin = créer le topic s'il n'existe pas encore -->
+            <authorizationPlugin>
+                <map>
+                    <authorizationMap>
+                        <authorizationEntries>
+                            <authorizationEntry topic="polyveroo.>" read="publieurs,lecteurs" write="publieurs" admin="publieurs,lecteurs"/>
+                            <!-- topics internes du broker, utilisés par les clients NMS -->
+                            <authorizationEntry topic="ActiveMQ.Advisory.>" read="publieurs,lecteurs" write="publieurs,lecteurs" admin="publieurs,lecteurs"/>
+                        </authorizationEntries>
+                        <tempDestinationAuthorizationEntry>
+                            <tempDestinationAuthorizationEntry read="publieurs,lecteurs" write="publieurs,lecteurs" admin="publieurs,lecteurs"/>
+                        </tempDestinationAuthorizationEntry>
+                    </authorizationMap>
+                </map>
+            </authorizationPlugin>
+        </plugins>
