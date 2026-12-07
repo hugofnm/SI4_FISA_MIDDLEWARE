@@ -2,6 +2,7 @@
   "realm": "polymiam",
   "displayName": "PolyMiam",
   "enabled": true,
+  "accessTokenLifespan": 300,
   "sslRequired": "external",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
@@ -26,6 +27,10 @@
       {
         "name": "livreur",
         "description": "Livreur PolyVeroo"
+      },
+      {
+        "name": "ps7-client",
+        "description": "Service autorisé à appeler PS7 par la passerelle (COO)"
       }
     ]
   },
@@ -93,6 +98,49 @@
             "id.token.claim": "true",
             "access.token.claim": "true",
             "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "polymiam-coo",
+      "name": "COO PolyMiam (service à service)",
+      "description": "Le COO demande un jeton client_credentials pour appeler /api/service/ps7 sur la passerelle. Secret posé par init-comptes.sh",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience passerelle",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "polymiam-gateway",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
           }
         }
       ]
@@ -213,6 +261,14 @@
       "realmRoles": [
         "default-roles-polymiam",
         "livreur"
+      ]
+    },
+    {
+      "username": "service-account-polymiam-coo",
+      "enabled": true,
+      "serviceAccountClientId": "polymiam-coo",
+      "realmRoles": [
+        "ps7-client"
       ]
     }
   ],

@@ -36,8 +36,8 @@ public static class Ps7Endpoints
         return ps7;
     }
 
-    // contrôle d'accès : null si la commande est bien à l'utilisateur, sinon l'erreur à renvoyer. Utilisée par la route du tracé
-    private static async Task<IResult?> VerifierCommande(Guid commande, HttpContext context, CooClient coo)
+    // contrôle d'accès : null si la commande est bien à l'utilisateur, sinon l'erreur à renvoyer. Utilisée par la route du tracé et le suivi en direct
+    internal static async Task<IResult?> VerifierCommande(Guid commande, HttpContext context, CooClient coo)
     {
         try
         {

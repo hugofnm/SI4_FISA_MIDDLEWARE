@@ -13,6 +13,9 @@ public static class Acces
     public const string Restaurateur = "restaurateur";
     public const string Livreur = "livreur";
     public const string Admin = "admin";
+    // COO appelant PS7 par /api/service/ps7 : jeton client_credentials avec le rôle ps7-client
+    public const string ServiceCoo = "service-coo";
+    public const string RoleServiceCoo = "ps7-client";
 }
 
 public static class Controles

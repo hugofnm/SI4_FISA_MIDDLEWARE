@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.12" />
         <PackageReference Include="System.ServiceModel.Http" Version="10.0.652802" />
         <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />

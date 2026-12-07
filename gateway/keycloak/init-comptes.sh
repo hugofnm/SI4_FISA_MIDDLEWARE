@@ -1,10 +1,11 @@
 #!/bin/sh
-# mots de passe des comptes de test + secret du client dans les user-secrets (appelé par launch.py)
+# mots de passe des comptes de test + secret du client dans les user-secrets + client de service du COO (appelé par launch.py)
 set -eu
 
 cd "$(dirname "$0")/.."
 : "${KC_ADMIN_PASSWORD:?définir KC_ADMIN_PASSWORD (le même que pour docker compose)}"
 : "${POLYMIAM_TEST_PASSWORD:?définir POLYMIAM_TEST_PASSWORD (mot de passe des comptes de test)}"
+: "${COO_CLIENT_SECRET:?définir COO_CLIENT_SECRET (secret du client polymiam-coo, donné au COO)}"
 
 # Git Bash convertit sinon le chemin du programme dans le conteneur en chemin Windows.
 export MSYS_NO_PATHCONV=1
@@ -69,5 +70,25 @@ else
     echo "  dotnet user-secrets set \"Gateway:Oidc:ClientSecret\" \"<secret>\" --project gateway/Gateway"
     echo "  (secret visible dans la console : Clients > polymiam-gateway > Credentials)"
 fi
+
+# client de service du COO : jeton client_credentials avec le rôle ps7-client et l'audience polymiam-gateway,
+# vérifié par la passerelle sur /api/service/ps7. Ajouté ici aussi si le realm avait été importé avant
+if ! kcadm get roles/ps7-client -r polymiam >/dev/null 2>&1; then
+    kcadm create roles -r polymiam -s name=ps7-client -s 'description=Service autorisé à appeler PS7 par la passerelle (COO)' >/dev/null 2>&1
+    echo "rôle ps7-client ajouté"
+fi
+coo=$(kcadm get clients -r polymiam -q clientId=polymiam-coo --fields id --format csv --noquotes | tr -d '\r')
+if [ -z "$coo" ]; then
+    kcadm create clients -r polymiam -s clientId=polymiam-coo -s 'name=COO PolyMiam (service à service)' -s enabled=true \
+        -s publicClient=false -s serviceAccountsEnabled=true -s standardFlowEnabled=false \
+        -s implicitFlowEnabled=false -s directAccessGrantsEnabled=false -s 'attributes."access.token.lifespan"=300' \
+        -s 'protocolMappers=[{"name":"audience passerelle","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"polymiam-gateway","access.token.claim":"true","id.token.claim":"false"}},{"name":"roles","protocol":"openid-connect","protocolMapper":"oidc-usermodel-realm-role-mapper","config":{"claim.name":"roles","multivalued":"true","jsonType.label":"String","access.token.claim":"true","id.token.claim":"false","userinfo.token.claim":"false"}}]' >/dev/null
+    coo=$(kcadm get clients -r polymiam -q clientId=polymiam-coo --fields id --format csv --noquotes | tr -d '\r')
+    echo "client polymiam-coo ajouté"
+fi
+kcadm add-roles -r polymiam --uusername service-account-polymiam-coo --rolename ps7-client
+# même secret que celui que launch.py donne au COO (gateway/.env)
+kcadm update "clients/$coo" -r polymiam -s "secret=$COO_CLIENT_SECRET"
+echo "secret du client polymiam-coo posé"
 
 echo "restaurant_id de resto : à remplir dans la console (Users > resto > Attributes) avec l'id COO d'un restaurant"

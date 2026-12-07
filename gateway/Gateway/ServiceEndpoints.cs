@@ -1,29 +1,31 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
 using Polyveroo.SharedLibrary.Models;
 
 namespace Gateway;
 
 // accès de service à service pour le COO : c'est lui qui demande le devis, crée, relit et annule la mission PS7.
-// Pas de session navigateur ici mais la clé partagée Gateway:CleServiceCoo, et seulement des opérations de livraison.
+// Pas de session navigateur ici mais un jeton OAuth2 client_credentials que le COO demande à Keycloak (client polymiam-coo) :
+// la passerelle vérifie sa signature (clé publique de Keycloak), l'émetteur, l'audience, l'expiration et le rôle ps7-client.
 // La passerelle ne rappelle jamais le COO pour la livraison : il relit lui-même l'état de ses missions.
 public static class ServiceEndpoints
 {
-    public const string EnTeteCle = "X-Service-Key";
-
-    // routes /api/service/ps7 appelées par le COO (Ps7DeliveryProxy), protégées par la clé de service. Appelée une fois au démarrage dans Program.cs
+    // routes /api/service/ps7 appelées par le COO (Ps7DeliveryProxy), protégées par le jeton de service. Appelée une fois au démarrage dans Program.cs
     public static RouteGroupBuilder MapServicePs7(this IEndpointRouteBuilder app)
     {
-        var service = app.MapGroup("/api/service/ps7").AddEndpointFilter(VerifierCle);
+        var service = app.MapGroup("/api/service/ps7")
+            .RequireAuthorization(Acces.ServiceCoo)
+            .RequireRateLimiting(Limites.Service);
 
         // le COO demande un devis de livraison pour une commande
         service.MapPost("/quotes", async (HttpContext context, IPs7Client ps7) =>
         {
             var demande = await LireJson<DeliveryRequest>(context);
-            return demande is null
-                ? Erreurs.Resultat(StatusCodes.Status400BadRequest, "Le corps doit être une demande de livraison en JSON.")
+            if (demande is null)
+                return Erreurs.Resultat(StatusCodes.Status400BadRequest, "Le corps doit être une demande de livraison en JSON.");
+            // vérifiée ici avant d'aller jusqu'à PS7 (positions, nombre d'articles, poids, urgence, référence)
+            var erreurs = demande.Validate();
+            return erreurs.Count > 0
+                ? Erreurs.Resultat(StatusCodes.Status400BadRequest, string.Join(" ", erreurs))
                 : Ps7Endpoints.Appeler(() => Ps7Endpoints.EnUtc(ps7.RequestQuote(demande)));
         });
 
@@ -48,20 +50,6 @@ public static class ServiceEndpoints
             Ps7Endpoints.AvecId(followId, id => ps7.GetDeliveryStatus(id)));
 
         return service;
-    }
-
-    // filtre de chaque route ci-dessus : refuse (401) si l'en-tête X-Service-Key n'est pas la clé du COO
-    private static async ValueTask<object?> VerifierCle(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        var attendue = context.HttpContext.RequestServices.GetRequiredService<IOptions<GatewayOptions>>().Value.CleServiceCoo;
-        if (string.IsNullOrEmpty(attendue))
-            return Erreurs.Resultat(StatusCodes.Status503ServiceUnavailable,
-                "L'accès du COO à PS7 n'est pas configuré (Gateway:CleServiceCoo).");
-        // comparaison en temps constant, sur des empreintes de même longueur
-        var recue = SHA256.HashData(Encoding.UTF8.GetBytes(context.HttpContext.Request.Headers[EnTeteCle].ToString()));
-        if (!CryptographicOperations.FixedTimeEquals(recue, SHA256.HashData(Encoding.UTF8.GetBytes(attendue))))
-            return Erreurs.Resultat(StatusCodes.Status401Unauthorized, "Clé de service absente ou invalide.");
-        return await next(context);
     }
 
     // lit le corps JSON de la requête, null s'il est invalide. Utilisée par /quotes
