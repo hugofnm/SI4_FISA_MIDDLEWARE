@@ -7,6 +7,9 @@ public record CompteCoo(Guid Id, string Username, string? CampusStatus);
 
 public record Proprietaire(Guid? UserId, int Statut, string? Corps, string? TypeContenu);
 
+// livraison d'une commande vue par le COO (Statut/Corps/TypeContenu : réponse d'erreur du COO à relayer)
+public record SuiviCoo(Guid? FollowId, string? Status, int Statut, string? Corps, string? TypeContenu);
+
 // appels au COO pour l'authentification (comptes) et le contrôle d'accès (propriétaire d'une commande).
 // Aucun appel de livraison : le COO va lui-même chercher l'état de ses missions PS7
 public sealed class CooClient(HttpClient http, IMemoryCache cache)
@@ -72,6 +75,22 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
         return new Proprietaire(commande.UserId, StatusCodes.Status200OK, null, null);
     }
 
+    // état de la livraison d'une commande (followId attribué à l'acceptation par un livreur, statut COO), ou l'erreur du COO.
+    // Appelée par SuiviEndpoints : le followId vient du COO, jamais du navigateur
+    public async Task<SuiviCoo> SuiviAsync(Guid orderId, CancellationToken ct)
+    {
+        using var reponse = await http.GetAsync($"/api/orders/{orderId:D}/delivery", ct);
+        if (!reponse.IsSuccessStatusCode)
+        {
+            return new SuiviCoo(null, null, (int)reponse.StatusCode, await reponse.Content.ReadAsStringAsync(ct),
+                reponse.Content.Headers.ContentType?.ToString());
+        }
+        var livraison = await reponse.Content.ReadFromJsonAsync<LivraisonCoo>(ct)
+                        ?? throw new HttpRequestException("Le COO a renvoyé une livraison vide.");
+        return new SuiviCoo(Guid.TryParse(livraison.FollowId, out var followId) ? followId : null, livraison.Status,
+            StatusCodes.Status200OK, null, null);
+    }
+
     // true si l'erreur vient d'un COO éteint ou trop lent (et pas d'un navigateur qui a abandonné la requête). Utilisée dans les catch autour des appels à CooClient
     public static bool EstPanne(Exception e, HttpContext context) =>
         e is HttpRequestException || (e is TaskCanceledException && !context.RequestAborted.IsCancellationRequested);
@@ -89,4 +108,6 @@ public sealed class CooClient(HttpClient http, IMemoryCache cache)
     }
 
     private record CommandeCoo(Guid UserId);
+
+    private record LivraisonCoo(string? FollowId, string? Status);
 }

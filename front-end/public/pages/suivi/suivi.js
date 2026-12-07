@@ -6,7 +6,7 @@ import { formaterCreneauLivraison, formaterHeure } from "/utils/format.js";
 import { lieuParTitre, positionLivraison } from "/utils/lieux.js";
 import { PAGES } from "/utils/site.js";
 import { CLES, lire } from "/utils/stockage.js";
-import { ecouterSuivi } from "/utils/suivi-stomp.js";
+import { ecouterSuivi } from "/utils/suivi-direct.js";
 
 const orderId = new URLSearchParams(location.search).get("id") ?? lire(CLES.commandeEnCours)?.id ?? null;
 
@@ -348,7 +348,8 @@ function synchroniserEcoute(mission) {
     window.clearTimeout(attenteSecours);
     arreterEcoute?.();
     followIdEcoute = mission.followId;
-    arreterEcoute = ecouterSuivi(mission.followId, {
+    // La passerelle retrouve elle-même le followId à partir de la commande et vérifie qu'elle est à nous.
+    arreterEcoute = ecouterSuivi(orderId, {
         // La lecture à la connexion rattrape les événements émis pendant une coupure.
         connexion: () => {
             window.clearTimeout(attenteSecours);
@@ -356,7 +357,7 @@ function synchroniserEcoute(mission) {
             actualiser();
         },
         deconnexion: () => {
-            // Si le broker est coupé, on garde un suivi dégradé sans revenir au polling à 1 s.
+            // Si le suivi en direct est coupé (broker, passerelle), on garde un suivi dégradé sans revenir au polling à 1 s.
             if (attenteSecours) return;
             function secours() {
                 if (followIdEcoute !== mission.followId) return;
@@ -365,41 +366,28 @@ function synchroniserEcoute(mission) {
             }
             attenteSecours = window.setTimeout(secours, 10_000);
         },
-        message: (corps, entetes) => {
-            let evenement;
-            try {
-                evenement = JSON.parse(corps);
-            } catch {
-                return;
+        // La passerelle n'envoie la position qu'une fois le repas récupéré.
+        position: position => {
+            if (!estPositionValide(position) || !missionCourante?.livreur) return;
+            missionCourante.livreur.position = position;
+            if (missionCourante.statut === "PICKED_UP") {
+                if (repereLivreur) repereLivreur.setLatLng(coordonnees(position));
+                else afficherCarte(missionCourante);
             }
-            if (evenement.FollowId?.toLowerCase() !== followIdEcoute?.toLowerCase()) return;
-            if (evenement.Position) {
-                // Les événements .NET gardent la casse PascalCase ; l'API COO utilise camelCase.
-                const position = {
-                    latitude: evenement.Position.Latitude,
-                    longitude: evenement.Position.Longitude,
-                    name: evenement.Position.Name
-                };
-                if (!estPositionValide(position) || !missionCourante?.livreur) return;
-                missionCourante.livreur.position = position;
-                if (missionCourante.statut === "PICKED_UP") {
-                    if (repereLivreur) repereLivreur.setLatLng(coordonnees(position));
-                    else afficherCarte(missionCourante);
-                }
-            } else {
-                // Pickup, fin et échec sont publiés juste avant la mise à jour de la mission PS7.
-                window.clearTimeout(attenteEvenement);
-                const attendu = { DeliveryPickedUp: "PICKED_UP", DeliveryCompleted: "DELIVERED", DeliveryFailed: "FAILED" }[entetes.type];
-                let tentatives = 0;
-                async function relireEtape() {
-                    await actualiser();
-                    const atteint = missionCourante?.statut === attendu
-                        || (attendu === "FAILED" && missionCourante?.statut === "CANCELLED");
-                    if (attendu && !atteint && ++tentatives < 4)
-                        attenteEvenement = window.setTimeout(relireEtape, 1_000);
-                }
-                attenteEvenement = window.setTimeout(relireEtape, 400);
+        },
+        etape: statut => {
+            // Pickup, fin et échec sont publiés juste avant la mise à jour de la mission PS7.
+            window.clearTimeout(attenteEvenement);
+            const attendu = ["PICKED_UP", "DELIVERED", "FAILED"].includes(statut) ? statut : null;
+            let tentatives = 0;
+            async function relireEtape() {
+                await actualiser();
+                const atteint = missionCourante?.statut === attendu
+                    || (attendu === "FAILED" && missionCourante?.statut === "CANCELLED");
+                if (attendu && !atteint && ++tentatives < 4)
+                    attenteEvenement = window.setTimeout(relireEtape, 1_000);
             }
+            attenteEvenement = window.setTimeout(relireEtape, 400);
         }
     });
 }
