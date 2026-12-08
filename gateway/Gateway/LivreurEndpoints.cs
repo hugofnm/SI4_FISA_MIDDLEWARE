@@ -61,7 +61,7 @@ public static class LivreurEndpoints
 
         // passe le livreur en ligne ou hors ligne : bouton de statut de l'espace livreur
         livreur.MapPut("/me/status", (ChangementStatut corps, HttpContext context, Livreurs livreurs, IPs7Client ps7) =>
-            Ps7Endpoints.Appeler(() =>
+            Validation.Statut(corps.Status) ?? Ps7Endpoints.Appeler(() =>
             {
                 var moi = livreurs.Moi(context.User);
                 ps7.SetDriverStatus(moi.Id, corps.Status);
@@ -70,12 +70,12 @@ public static class LivreurEndpoints
 
         // place le livreur au point de rendez-vous quand il se met en ligne
         livreur.MapPut("/me/position", (Position position, HttpContext context, Livreurs livreurs, IPs7Client ps7) =>
-            Ps7Endpoints.Appeler(() =>
+            Validation.Position(position) ?? Ps7Endpoints.Appeler(() =>
             {
                 var moi = livreurs.Moi(context.User);
                 ps7.UpdateDriverPosition(moi.Id, position);
                 return ps7.GetDriver(moi.Id);
-            }));
+            })).RequireRateLimiting(Limites.Positions);
 
         // missions disponibles : liste rafraîchie toutes les 2 s dans l'espace livreur
         livreur.MapGet("/jobs/pending", (IPs7Client ps7) =>
@@ -105,11 +105,11 @@ public static class LivreurEndpoints
         // position du livreur pendant la livraison, envoyée à chaque pas : c'est elle que le client voit bouger sur la page de suivi
         livreur.MapPost("/tracking/{followId}/position", (string followId, Position position, HttpContext context,
             Livreurs livreurs, IPs7Client ps7) =>
-            AvecMission(followId, context, livreurs, ps7, job =>
+            Validation.Position(position) ?? AvecMission(followId, context, livreurs, ps7, job =>
             {
                 ps7.UpdateTrackingPosition(job.FollowId!.Value, position);
                 return position;
-            }));
+            })).RequireRateLimiting(Limites.Positions);
 
         // le livreur confirme avoir récupéré le repas au restaurant
         livreur.MapPost("/tracking/{followId}/pickup", (string followId, HttpContext context, Livreurs livreurs,
@@ -124,7 +124,8 @@ public static class LivreurEndpoints
         // le livreur signale un échec avec un motif. L'échec reste un échec dans PS7 (FAILED + motif, livreur libéré) ; le COO le lit lui-même
         livreur.MapPost("/tracking/{followId}/failure", (string followId, SignalementEchec corps, HttpContext context,
             Livreurs livreurs, IPs7Client ps7) =>
-            AvecMission(followId, context, livreurs, ps7, job => Etape(ps7, job, id => ps7.ReportFailure(id, corps.Reason))));
+            Validation.Motif(corps.Reason) ?? AvecMission(followId, context, livreurs, ps7,
+                job => Etape(ps7, job, id => ps7.ReportFailure(id, corps.Reason))));
 
         return livreur;
     }
