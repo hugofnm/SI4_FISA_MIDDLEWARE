@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -9,6 +10,8 @@ namespace Gateway;
 public static class Authentification
 {
     public const string Oidc = "oidc";
+    // jeton client_credentials du COO (Authorization: Bearer) sur /api/service/ps7
+    public const string Service = "service";
     public const string ClaimNom = "preferred_username";
     public const string ClaimRoles = "roles";
     public const string ClaimStatutCampus = "campus_status";
@@ -38,8 +41,44 @@ public static class Authentification
                     Erreurs.Ecrire(context.HttpContext, StatusCodes.Status401Unauthorized, "Connectez-vous pour continuer.");
                 options.Events.OnRedirectToAccessDenied = context =>
                     Erreurs.Ecrire(context.HttpContext, StatusCodes.Status403Forbidden, "Vous n'avez pas accès à cette ressource.");
+                // à chaque requête : renouvelle les jetons Keycloak quand ils expirent, et ferme la session si Keycloak refuse
+                // (compte désactivé, session révoquée). Les rôles sont relus à chaque renouvellement
+                options.Events.OnValidatePrincipal = RenouvellementJetons.ValiderSession;
             })
-            .AddOpenIdConnect(Oidc, _ => { });
+            .AddOpenIdConnect(Oidc, _ => { })
+            .AddJwtBearer(Service, _ => { });
+
+        services.AddHttpClient<RenouvellementJetons>(http => http.Timeout = TimeSpan.FromSeconds(10));
+
+        // validation du jeton du COO : signature avec la clé publique de Keycloak (JWKS), émetteur, audience, expiration
+        services.AddOptions<JwtBearerOptions>(Service).Configure<IOptions<GatewayOptions>>((options, gateway) =>
+        {
+            var oidc = gateway.Value.Oidc;
+            options.Authority = oidc.Authority;
+            options.Audience = oidc.AudienceService;
+            options.RequireHttpsMetadata = !local;
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters.ValidateIssuer = true;
+            options.TokenValidationParameters.ValidateAudience = true;
+            options.TokenValidationParameters.ValidateLifetime = true;
+            options.TokenValidationParameters.RequireExpirationTime = true;
+            options.TokenValidationParameters.ClockSkew = TimeSpan.FromSeconds(30);
+            options.TokenValidationParameters.RoleClaimType = ClaimRoles;
+            options.TokenValidationParameters.NameClaimType = "azp";
+            options.Events = new JwtBearerEvents
+            {
+                // même format d'erreur JSON que le reste de la passerelle
+                OnChallenge = context =>
+                {
+                    context.HandleResponse();
+                    context.Response.Headers.WWWAuthenticate = "Bearer";
+                    return Erreurs.Ecrire(context.HttpContext, StatusCodes.Status401Unauthorized,
+                        context.AuthenticateFailure is null ? "Jeton de service absent." : "Jeton de service invalide ou expiré.");
+                },
+                OnForbidden = context => Erreurs.Ecrire(context.HttpContext, StatusCodes.Status403Forbidden,
+                    "Ce client de service n'a pas le droit d'appeler PS7."),
+            };
+        });
 
         services.AddOptions<OpenIdConnectOptions>(Oidc).Configure<IOptions<GatewayOptions>>((options, gateway) =>
         {
@@ -86,7 +125,12 @@ public static class Authentification
             .AddPolicy(Acces.Connecte, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(Acces.Restaurateur, policy => policy.RequireRole(Acces.Restaurateur, Acces.Admin))
             .AddPolicy(Acces.Livreur, policy => policy.RequireRole(Acces.Livreur, Acces.Admin))
-            .AddPolicy(Acces.Admin, policy => policy.RequireRole(Acces.Admin));
+            .AddPolicy(Acces.Admin, policy => policy.RequireRole(Acces.Admin))
+            // seulement le jeton Bearer : une session navigateur ne suffit pas
+            .AddPolicy(Acces.ServiceCoo, policy => policy
+                .AddAuthenticationSchemes(Service)
+                .RequireAuthenticatedUser()
+                .RequireRole(Acces.RoleServiceCoo));
 
         return services;
     }
@@ -96,11 +140,11 @@ public static class Authentification
     {
         // bouton « Se connecter » de la page connexion, ou 401 reçue par client.js : envoie vers la page de login Keycloak
         app.MapGet("/auth/login", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
-            Connecter(context, returnUrl, inscription: false, loggers));
+            Connecter(context, returnUrl, inscription: false, loggers)).RequireRateLimiting(Limites.Connexion);
 
         // « Créer un compte » sur la page connexion : ouvre directement l'inscription Keycloak
         app.MapGet("/auth/register", (string? returnUrl, HttpContext context, ILoggerFactory loggers) =>
-            Connecter(context, returnUrl, inscription: true, loggers));
+            Connecter(context, returnUrl, inscription: true, loggers)).RequireRateLimiting(Limites.Connexion);
 
         // « Modifier mes informations » sur la page profil : renvoie vers la page de compte Keycloak
         app.MapGet("/auth/compte", (IOptions<GatewayOptions> options) =>

@@ -5,12 +5,18 @@ using Yarp.ReverseProxy.Model;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// pas d'en-tête Server (on ne donne pas la techno utilisée)
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+
 builder.Services.AddSingleton<IValidateOptions<GatewayOptions>, GatewayOptionsValidator>();
 builder.Services.AddOptions<GatewayOptions>()
     .Bind(builder.Configuration.GetSection(GatewayOptions.Section))
     .ValidateOnStart();
 
 builder.Services.AddAuthentificationKeycloak(builder.Environment);
+builder.Services.AddLimitesDebit();
+if (!builder.Environment.IsDevelopment())
+    builder.Services.AddHsts(hsts => hsts.MaxAge = TimeSpan.FromDays(365));
 
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<CooClient>((services, http) =>
@@ -20,6 +26,7 @@ builder.Services.AddHttpClient<CooClient>((services, http) =>
 }).AddHttpMessageHandler(() => new TraceCoo());
 builder.Services.AddSingleton<IPs7Client, Ps7Client>();
 builder.Services.AddSingleton<Livreurs>();
+builder.Services.AddSingleton<ISuiviBroker, SuiviActiveMq>();
 builder.Services.AddHostedService<LivreurAuto>();
 
 builder.Services.AddReverseProxy().AddTransforms(GatewayRoutes.Transformations);
@@ -30,16 +37,27 @@ var app = builder.Build();
 var options = app.Services.GetRequiredService<IOptions<GatewayOptions>>().Value;
 app.Logger.LogInformation("Passerelle : front {Front}, COO {Coo}, PS7 {Job}, Keycloak {Keycloak}",
     options.FrontUrl, options.CooUrl, options.JobServiceUrl, options.Oidc.Authority);
-if (string.IsNullOrEmpty(options.CleServiceCoo))
-    app.Logger.LogWarning("Gateway:CleServiceCoo vide : le COO ne pourra pas demander de devis ni de livraison à PS7");
+if (string.IsNullOrEmpty(options.BrokerPassword))
+    app.Logger.LogWarning("Gateway:BrokerPassword vide : connexion anonyme au broker, refusée si le broker est protégé (suivi en direct indisponible)");
 
+// HTTPS hors développement : redirection et HSTS (terminaison TLS sur la passerelle)
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+app.UseEnTetesSecurite();
 app.UseTrace();
+app.UseLimiteCorps();
 app.UseVerificationOrigine();
 app.UseAuthentication();
 app.UseAuthorization();
+// après l'autorisation : l'utilisateur (session ou client de service) est connu pour compter ses requêtes
+app.UseRateLimiter();
 
 app.MapAuthentification();
 app.MapPs7().RequireAuthorization(Acces.Connecte);
+app.MapSuivi().RequireAuthorization(Acces.Connecte).RequireRateLimiting(Limites.Suivi);
 app.MapServicePs7();
 app.MapLivreur().RequireAuthorization(Acces.Livreur);
 app.MapCampus().RequireAuthorization(Acces.Admin);

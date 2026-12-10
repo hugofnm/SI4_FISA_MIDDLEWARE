@@ -57,12 +57,26 @@ def executer(commande, log, cwd=RACINE):
             erreur(f"{' '.join(map(str, commande))} a échoué, voir gateway/logs/{log}")
 
 
-# mots de passe locaux dans gateway/.env (créé la première fois, pas commité)
+# mots de passe locaux dans gateway/.env (pas commité) : créés la première fois, et ceux qui manquent sont ajoutés
+SECRETS = {
+    "KC_ADMIN_PASSWORD": 12,
+    "POLYMIAM_TEST_PASSWORD": 8,
+    # secret du client Keycloak polymiam-coo : le COO demande ses jetons client_credentials avec
+    "COO_CLIENT_SECRET": 24,
+    # comptes du broker : polyveroo (PS7 publie), lecteur (passerelle et TrackingClient s'abonnent), console web
+    "POLYVEROO_BROKER_PS7_PASSWORD": 16,
+    "POLYVEROO_BROKER_LECTEUR_PASSWORD": 16,
+    "ACTIVEMQ_WEB_PASSWORD": 12,
+}
+
+
 def charger_env():
     env = GATEWAY / ".env"
-    if not env.exists():
-        env.write_text(f"KC_ADMIN_PASSWORD={secrets.token_hex(12)}\nPOLYMIAM_TEST_PASSWORD={secrets.token_hex(8)}\n"
-                       f"COO_CLE_SERVICE={secrets.token_hex(24)}\n")
+    lignes = env.read_text().splitlines() if env.exists() else []
+    presents = {ligne.split("=", 1)[0] for ligne in lignes if "=" in ligne}
+    manquants = [f"{nom}={secrets.token_hex(taille)}" for nom, taille in SECRETS.items() if nom not in presents]
+    if manquants or not env.exists():
+        env.write_text("\n".join(lignes + manquants) + "\n")
         env.chmod(0o600)
     os.environ.update(ligne.split("=", 1) for ligne in env.read_text().splitlines() if "=" in ligne)
 
@@ -99,7 +113,8 @@ def start():
     charger_env()
 
     info("Docker : PostgreSQL, ActiveMQ et Keycloak")
-    compose("up", "-d")
+    # --build : l'image ActiveMQ (comptes, droits, plus de WebSocket) est reconstruite si son Dockerfile a changé
+    compose("up", "-d", "--build")
     if not attendre(keycloak_pret, 180):
         erreur("Keycloak ne démarre pas")
     info("Comptes de test Keycloak")
@@ -110,16 +125,21 @@ def start():
         executer(["dotnet", "build", projet, "-v", "q"], "build.log")
 
     info("Services PS7, COO, front et passerelle")
-    cle = os.environ["COO_CLE_SERVICE"]  # le COO appelle PS7 par la passerelle avec cette clé
+    broker_ps7 = os.environ["POLYVEROO_BROKER_PS7_PASSWORD"]
     run = ["dotnet", "run", "--no-build", "--project"]
     services = {
         "ps7": lancer("ps7", RACINE, run + ["Polyveroo/Polyveroo"], ConnectionStrings__Jobs=DB + "jobs",
-                      ConnectionStrings__Quotes=DB + "quotes", ConnectionStrings__Drivers=DB + "drivers"),
+                      ConnectionStrings__Quotes=DB + "quotes", ConnectionStrings__Drivers=DB + "drivers",
+                      Job__BrokerPassword=broker_ps7, Tracking__BrokerPassword=broker_ps7),
+        # le COO appelle PS7 par la passerelle avec un jeton client_credentials demandé à Keycloak
         "coo": lancer("coo", COO, ["mvn", "-q", "compile", "exec:java", "-Dexec.mainClass=com.polymiam.apps.OrderServiceServer"],
-                      ORDER_SERVICE_PORT="8082", PS7_GATEWAY_URL="http://localhost:8080", PS7_GATEWAY_KEY=cle),
+                      ORDER_SERVICE_PORT="8082", PS7_GATEWAY_URL="http://localhost:8080",
+                      PS7_TOKEN_URL="http://localhost:8180/realms/polymiam/protocol/openid-connect/token",
+                      PS7_CLIENT_ID="polymiam-coo", PS7_CLIENT_SECRET=os.environ["COO_CLIENT_SECRET"]),
         "front": lancer("front", RACINE, run + ["front-end/PolyMiam.FrontService"]),
         "passerelle": lancer("passerelle", RACINE, run + ["gateway/Gateway", "--no-launch-profile", "--urls", "http://localhost:8080"],
-                             ASPNETCORE_ENVIRONMENT="Development", Gateway__CleServiceCoo=cle),
+                             ASPNETCORE_ENVIRONMENT="Development",
+                             Gateway__BrokerPassword=os.environ["POLYVEROO_BROKER_LECTEUR_PASSWORD"]),
     }
     # le COO est long au premier lancement (dépendances maven)
     info("Attente des services…")
@@ -160,7 +180,7 @@ def status():
 
 # une ligne par appel d'API écrite par la passerelle (Gateway/Trace.cs) : front -> passerelle -> COO / PS7 / Keycloak
 def trace():
-    couleurs = {"navigateur": 35, "front": 35, "passerelle": 32, "coo": 33, "ps7": 36, "keycloak": 34}
+    couleurs = {"navigateur": 35, "front": 35, "passerelle": 32, "coo": 33, "ps7": 36, "keycloak": 34, "activemq": 31}
     LOGS.mkdir(exist_ok=True)
     (LOGS / "passerelle.log").touch()
     tail = subprocess.Popen(["tail", "-n", "200", "-F", LOGS / "passerelle.log"], stdout=subprocess.PIPE, text=True,
@@ -168,7 +188,7 @@ def trace():
     try:
         for ligne in tail.stdout:
             if re.match(r" *TRACE ", ligne):
-                ligne = re.sub(r"^navigateur|\b(front|passerelle|coo|ps7|keycloak)(?= \()",
+                ligne = re.sub(r"^navigateur|\b(front|passerelle|coo|ps7|keycloak|activemq)(?= \()",
                                lambda m: f"\033[1;{couleurs[m[0]]}m{m[0]}\033[0m", re.sub(r"^ *TRACE ", "", ligne.rstrip()))
                 ligne = ligne.replace(" -> ", "\033[2m -> \033[0m")
                 ligne = re.sub(r"=> ([0-9]+)", lambda m: f"\033[2m=>\033[0m \033[{31 if int(m[1]) >= 400 else 32}m{m[1]}\033[0m",
