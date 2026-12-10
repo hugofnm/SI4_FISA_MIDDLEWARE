@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.ServiceModel;
 using System.Text.Encodings.Web;
+using System.Threading.Channels;
 using Gateway;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -72,6 +73,8 @@ public static class FauxCoo
     public static readonly Guid CommandeAlice = Guid.Parse("3f2b8c1e-5d47-4a9e-9c21-7b6e0d4a2841");
     public static readonly Guid CommandeBob = Guid.Parse("a91d4e07-2c6b-4f18-8e3a-c5f9b2d12842");
     public static readonly Guid CommandeAliceEnCours = Guid.Parse("5b7c9d1e-3f2a-4b6c-8d0e-1f2a3b4c5d6e");
+    // suivi de CommandeAliceEnCours (un livreur l'a acceptée) ; CommandeAlice n'a pas encore de livreur
+    public static readonly Guid SuiviAliceEnCours = Guid.Parse("9e8d7c6b-5a49-4382-a716-f5e4d3c2b1a0");
 
     public static void Routes(WebApplication app)
     {
@@ -102,6 +105,10 @@ public static class FauxCoo
                 ? Results.Ok(new { id, userId = proprietaire, status = "REGISTERED" })
                 : Results.Json(new { status = 404, message = "commande inconnue" }, statusCode: StatusCodes.Status404NotFound));
         app.MapPost("/api/orders/{orderId}/payment", () => Results.Ok(new { paid = true }));
+        app.MapGet("/api/orders/{orderId}/delivery", (Guid orderId) =>
+            orderId == CommandeAliceEnCours ? Results.Ok(new { orderId, status = "ASSIGNED", followId = SuiviAliceEnCours })
+            : orderId == CommandeAlice ? Results.Ok(new { orderId, status = "ACCEPTED", followId = (Guid?)null })
+            : Results.Json(new { status = 404, message = "aucune livraison" }, statusCode: StatusCodes.Status404NotFound));
         app.MapPost("/api/orders/{orderId}/delivery-quote", () => Results.Ok(new { quoteReference = "q-1", price = 4.5 }));
         app.MapGet("/api/orders/{orderId}/suggestions", () => new[] { new { id = "mochi", name = "Mochi" } });
         app.MapPost("/api/orders/{orderId}/cancellation", (Guid orderId) => Results.Ok(new { id = orderId, status = "CANCELLED" }));
@@ -296,5 +303,43 @@ public sealed class AuthTest(IOptionsMonitor<AuthenticationSchemeOptions> option
 
         var identite = new ClaimsIdentity(claims, Schema, Authentification.ClaimNom, Authentification.ClaimRoles);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identite), Schema)));
+    }
+}
+
+// broker de test : les abonnements de la passerelle, et des messages publiés à la main
+public sealed class FauxBroker : ISuiviBroker
+{
+    public bool Indisponible { get; set; }
+    public ConcurrentDictionary<Guid, Abonnement> Abonnements { get; } = new();
+
+    public IAbonnementSuivi Abonner(Guid followId)
+    {
+        if (Indisponible)
+            throw new BrokerIndisponible("Le suivi en direct est indisponible.");
+        var abonnement = new Abonnement(this, followId);
+        Abonnements[followId] = abonnement;
+        return abonnement;
+    }
+
+    // attend que la passerelle soit abonnée au suivi, puis publie un message comme PS7
+    public async Task PublierAsync(Guid followId, string type, object evenement)
+    {
+        for (var i = 0; i < 100 && !Abonnements.ContainsKey(followId); i++)
+            await Task.Delay(50);
+        Abonnements[followId].Canal.Writer.TryWrite(new MessageSuivi(type, System.Text.Json.JsonSerializer.Serialize(evenement)));
+    }
+
+    public sealed class Abonnement(FauxBroker broker, Guid followId) : IAbonnementSuivi
+    {
+        public Channel<MessageSuivi> Canal { get; } = Channel.CreateUnbounded<MessageSuivi>();
+        public bool Ferme { get; private set; }
+        public ChannelReader<MessageSuivi> Messages => Canal.Reader;
+
+        public void Dispose()
+        {
+            Ferme = true;
+            Canal.Writer.TryComplete();
+            broker.Abonnements.TryRemove(new KeyValuePair<Guid, Abonnement>(followId, this));
+        }
     }
 }

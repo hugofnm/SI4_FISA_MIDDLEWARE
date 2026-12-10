@@ -22,19 +22,46 @@ public class Ps7Tests(PasserelleFixture passerelle)
         deliverAt = "2026-11-18T12:45:00Z",
     };
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("mauvaise-cle")]
-    public async Task ServiceRoutes_WithoutTheCooKey_Give401(string? cle)
+    [Fact]
+    public async Task ServiceRoutes_WithoutToken_Give401()
     {
-        var coo = passerelle.ServiceCoo(cle);
+        var coo = passerelle.ServiceCoo(null);
 
         var devis = await coo.PostAsJsonAsync("/api/service/ps7/quotes", Demande(FauxCoo.CommandeAlice));
         var mission = await coo.GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, devis.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, mission.StatusCode);
-        Assert.Equal("Clé de service absente ou invalide.", (await devis.Content.ReadFromJsonAsync<ErreurApi>())!.Message);
+        Assert.Equal("Jeton de service absent.", (await devis.Content.ReadFromJsonAsync<ErreurApi>())!.Message);
+        Assert.Equal("Bearer", mission.Headers.WwwAuthenticate.ToString());
+    }
+
+    public static TheoryData<string, string> JetonsRefuses() => new()
+    {
+        { "pas un jwt", "n'importe quoi" },
+        { "expiré", JetonsTest.Coo(expiration: DateTime.UtcNow.AddMinutes(-5)) },
+        { "mauvaise audience", JetonsTest.Coo(audience: "account") },
+        { "signé par une autre clé", JetonsTest.Coo(cle: JetonsTest.AutreCle) },
+        { "autre émetteur", JetonsTest.Coo(emetteur: "http://keycloak.test/realms/autre") },
+    };
+
+    [Theory]
+    [MemberData(nameof(JetonsRefuses))]
+    public async Task ServiceRoutes_WithAnInvalidToken_Give401(string cas, string jeton)
+    {
+        var reponse = await passerelle.ServiceCoo(jeton).GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
+
+        Assert.True(reponse.StatusCode == HttpStatusCode.Unauthorized, cas);
+        Assert.Equal("Jeton de service invalide ou expiré.", (await reponse.Content.ReadFromJsonAsync<ErreurApi>())!.Message);
+    }
+
+    [Fact]
+    public async Task ServiceRoutes_WithoutThePs7ClientRole_Give403()
+    {
+        var reponse = await passerelle.ServiceCoo(JetonsTest.Coo(roles: ["offline_access"]))
+            .GetAsync($"/api/service/ps7/jobs/{FauxPs7.JobConnu}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, reponse.StatusCode);
     }
 
     [Fact]
