@@ -43,7 +43,7 @@ ActiveMQ et PostgreSQL tournent dans Docker, avec un seul `compose.yaml` dans le
 | TrackingService | 5004 | Suivi : position, colis récupéré, fin de livraison, statut courant | Job, Driver, ActiveMQ | aucune (relit Job et Driver) |
 | JCDecauxProxyService | 5034 | Stations JCDecaux, station la plus proche avec vélo ou place libre | API JCDecaux | cache |
 | RoutingService | 5081 | Itinéraires à pied et à vélo JCDecaux, tournées groupées | ORS, proxy JCDecaux | cache |
-| ActiveMQ | 61616 (WebSocket/STOMP 61614, console 8161) | Broker de messages (MoM) | | messages persistants |
+| ActiveMQ | 61616 (OpenWire seulement, console 8161) | Broker de messages (MoM), comptes `polyveroo` (publie) et `lecteur` (s'abonne) | | messages persistants |
 | PostgreSQL 17 | 5432 (5433 avec `launch.py`, le COO prend 5432) | Base de données, une base par service | | volume Docker `postgres-data` |
 
 Pourquoi ce découpage :
@@ -64,12 +64,13 @@ une nouvelle mission doit arriver à tous les livreurs, et une livraison peut ê
 |---|---|---|---|
 | `polyveroo.delivery.jobs.new` | `NewDeliveryJob { JobId }` | JobService, à la création de la mission | les livreurs (`TrackingClient -- --drivers`) |
 | `polyveroo.delivery.jobs.accepted` | `JobAccepted { JobId, DriverId, FollowId }` | JobService, à l'acceptation | le client qui attend sa mission (`TrackingClient -- --job <jobId>`) |
-| `polyveroo.delivery.tracking.<followId>` | `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp`, `DeliveryCompleted`, `DeliveryFailed` | JobService puis TrackingService | TrackingClient (abonnement durable) et page de suivi PolyMiam (STOMP/WebSocket) |
+| `polyveroo.delivery.tracking.<followId>` | `JobAccepted`, `PositionUpdated`, `DeliveryPickedUp`, `DeliveryCompleted`, `DeliveryFailed` | JobService puis TrackingService | TrackingClient (abonnement durable) et passerelle, qui relaie à la page de suivi PolyMiam (SSE) |
 
 - Les messages sont du JSON (texte), persistants, avec le type d'événement dans `NMSType`.
 - Le topic de suivi est propre à chaque livraison (scénario 4). Il est créé par ActiveMQ au premier message, publié par JobService à l'acceptation.
 - L'abonnement de `TrackingClient` est **durable** : ce client déconnecté retrouve les positions publiées pendant son absence.
-- La page de suivi PolyMiam ouvre un abonnement STOMP non durable sur le port WebSocket 61614 : les positions déplacent directement le repère. À l'ouverture et à la reconnexion, elle relit COO pour rattraper la dernière position. Avant l'attribution d'un `followId` ou si le broker est indisponible, elle interroge COO toutes les 5 ou 10 s respectivement.
+- Le broker n'accepte que des connexions authentifiées, et seulement en OpenWire (61616). On a enlevé de l'image les ports WebSocket, STOMP, AMQP et MQTT (`docker/activemq/Dockerfile` et `securite.xml`). Les droits sont donnés par topic : `polyveroo` (JobService, TrackingService) publie sur `polyveroo.>`, `lecteur` (passerelle, TrackingClient) peut seulement s'abonner. Personne d'autre ne peut écouter les livraisons ni publier de faux événements. Les mots de passe viennent de l'environnement du conteneur (`gateway/.env`, généré par `launch.py`).
+- La page de suivi PolyMiam ne parle plus au broker. Elle ouvre `GET /api/suivi/{orderId}` sur la passerelle (Server-Sent Events). La passerelle vérifie la session et que la commande est à l'utilisateur, demande le `followId` au COO, et s'abonne au topic avec une session NMS par flux, sur une connexion partagée. Elle ne transmet que des événements filtrés : `etape` (`ACCEPTED`, `PICKED_UP`, `DELIVERED`, `FAILED`, sans id de livreur), et `position` seulement après la récupération du repas. Le flux se termine à la fin de la livraison, ou si le broker est coupé (le navigateur se reconnecte au bout de 2 s). Un commentaire est envoyé toutes les 15 s pour garder la connexion ouverte. Les positions déplacent directement le repère. À l'ouverture et à la reconnexion (événement `pret`), la page relit le COO pour rattraper la dernière position. Avant l'attribution d'un `followId`, ou si le suivi en direct est indisponible, elle interroge le COO toutes les 5 s ou 10 s respectivement.
 - JobService enregistre ses événements dans la table `pending_events`, dans la même transaction que la mission, avant de les publier (outbox).
   Si le broker est arrêté ils restent en base et sont réessayés toutes les 5 s : une mission n'est jamais perdue, son événement part au retour du broker.
   Un événement peut donc être reçu deux fois, les consommateurs peuvent dédoublonner avec la propriété `EventId`.
@@ -298,8 +299,12 @@ sequenceDiagram
     G->>J: CancelJob
 ```
 
-- `/api/service/ps7/*` est un accès **de service à service** : pas de session navigateur, mais la clé partagée
-  `Gateway:CleServiceCoo` (en-tête `X-Service-Key`, mise par `launch.py`), et seulement devis, acceptation, lecture et annulation.
+- `/api/service/ps7/*` est un accès **de service à service**. Il n'y a pas de session navigateur : le COO demande à Keycloak un
+  jeton OAuth2 `client_credentials` (client `polymiam-coo`, `ServiceTokenProvider` côté COO) et l'envoie en `Authorization: Bearer`.
+  La passerelle le valide elle-même (`AddJwtBearer`) : signature avec la clé publique de Keycloak (JWKS), émetteur, audience
+  `polymiam-gateway`, expiration et rôle `ps7-client`. Un jeton absent ou invalide donne 401, un jeton sans le rôle donne 403.
+  Le COO garde son jeton jusqu'à 30 s avant son expiration (5 min), et en redemande un s'il reçoit un 401. Le client est seulement autorisé
+  à faire des devis, des acceptations, des lectures et des annulations.
 - `DeliveryRequest.Reference` (100 caractères max) garde l'id de la commande COO avec le devis puis la mission : la même
   référence, le même prix et le même délai se retrouvent dans les journaux du COO (`[livraison] devis ...`), de la passerelle
   (`TRACE coo (service) -> passerelle ...`) et de QuoteService (`Devis ... pour ...`).
@@ -308,11 +313,11 @@ sequenceDiagram
   pas de 2e mission. Si PS7 ne répond toujours pas à l'heure promise, la commande est annulée et remboursée.
 - le COO garde le `jobId` et le `followId` avec la livraison de la commande et relit l'état PS7 lui-même : acceptation par un
   livreur, récupération, fin, échec et son motif (qui décide du remboursement). Un appel raté ne change rien, l'état réel est
-  relu au passage suivant. Il n'y a **aucun rappel HTTP de la passerelle vers le COO** pour la livraison ; les seuls appels de
-  la passerelle au COO servent aux comptes et au contrôle d'accès.
+  relu au passage suivant. Il n'y a **aucun rappel HTTP de la passerelle vers le COO** pour la livraison. La passerelle n'appelle
+  le COO que pour les comptes, le contrôle d'accès et, en lecture, le `followId` d'une commande pour le suivi en direct.
 - l'annulation est demandée au COO, qui annule d'abord la mission PS7 : la commande n'est remboursée que si PS7 confirme, refusée
   si le repas est déjà récupéré, et terminée au passage suivant si PS7 ne répondait pas.
-- le navigateur parle à PS7 pour le tracé restaurant -> client et au broker ActiveMQ en WebSocket pour les événements de la page de suivi ; l'espace livreur reste un client
+- le navigateur parle à PS7, par la passerelle, pour le tracé restaurant -> client, et reçoit les événements de la page de suivi par la passerelle (SSE), jamais directement du broker. L'espace livreur reste un client
   de PS7 à part entière (`/api/ps7/driver`).
 
 ## Limites connues
@@ -326,4 +331,7 @@ sequenceDiagram
 - l'ordre de la tournée est optimisé à pied ; chaque étape passe ensuite en Vélo'v si c'est plus rapide ;
 - pas de migrations de base (`EnsureCreated`) : un changement du modèle demande de recréer la base ;
 - le broker et les appels SOAP ne sont pas dans une même transaction : les consommateurs doivent accepter les doublons ;
-- pas d'authentification des appelants, le projet tourne en local.
+- les services PS7 (SOAP) n'authentifient pas leurs appelants : ils n'écoutent que sur `localhost`, et seule la passerelle les expose ;
+- la session est fermée si Keycloak ne répond pas au moment de la renouveler (toutes les 5 min) : on a préféré échouer en sécurité
+  plutôt que garder une session qu'on ne peut plus vérifier ;
+- les limites de débit sont gardées en mémoire, chaque instance de la passerelle a donc ses propres compteurs.

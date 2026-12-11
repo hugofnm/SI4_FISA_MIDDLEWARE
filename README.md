@@ -63,25 +63,31 @@ Une fois lancé :
 - l'espace livreur : http://localhost:8080/pages/livreur/ (comptes `leo` et `ines`)
 - l'espace campus : http://localhost:8080/pages/campus/ (compte `admin-campus`)
 - Keycloak : http://localhost:8180
-- la console ActiveMQ : http://localhost:8161
+- la console ActiveMQ : http://localhost:8161 (compte `admin`, mot de passe `ACTIVEMQ_WEB_PASSWORD`)
 
-Les comptes de test sont `alice`, `bob`, `chloe` (clients), `resto`, `admin-campus`, `leo` et `ines`. Le mot de passe est généré au premier lancement et rangé dans `gateway/.env` (`POLYMIAM_TEST_PASSWORD`), ce fichier n'est pas commité.
+Les comptes de test sont `alice`, `bob`, `chloe` (clients), `resto`, `admin-campus`, `leo` et `ines`. Le mot de passe est généré au premier lancement et rangé dans `gateway/.env` (`POLYMIAM_TEST_PASSWORD`), ce fichier n'est pas commité. Le script y range aussi les autres secrets locaux : les mots de passe du broker (`POLYVEROO_BROKER_PS7_PASSWORD`, `POLYVEROO_BROKER_LECTEUR_PASSWORD`, `ACTIVEMQ_WEB_PASSWORD`) et le secret du client Keycloak du COO (`COO_CLIENT_SECRET`). S'il en manque (ancien `.env`), il les ajoute au prochain `start`.
 
 ### Lancer seulement PS7
 
+Le broker n'accepte plus de connexion anonyme : il faut lui donner les mots de passe de ses comptes (par exemple ceux de `gateway/.env`) avant de le lancer.
+
 ```bash
-cd Polyveroo && docker compose up -d && cd ..
+set -a && . gateway/.env && set +a
 ```
 
 ```bash
-dotnet run --project Polyveroo/Polyveroo
+cd Polyveroo && docker compose up -d --build && cd ..
 ```
 
-Le compose lance ActiveMQ (61616, WebSocket 61614, console 8161) et PostgreSQL (5432). Le projet `Polyveroo` est juste un launcher qui démarre les 6 services dans le même terminal. Sous Visual Studio on peut aussi ouvrir `Polyveroo/Polyveroo.slnx` et lancer le profil **Polyveroo - tous les services**.
+```bash
+Job__BrokerPassword=$POLYVEROO_BROKER_PS7_PASSWORD Tracking__BrokerPassword=$POLYVEROO_BROKER_PS7_PASSWORD dotnet run --project Polyveroo/Polyveroo
+```
 
-Chaque service crée sa base au premier démarrage. Si on a déjà un broker d'une ancienne version, il faut faire `docker compose up -d --build` pour avoir le port WebSocket.
+Le compose lance ActiveMQ (61616, console 8161) et PostgreSQL (5432). Le projet `Polyveroo` est juste un launcher qui démarre les 6 services dans le même terminal. Sous Visual Studio on peut aussi ouvrir `Polyveroo/Polyveroo.slnx` et lancer le profil **Polyveroo - tous les services**.
 
-Pour voir les événements passer sur ActiveMQ, on a un petit client console :
+Chaque service crée sa base au premier démarrage. Le `--build` reconstruit l'image ActiveMQ si on avait un broker d'une ancienne version (sans comptes, avec le port WebSocket 61614 qui n'existe plus).
+
+Pour voir les événements passer sur ActiveMQ, on a un petit client console. Il se connecte avec le compte `lecteur`, qui peut seulement s'abonner (mot de passe `POLYVEROO_BROKER_LECTEUR_PASSWORD`, déjà chargé par la commande `set -a` ci-dessus) :
 
 ```bash
 dotnet run --project Polyveroo/Polyveroo.TrackingClient -- --drivers
@@ -107,7 +113,7 @@ dotnet user-secrets set "JCDecaux:ApiKey" "VOTRE_CLE_JCDECAUX" --project Polyver
 
 ## Tests
 
-Pas besoin de lancer Docker ou les services : les tests .NET utilisent des faux services et SQLite en mémoire (même modèle EF Core que PostgreSQL), et le test du front simule le WebSocket.
+Pas besoin de lancer Docker ou les services : les tests .NET utilisent des faux services et SQLite en mémoire (même modèle EF Core que PostgreSQL), et le test du front simule l'EventSource du navigateur.
 
 ```bash
 dotnet test Polyveroo/Polyveroo.TrackingService.Tests
@@ -123,9 +129,9 @@ node --test front-end/tests/*.mjs
 
 **PS7 (34 tests)** : on teste surtout ce qui pouvait mal tourner dans les scénarios. Le détail d'une mission (trajet le plus rapide, tournée, regroupement d'une mission proche mais pas d'une loin, pas de regroupement si ça met une livraison en retard), les livreurs hors ligne ou inconnus, une mission acceptée deux fois, deux livreurs qui acceptent en même temps. Côté suivi : statut sans broker, position publiée sur toutes les livraisons en cours du livreur, plus de position après la fin, panne du broker. Et la persistance : données gardées après un redémarrage, devis acceptable une seule fois, devis expirés supprimés, et l'outbox (un événement non publié parce que le broker est tombé part au redémarrage).
 
-**Passerelle (65 tests)** : surtout la sécurité et le relais. Pas de session = 401, pas propriétaire de la commande = 403, rôles admin / restaurateur / livreur, anti-CSRF, connexion Keycloak avec PKCE, clé de service obligatoire pour le COO, traduction REST vers SOAP, erreurs quand PS7 ou le COO sont arrêtés, liste blanche des routes, livreur automatique.
+**Passerelle (101 tests)** : surtout la sécurité et le relais. Pas de session = 401, pas propriétaire de la commande = 403, rôles admin / restaurateur / livreur, anti-CSRF, connexion Keycloak avec PKCE, jeton `client_credentials` du COO (absent, expiré, mauvaise audience, mauvaise signature, autre émetteur = 401, sans le rôle `ps7-client` = 403), renouvellement de la session (nouveaux rôles, session fermée si Keycloak refuse), suivi en direct (seulement sa commande, pas de position avant la récupération, fin du flux et désabonnement, broker en panne = 503), limitation de débit (429 en JSON), validation des positions et des énumérations, corps trop gros = 413, en-têtes de sécurité, traduction REST vers SOAP, erreurs quand PS7 ou le COO sont arrêtés, liste blanche des routes, livreur automatique.
 
-**Front (3 tests)** : le client STOMP du suivi (abonnement au bon topic, reconnexion après une coupure, connexion sans les cookies du site).
+**Front (3 tests)** : le client du suivi en direct (flux SSE de la passerelle pour la bonne commande et jamais le broker, positions et étapes transmises, reconnexion après une coupure).
 
 Le reste du front a été testé à la main en suivant la démo ci-dessous. Le COO a ses propres tests dans son dépôt (`mvn clean package`).
 
@@ -144,7 +150,8 @@ La passerelle n'a pas d'OpenAPI non plus, elle a peu de routes :
 - `/api/ps7/driver/**` : l'espace livreur (rôle livreur)
 - `/api/ps7/admin/overview` : l'espace campus (rôle admin)
 - `/api/ps7/jobs/{jobId}/route` : le tracé affiché sur la page de suivi (seulement pour le client de la commande)
-- `/api/service/ps7/*` : appelé par le COO avec une clé de service, pour les devis, l'acceptation, la lecture des missions et l'annulation
+- `/api/suivi/{orderId}` : le suivi en direct de la page de suivi, en Server-Sent Events (seulement pour le client de la commande, événements `pret`, `position` après la récupération, `etape`)
+- `/api/service/ps7/*` : appelé par le COO avec un jeton OAuth2 `client_credentials` de Keycloak (rôle `ps7-client`), pour les devis, l'acceptation, la lecture des missions et l'annulation
 - tout le reste va au front, sauf les autres `/api/...` qui renvoient un 404
 
 ## Démo
@@ -206,7 +213,8 @@ flowchart LR
     GW --> KC[Keycloak :8180]
     GW --> Front[Front :8083]
     GW -->|REST| COO[COO :8082]
-    COO -->|REST + clé| GW
+    COO -->|REST + jeton client_credentials| GW
+    COO -.->|jeton| KC
     GW -->|SOAP| PS7
     subgraph PS7 [Polyveroo]
         Quote[Quote :5001] --> Routing[Routing :5081]
@@ -222,7 +230,7 @@ flowchart LR
     Proxy --> JCD[(API JCDecaux)]
     Job --> MQ[(ActiveMQ)]
     Tracking --> MQ
-    MQ -.->|WebSocket| Nav
+    MQ -.->|abonnement lecteur| GW
     Quote --> DB[(PostgreSQL)]
     Job --> DB
     Driver --> DB
@@ -265,15 +273,24 @@ Il trouve la station la plus proche avec un vélo ou une place. Il garde la clé
 
 ### ActiveMQ et PostgreSQL
 
-ActiveMQ tourne dans Docker. Les services publient dessus, et on a ouvert un port WebSocket (61614) pour que la page de suivi du front écoute directement le topic de sa livraison en STOMP, au lieu d'ajouter un relais dans la passerelle.
+ActiveMQ tourne dans Docker. JobService et TrackingService publient dessus avec le compte `polyveroo`, le seul qui peut écrire. La passerelle et le TrackingClient utilisent le compte `lecteur`, qui ne peut que s'abonner. Il n'y a plus de connexion anonyme, et seul le port OpenWire (61616) est ouvert : on a enlevé le WebSocket, l'AMQP, le STOMP et le MQTT de la configuration de l'image. Le navigateur ne parle plus au broker. Avant, n'importe qui pouvait écouter toutes les livraisons ou publier de fausses positions.
 
 PostgreSQL tourne aussi dans Docker, avec une base par service. Un service ne lit jamais les tables d'un autre, il passe par ses opérations SOAP. Avec le script, la base PS7 est sur le port 5433 parce que celle du COO prend déjà 5432.
 
 ### La passerelle (8080)
 
-C'est par là que passent toutes les requêtes HTTP du navigateur (sauf le WebSocket du suivi). Elle gère la connexion Keycloak et garde les jetons côté serveur, le navigateur n'a qu'un cookie. Elle ne laisse passer vers le COO que les routes qu'on a listées, vérifie les rôles et vérifie auprès du COO que la commande appartient bien à l'utilisateur. Elle ajoute ensuite des en-têtes `X-User-*` pour que le COO sache qui appelle (en effaçant ceux envoyés par le navigateur).
+C'est par là que passent toutes les requêtes du navigateur, y compris le suivi en direct. Elle gère la connexion Keycloak et garde les jetons côté serveur, le navigateur n'a qu'un cookie. Elle ne laisse passer vers le COO que les routes qu'on a listées, vérifie les rôles et vérifie auprès du COO que la commande appartient bien à l'utilisateur. Elle ajoute ensuite des en-têtes `X-User-*` pour que le COO sache qui appelle (en effaçant ceux envoyés par le navigateur).
 
-Elle traduit aussi le REST en SOAP pour PS7. Comme ça ni le COO en Java ni le front n'ont besoin d'un client SOAP. Le COO l'appelle sur `/api/service/ps7/*` avec une clé générée par le script. Elle utilise YARP pour relayer vers le COO et le front. Elle n'a pas de base. C'est aussi elle qui fait tourner le livreur automatique.
+Elle traduit aussi le REST en SOAP pour PS7. Comme ça ni le COO en Java ni le front n'ont besoin d'un client SOAP. Le COO l'appelle sur `/api/service/ps7/*` avec un jeton OAuth2 `client_credentials` qu'il demande à Keycloak (client `polymiam-coo`). La passerelle vérifie la signature avec la clé publique de Keycloak, l'émetteur, l'audience `polymiam-gateway`, l'expiration et le rôle `ps7-client`. Elle utilise YARP pour relayer vers le COO et le front. Elle n'a pas de base. C'est aussi elle qui fait tourner le livreur automatique.
+
+Pour le suivi en direct, elle ouvre un flux Server-Sent Events par page de suivi (`/api/suivi/{orderId}`). Elle vérifie la session et que la commande appartient bien à l'utilisateur. Elle demande le `followId` au COO (jamais au navigateur), puis s'abonne elle-même au topic de la livraison. Elle ne transmet que ce que le client a le droit de voir : pas la position du livreur avant qu'il ait récupéré le repas, pas d'identifiant de livreur.
+
+Le reste de la sécurité est aussi dans la passerelle :
+
+- **Limitation de débit** : par utilisateur, ou par IP s'il n'est pas connecté, sur `/api` et `/auth`. Les limites sont plus strictes sur la connexion, sur les appels du COO, sur les positions des livreurs et sur le nombre de suivis ouverts en même temps. Au-delà, on renvoie 429 en JSON avec `Retry-After`. Les valeurs sont dans `Gateway:Limites`.
+- **Validation des paramètres** avant d'appeler PS7 : positions (latitude et longitude dans les bornes), statuts et motifs connus, demande de devis complète. Les corps de plus de 64 Ko sont refusés (413).
+- **Renouvellement de la session** : les jetons Keycloak durent 5 min, et la passerelle les renouvelle avec le refresh token. Si Keycloak refuse (compte désactivé, session révoquée) ou ne répond pas, la session est fermée. Les rôles sont relus à chaque renouvellement.
+- **En-têtes de sécurité** sur toutes les réponses : CSP sans script inline, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, et `Cache-Control: no-store` sur l'API. Hors développement, on ajoute aussi la redirection HTTPS et HSTS.
 
 ### Le serveur du front (8083)
 
@@ -285,7 +302,7 @@ Les comptes, les rôles et l'inscription. On n'a pas voulu gérer les mots de pa
 
 ## Architecture frontend
 
-Le front est en HTML, CSS et JavaScript sans framework et sans build, les fichiers sont servis tels quels. On voulait quelque chose de simple à lancer et à lire. La seule librairie est Leaflet pour les cartes. Le client STOMP du suivi on l'a écrit nous-mêmes, il fait 70 lignes et on n'a besoin que de se connecter et de s'abonner à un topic.
+Le front est en HTML, CSS et JavaScript sans framework et sans build, les fichiers sont servis tels quels. On voulait quelque chose de simple à lancer et à lire. La seule librairie est Leaflet pour les cartes. Pour le suivi en direct, on utilise l'`EventSource` du navigateur sur le flux de la passerelle, dans `utils/suivi-direct.js` (50 lignes, avec la reconnexion).
 
 ```text
 front-end/
@@ -307,7 +324,7 @@ On a mis chaque page dans son propre dossier avec son HTML, son JS et son CSS : 
 - `modale` : ouvre une boîte de dialogue et attend la réponse, utilisé pour les confirmations.
 - `plan` : une surcouche de Leaflet utilisée par toutes les cartes.
 
-Dans `styles/` il y a les variables (couleurs, espacements) et des blocs réutilisés (boutons, cartes, champs, badges...). Dans `utils/` il y a le panier dans le localStorage, le formatage des prix et des heures, les lieux du campus, et `suivi-stomp.js` pour le suivi en direct.
+Dans `styles/` il y a les variables (couleurs, espacements) et des blocs réutilisés (boutons, cartes, champs, badges...). Dans `utils/` il y a le panier dans le localStorage, le formatage des prix et des heures, les lieux du campus, et `suivi-direct.js` pour le suivi en direct.
 
 ### Pages
 
@@ -331,10 +348,9 @@ La page de suivi lit l'état de la commande au COO en arrivant, puis écoute le 
 
 - Il n'y a pas de page restaurateur ni de page pour créer un restaurant. Les routes existent dans le COO et la passerelle, mais on ne peut les utiliser que par l'API.
 - La CI compile PS7 mais ne lance aucun test : le projet de tests n'est pas dans la solution, et les tests de la passerelle et du front ne sont pas dans la CI. En local tout passe.
-- Le WebSocket ActiveMQ n'a pas d'authentification : si on connaît un `followId` on peut écouter les positions. Ça va en local mais pas en prod.
 - Si la page de suivi perd la connexion, elle ne récupère pas les positions manquées, juste la dernière.
 - On ne peut annuler que pendant 5 s après le paiement, et une mission en échec n'est pas redonnée à un autre livreur.
 - Pas de migrations de base : si le modèle change il faut tout effacer (`docker compose down -v`).
 - Un même événement peut arriver deux fois (les clients peuvent les trier avec `EventId`).
 
-Si on avait eu plus de temps on aurait fait la page restaurateur, des tests du front de bout en bout, tous les tests dans la CI, un WebSocket protégé et la réattribution des missions en échec.
+Si on avait eu plus de temps on aurait fait la page restaurateur, des tests du front de bout en bout, tous les tests dans la CI et la réattribution des missions en échec.
